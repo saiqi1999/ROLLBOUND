@@ -1,4 +1,4 @@
-import {ARMORED_SKELETON_SPAWNS,BONE_ATTACK_GAIN,FEL_SQUIRE_GAIN,GUARD_SHIELD,HUMAN_ARMOR,TEMPLAR_DEATH_GAIN,hasRace,units} from '../data.ts';
+import {ARMORED_SKELETON_SPAWNS,BONE_ATTACK_GAIN,FEL_SQUIRE_GAIN,HUMAN_ARMOR,TEMPLAR_DEATH_GAIN,hasRace,orcKinds,units,type Kind} from '../data.ts';
 import {magicTags,tagIds,teamTagGain} from '../magic-tags.ts';
 import {deployUnit,interruptActor} from './combat.ts';
 import type {Battle,RecordMoment,Unit} from './model.ts';
@@ -30,17 +30,17 @@ export function createEffects(battle:Battle,record:RecordMoment){
     });
   }
 
-  function spawnSummonedUnits(source:Unit){
+  function spawnSummonedUnits(source:Unit,kind:Kind,quantity:number){
     const summoned:string[]=[];
-    for(let count=0;count<ARMORED_SKELETON_SPAWNS;count++){
+    for(let count=0;count<quantity;count++){
       const id=source.side+'-'+battle.units.length+'-temporary';
-      const skeleton=makeUnit(id,'page',source.side);
-      skeleton.temporary=true;
-      battle.units.push(skeleton);
-      deployUnit(battle,skeleton);
+      const unit=makeUnit(id,kind,source.side);
+      unit.temporary=true;
+      battle.units.push(unit);
+      deployUnit(battle,unit);
       summoned.push(id);
     }
-    record('召唤',label(source)+'招来 '+summoned.length+' 名临时骷髅兵。',summoned,{source:source.id});
+    record('召唤',label(source)+'招来 '+summoned.length+' 名临时'+units[kind].name+'。',summoned,{source:source.id});
   }
 
   function resolveDeaths(...fallen:Unit[]){
@@ -91,7 +91,8 @@ export function createEffects(battle:Battle,record:RecordMoment){
       for(const archer of archers)grantBattleStats(archer,BONE_ATTACK_GAIN,0);
       buff('阵亡',unit,archers,'使在场友方骷髅弓箭手各自获得 +'+BONE_ATTACK_GAIN+' 攻击。','+'+BONE_ATTACK_GAIN+' 攻','empower');
     }
-    if(unit.kind==='armoredSkeleton')spawnSummonedUnits(unit);
+    if(unit.kind==='armoredSkeleton')spawnSummonedUnits(unit,'page',ARMORED_SKELETON_SPAWNS);
+    if(unit.kind==='tauren')spawnSummonedUnits(unit,pick(orcKinds,battle.runtime.effectRandom),1);
   }
 
   function fireball(source:string){
@@ -124,19 +125,17 @@ export function createEffects(battle:Battle,record:RecordMoment){
     }
 
     const damage=currentAttack(unit);
-    const nativeShield=unit.kind==='guard'?GUARD_SHIELD:0;
-    for(const [index,target] of targets.entries()){
+    for(const target of targets){
       if(!deployed(target))continue;
       const {rawDamage,shieldLost,healthLost,lethal}=applyDamage(target,damage);
-      const tagShield=unit.tag==='shield'?rawDamage:0;
+      const shieldGain=unit.tag==='shield'?rawDamage:0;
       const healing=unit.tag==='lifesteal'?Math.min(rawDamage,maxHealth(unit)-unit.hp):0;
-      const shieldGain=(index===0?nativeShield:0)+tagShield;
       unit.shield+=shieldGain;
       unit.hp+=healing;
       let text=label(unit)+(followUp?'连击':'攻击')+units[target.kind].name+'，造成 '+rawDamage+' 点伤害';
       if(healthLost!==rawDamage)text+='，扣甲 '+shieldLost+'、扣血 '+healthLost;
       if(healing)text+='，吸血 +'+healing;
-      if(tagShield)text+='，护盾 +'+shieldGain;
+      if(shieldGain)text+='，护盾 +'+shieldGain;
       record('攻击',text+'。',[unit.id,target.id],{
         action:'attack',source:unit.id,target:target.id,attackId,damage:rawDamage,shieldLost,healthLost,shieldGain,healing,followUp,
       });

@@ -14,6 +14,7 @@ const names={
   armoredOrc:'Armored Orc',slime:'Slime',orcRider:'Orc rider',armoredSkeleton:'Armored Skeleton',bat:'Bat',
   greatswordSkeleton:'Greatsword Skeleton',eliteOrc:'Elite Orc',werebear:'Werebear',werewolf:'Werewolf',
   warlock:'Warlock',felSquire:'Black Knight_A',felGuard:'Black Knight_B',felKnight:'Black Knight_C',demon:'Demon_A',
+  tauren:'Minotaur',
 };
 const felUnits=new Set(['warlock','felSquire','felGuard','felKnight']);
 const warlockRobe=new Map([
@@ -107,7 +108,7 @@ for(const [order,[id,name]] of Object.entries(names).entries()){
     manifest[id][move]=count;
     if(move==='idle'){
       const height=id==='lancer'||id==='felSquire'?44:36;
-      const left=id==='felKnight'?35:id==='greatswordSkeleton'?24:30;
+      const left=id==='felKnight'||id==='tauren'?35:id==='greatswordSkeleton'?24:30;
       const badges=Array.from({length:count},(_,index)=>{
         const badge=new PNG({width:40,height});
         PNG.bitblt(src,badge,index*100+left,62-height,40,height,0,0);

@@ -4,7 +4,7 @@ import {decodeArenaSprite} from './arena-art.ts';
 import {actorFeedback,type ActorFeedback,type ActorEffect,type PlaybackFrame} from './playback.ts';
 import {COMBAT,type Point} from './battle/model.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
-import {units,type Kind} from './data.ts';
+import {orcKinds,units,type Kind} from './data.ts';
 import {currentAttack,maxHealth,type Battle,type Unit} from './engine.ts';
 const actions=['idle','walk','attack','death'] as const;
 const effectStills={empower:1,fireball:0} as const;
@@ -39,6 +39,7 @@ class Stage extends Phaser.Scene {
     super();
     this.kinds=new Set(battle.units.map(unit=>unit.kind));
     if(this.kinds.has('armoredSkeleton'))this.kinds.add('page');
+    if(this.kinds.has('tauren'))for(const kind of orcKinds)this.kinds.add(kind);
     this.onReady=onReady;
   }
 

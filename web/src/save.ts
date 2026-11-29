@@ -50,7 +50,10 @@ export function loadRun():Run|undefined{
         normalizeTag(tag)!==undefined&&Number.isSafeInteger(count)&&count>0)&&
       (saved.phase!=='battle'||saved.battle?.runtime)){
       for(const offer of saved.shop.offers){
-        if(offer.type==='unit'&&!offer.sold)offer.price=unitOffer(offer.kinds[0]).price;
+        if(offer.type==='unit'){
+          offer.title=units[offer.kinds[0]].name;
+          if(!offer.sold)offer.price=unitOffer(offer.kinds[0]).price;
+        }
         if(offer.type==='tag'){
           const tag=normalizeTag(offer.tag);
           if(!tag)return;

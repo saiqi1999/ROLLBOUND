@@ -11,8 +11,14 @@ export function art(kind:Kind,cls='',animate=true){
   const portrait=animate&&!reducedMotion.matches?kind+'-portrait':kind;
   return '<img class="sprite '+cls+'" src="'+base+'art/'+portrait+'.png" alt="">';
 }
-export const spellArt=(kind:SpellKind,cls='')=>'<img class="sprite '+cls+'" src="'+
-  base+(kind==='recruit'?'art/spell-recruit.png':'spells/'+kind+'.png')+'" alt="">';
+const circleTints:Partial<Record<SpellKind,string>>={
+  recruit:'',summonSkeletons:'spell-circle-gray',summonOrc:'spell-circle-green',
+};
+export function spellArt(kind:SpellKind,cls=''){
+  const tint=circleTints[kind];
+  const src=base+(tint!==undefined?'art/spell-recruit.png':'spells/'+kind+'.png');
+  return '<img class="sprite '+cls+(tint?' '+tint:'')+'" src="'+src+'" alt="">';
+}
 export const tagArt=(tag:TagId,cls='')=>tag==='corner'?
   '<i class="tag-icon corner-icon '+cls+'" aria-hidden="true"></i>':
   '<img class="tag-icon '+cls+'" src="'+base+'tags/'+tag+'.png" alt="">';

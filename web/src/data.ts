@@ -8,12 +8,11 @@ type UnitDefinition = {
 };
 
 export const TEMPLAR_DEATH_GAIN=8;
-export const SWORDSMAN_GAIN=1;
+export const SWORDSMAN_HUMANS=10;
 export const ORC_RIDER_NEIGHBORS=2;
 export const WARLOCK_EVOLUTION_GOLD=3;
 export const ARMORED_SKELETON_SPAWNS=3;
 export const SLIME_REMOVAL_GAIN=2;
-export const GUARD_SHIELD=2;
 export const HUMAN_ARMOR=3;
 export const NECROMANCER_GAIN=3;
 export const NECROMANCER_GOLD=2;
@@ -25,14 +24,9 @@ export const DEMON_STAT_PERCENT=50;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 const activation=(effect:string,trigger?:string)=>'【激活'+(trigger?'·'+trigger:'')+'】'+effect;
 
-function archerActivationText():string{
-  const names=archerPartners.map(kind=>units[kind].name);
-  return activation('与'+names.slice(0,-1).join('、')+'或'+names.at(-1)+'相邻时，自身永久获得 +1 攻击。每摇最多一次。');
-}
-
 export const units = {
-  guard: { name:'木盾卫士', race:'human', hp:12, atk:2, text:'【攻击时】获得 '+GUARD_SHIELD+' 点护甲。' },
-  archer: { name:'见习弓手', race:'human', hp:7, atk:3, text:archerActivationText },
+  guard: { name:'木盾卫士', race:'human', hp:12, atk:2, text:'【购买本单位时】将一个自身的复制加入队伍。' },
+  archer: { name:'弓箭手', race:'human', hp:7, atk:3, text:activation('自身永久获得等于相邻友方人类数量的攻击力。') },
   medic: { name:'牧师', race:'human', hp:8, atk:1, text:activation('触发相邻友方棋子的商店死亡效果。') },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:activation('额外招募 2 名骷髅兵。','招募时')+' '+
     activation('消灭相邻友方亡灵（亡灵法师除外）。每消灭 1 名，自身永久获得 +'+NECROMANCER_GAIN+'/+'+NECROMANCER_GAIN+'，并获得 '+NECROMANCER_GOLD+' 金币。') },
@@ -42,7 +36,8 @@ export const units = {
     activation('若自身在盘上，永久获得 +'+BONE_ATTACK_GAIN+' 攻击。','友方亡灵被消灭时')+
     ' 【友方亡灵阵亡时】若自身在场，本场获得 +'+BONE_ATTACK_GAIN+' 攻击。' },
   soldier: { name:'士兵', race:'human', hp:6, atk:2, text:activation('使同盘其他友方人类永久获得 +1 生命。') },
-  swordsman: { name:'剑士', race:'human', hp:6, atk:2, text:activation('使相邻友方人类永久获得 +'+SWORDSMAN_GAIN+'/+'+SWORDSMAN_GAIN+'。') },
+  swordsman: { name:'剑士', race:'human', hp:6, atk:2, text:
+    activation('盘面至少有 '+SWORDSMAN_HUMANS+' 名人类（含自身）时，获得 1 金币。') },
   axeman: { name:'重甲斧', race:'human', hp:10, atk:2, text:
     activation('使相邻友方人类永久获得 '+HUMAN_ARMOR+' 点初始护甲。')+' '+
     activation('使同盘其他友方人类永久获得 '+HUMAN_ARMOR+' 点初始护甲。','死亡效果')+
@@ -57,6 +52,7 @@ export const units = {
   } },
   armoredOrc: { name:'重甲兽人', race:'orc', hp:24, atk:6,
     text:activation('与至少 '+ORC_RIDER_NEIGHBORS+' 名其他友方兽人相邻时，永久进化为兽人骑兵。') },
+  tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:'【阵亡时】召唤 1 名随机临时兽人。' },
   slime: { name:'史莱姆', race:'monster', hp:6, atk:1, text:
     activation('使队伍中其他友方棋子永久获得 +'+SLIME_REMOVAL_GAIN+'/+'+SLIME_REMOVAL_GAIN+'。','被移除时') },
   orcRider: { name:'兽人骑兵', race:'orc', hp:24, atk:9, text:'【攻击时】额外攻击 1 次。 【击杀时】永久获得 +1/+1（临时棋子仅本场）。' },
@@ -84,7 +80,6 @@ export const units = {
     activation('选出攻击与生命之和最高的相邻友方棋子（小恶魔除外）。自身永久获得其 '+DEMON_STAT_PERCENT+'% 的攻击和生命，分别向上取整。每摇最多一次。') },
 } as const satisfies Record<string,UnitDefinition>;
 export type Kind = keyof typeof units;
-export const archerPartners:readonly Kind[]=['axeman','templar','armoredOrc','armoredSkeleton'];
 export const unitKinds=Object.keys(units) as Kind[];
 export function unitRaces(kind:Kind):readonly Race[]{
   const {race}=units[kind];
@@ -92,6 +87,7 @@ export function unitRaces(kind:Kind):readonly Race[]{
 }
 export const hasRace=(kind:Kind,race:Race)=>unitRaces(kind).includes(race);
 export const humanKinds=unitKinds.filter(kind=>hasRace(kind,'human'));
+export const orcKinds=unitKinds.filter(kind=>hasRace(kind,'orc'));
 export function unitEffectText(kind:Kind,context:UnitEffectContext={}){
   const {text}=units[kind];
   return typeof text==='function'?text(context):text;
@@ -111,6 +107,7 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   templar:{price:4,grade:4},
   wizard:{price:3,grade:2},
   armoredOrc:{price:5,grade:2},
+  tauren:{price:4,grade:2},
   slime:{price:1,grade:1},
   orcRider:{price:9,grade:3},
   armoredSkeleton:{price:4,grade:2},
@@ -128,10 +125,14 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
 export const shopKinds=Object.keys(shopUnits) as Kind[];
 export function unitGrade(kind:Kind){return shopUnits[kind].grade;}
 export const RECRUIT_GAIN=3;
+export const SKELETON_SUMMON_COUNT=2;
+export const ORC_SUMMON_MIN_GRADE=3;
 export const spells = {
   'surge': {name:'魔力强化', price:3, text:'使相邻友方单位永久获得+2/+2。'},
   'fireball': {name:'火球术', price:4, text:'装填。开场消灭一个随机在场敌人。'},
-  'recruit': {name:'召唤法阵', price:2, text:'随机招募一名人类，永久获得+'+RECRUIT_GAIN+'/+'+RECRUIT_GAIN+'，并放入一个随机空格。'}
+  'recruit': {name:'召唤法阵', price:2, text:'随机招募一名人类，永久获得+'+RECRUIT_GAIN+'/+'+RECRUIT_GAIN+'，并放入一个随机空格。'},
+  'summonSkeletons': {name:'灰骨法阵', price:2, text:'将 '+SKELETON_SUMMON_COUNT+' 名骷髅兵加入队伍。'},
+  'summonOrc': {name:'兽人法阵', price:5, text:'将 1 名 '+ORC_SUMMON_MIN_GRADE+' 级或更高的随机兽人加入队伍。'},
 } as const;
 export type SpellKind = keyof typeof spells;
 export const spellKinds=Object.keys(spells) as SpellKind[];

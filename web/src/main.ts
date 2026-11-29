@@ -387,7 +387,8 @@ app.addEventListener('click',event=>{
     paintShopControls(app,run);
     if(keepFocus)button.closest('.offer')?.querySelector<HTMLElement>('.offer-art')?.focus({preventScroll:true});
     const rewardTag=priorTags&&tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
-    const extra=kind==='king'?'与 2 名骷髅兵':kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
+    const extra=kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
+      kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
       rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'';
     const growingWolves=kind?run.roster.slice(0,priorCount).filter(unit=>unit.kind==='werewolf').length:0;
     const growth=growingWolves?growingWolves+' 名狼人永久 +'+WEREWOLF_RECRUIT_GAIN+'/+'+WEREWOLF_RECRUIT_GAIN:'';

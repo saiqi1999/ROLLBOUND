@@ -1,7 +1,7 @@
 import {
   ARMORED_SKELETON_SPAWNS,BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,FEL_SQUIRE_GAIN,GREATSWORD_COPY_GAIN,HUMAN_ARMOR,NECROMANCER_GAIN,NECROMANCER_GOLD,
-  ORC_RIDER_NEIGHBORS,RECRUIT_GAIN,REFRESH_COST,SWORDSMAN_GAIN,TEMPLAR_DEATH_GAIN,WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,
-  archerPartners,hasRace,humanKinds,
+  ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
+  TEMPLAR_DEATH_GAIN,WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,hasRace,humanKinds,orcKinds,
   shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
@@ -23,6 +23,7 @@ function previewRandom(seed:number,stage:number,salt=0){
 }
 
 const kindsByGrade=[1,2,3,4].map(grade=>shopKinds.filter(kind=>unitGrade(kind)===grade));
+const higherGradeOrcs=orcKinds.filter(kind=>unitGrade(kind)>=ORC_SUMMON_MIN_GRADE);
 const gradeOdds=[
   [75,25,0,0],
   [60,30,10,0],
@@ -85,8 +86,10 @@ export function buy(run:Run,index:number){
   if(offer.type==='tag')addTag(run.tagInventory,offer.tag);
   else if(offer.type==='spell')addSpell(run,offer.spell);
   else{
+    const [kind]=offer.kinds;
     const wolves=run.roster.filter(unit=>unit.kind==='werewolf');
     const recruits=offer.kinds.map(kind=>recruit(run,kind));
+    if(kind==='guard')recruits.push(recruit(run,kind));
     for(const wolf of wolves)grantGrowth(wolf,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
     const board=run.shop.board;
     const random=previewRandom(run.seed,run.stage,run.nextId);
@@ -95,7 +98,6 @@ export function buy(run:Run,index:number){
       if(open===undefined)break;
       board[open]=unitSlot(unit);
     }
-    const kind=offer.kinds[0];
     if(kind==='bat'||kind==='werebear'){
       const rewardRandom=shelfRandom(run.seed,run.stage,run.shop.refreshes);
       rewardRandom.rng=(rewardRandom.rng^Math.imul(index+1,0xc2b2ae35))>>>0;
@@ -166,9 +168,9 @@ function writeSpinSlot(spin:Spin,index:number,slot:ShopSlot){
   spin.board[index]=slot;
   spin.pending.add(index);
   for(const nearby of neighborSlots(index))spin.pending.add(nearby);
-  // Soldiers check the whole wheel, including recruits placed outside their neighborhood.
+  // Soldiers and swordsmen check every human on the wheel.
   for(const [position,symbol] of spin.board.entries()){
-    if(symbol?.type==='unit'&&symbol.kind==='soldier')spin.pending.add(position);
+    if(symbol?.type==='unit'&&(symbol.kind==='soldier'||symbol.kind==='swordsman'))spin.pending.add(position);
   }
 }
 
@@ -226,12 +228,16 @@ function evolveOrc(spin:Spin,unit:UnitInstance,next:Kind){
   return {text:text.join(' · '),focus:[...focus,...buffed],buffed};
 }
 
+function takeLinkActivation(spin:Spin,unit:UnitInstance,ability:Kind,extra:boolean){
+  if(extra)return true;
+  const key=ability+':'+unit.id;
+  if(spin.granted.has(key))return false;
+  spin.granted.add(key);
+  return true;
+}
+
 function grantLinkGrowth(spin:Spin,unit:UnitInstance,ability:Kind,amount:UnitGrowth,extra:boolean){
-  if(!extra){
-    const key=ability+':'+unit.id;
-    if(spin.granted.has(key))return false;
-    spin.granted.add(key);
-  }
+  if(!takeLinkActivation(spin,unit,ability,extra))return false;
   grantGrowth(unit,amount);
   return true;
 }
@@ -242,20 +248,38 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
   const buffed:string[]=[];
   writeSpinSlot(spin,index,null);
   let description:string;
-  if(slot.kind==='surge'){
-    const targets=onBoard(spin,neighborSlots(index));
-    for(const unit of targets){
-      grantGrowth(unit,{attack:2,health:2});
-      buffed.push(unit.id);
+  switch(slot.kind){
+    case 'surge':{
+      const targets=onBoard(spin,neighborSlots(index));
+      for(const unit of targets){
+        grantGrowth(unit,{attack:2,health:2});
+        buffed.push(unit.id);
+      }
+      description=targets.length?'使 '+targets.length+' 名相邻友方永久 +2/+2。':'本次没有相邻友方。';
+      break;
     }
-    description=targets.length?'使 '+targets.length+' 名相邻友方永久 +2/+2。':'本次没有相邻友方。';
-  }else if(slot.kind==='fireball'){
-    run.shop.openingSpells.push({id:slot.id,kind:slot.kind});
-    description='已装填。';
-  }else{
-    const unit=addSpinUnit(spin,pick(humanKinds,random),RECRUIT_GAIN,RECRUIT_GAIN);
-    description=name(unit)+'入盘，永久 +'+RECRUIT_GAIN+'/+'+RECRUIT_GAIN+'。';
-    buffed.push(unit.id);
+    case 'fireball':
+      run.shop.openingSpells.push({id:slot.id,kind:slot.kind});
+      description='已装填。';
+      break;
+    case 'recruit':{
+      const unit=addSpinUnit(spin,pick(humanKinds,random),RECRUIT_GAIN,RECRUIT_GAIN);
+      description=name(unit)+'入盘，永久 +'+RECRUIT_GAIN+'/+'+RECRUIT_GAIN+'。';
+      buffed.push(unit.id);
+      break;
+    }
+    case 'summonSkeletons':{
+      const recruits=Array.from({length:SKELETON_SUMMON_COUNT},()=>addSpinUnit(spin,'page'));
+      description=recruits.length+' 名骷髅兵加入队伍。';
+      buffed.push(...recruits.map(unit=>unit.id));
+      break;
+    }
+    case 'summonOrc':{
+      const unit=addSpinUnit(spin,pick(higherGradeOrcs,random));
+      description=name(unit)+'加入队伍。';
+      buffed.push(unit.id);
+      break;
+    }
   }
   run.spellCasts++;
   run.spells=run.spells.filter(spell=>spell.id!==slot.id);
@@ -406,9 +430,10 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       break;
     }
     case 'archer':{
-      const partners=neighbors.filter(unit=>archerPartners.includes(unit.kind));
-      if(!partners.length||!grantLinkGrowth(spin,source,'archer',{attack:1},extra))break;
-      announce('永久 +1 攻击。',partners,[source]);
+      const humans=neighbors.filter(human);
+      const attack=humans.length;
+      if(!attack||!grantLinkGrowth(spin,source,'archer',{attack},extra))break;
+      announce('永久 +'+attack+' 攻击。',humans,[source]);
       break;
     }
     case 'demon':{
@@ -428,9 +453,13 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
     case 'soldier':
       buff({health:1},onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit)),'同盘友方人类永久 +1 生命。');
       break;
-    case 'swordsman':
-      buff({attack:SWORDSMAN_GAIN,health:SWORDSMAN_GAIN},neighbors.filter(human),'相邻友方人类永久 +'+SWORDSMAN_GAIN+'/+'+SWORDSMAN_GAIN+'。');
+    case 'swordsman':{
+      const humans=onBoard(spin).filter(human);
+      if(humans.length<SWORDSMAN_HUMANS||!takeLinkActivation(spin,source,'swordsman',extra))break;
+      run.gold++;
+      announce('盘面有 '+humans.length+' 名人类，金币 +1。',humans);
       break;
+    }
     case 'axeman':
       buff({armor:HUMAN_ARMOR},neighbors.filter(human),'相邻友方人类永久 +'+HUMAN_ARMOR+' 初始护甲。');
       break;

@@ -42,6 +42,9 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(units.orcRider.atk,9);
   assert.equal(spellOffer('recruit').price,2);
   assert.equal(spellOffer('surge').price,3);
+  assert.equal(spellOffer('summonSkeletons').price,2);
+  assert.equal(spellOffer('summonOrc').price,5);
+  assert.equal(unitGrade('tauren'),2);
   assert.equal(tagOffer('poisonBurst').price,4);
   assert.equal(spellOffer('fireball').price,4);
   assert.equal(canStartBattle(run),false);
@@ -264,6 +267,23 @@ test('each successful unit purchase grows wolves already in the roster once',()=
     [['king',0,0],['page',0,0],['page',0,0]]);
 });
 
+test('buying a wooden shield guard adds an independent copy for the same payment',()=>{
+  const run=newRun(77);
+  const wolf=recruit(run,'werewolf');
+  const offer=unitOffer('guard');
+  run.shop.offers=[offer];
+  const gold=run.gold;
+  assert.ok(buy(run,0));
+  assert.equal(buy(run,0),false);
+  const [,guard,copy]=run.roster;
+  assert.equal(run.roster.length,3);
+  assert.equal(run.gold,gold-offer.price);
+  assert.notEqual(copy.id,guard.id);
+  assert.deepEqual(copy,{...guard,id:copy.id});
+  assert.ok([guard,copy].every(unit=>run.shop.board.some(slot=>slot?.id===unit.id)));
+  assert.deepEqual([wolf.gainedAttack,wolf.gainedHealth],[1,1]);
+});
+
 test('entering a new shop shows the existing team and a full wheel keeps all its slots on purchase',()=>{
   const run=newRun(4);
   for(let i=0;i<16;i++)recruit(run,i===0?'king':'page');
@@ -305,10 +325,12 @@ test('a shop save restores the current preview and the prior stop without rollin
   assert.ok(buy(run,1));
   const spin=resolveSpin(run);
   assert.ok(buy(run,2));
+  run.shop.offers[1].title='见习弓手';
   const store=mockStorage(t);
   assert.ok(saveRun(run));
   assert.ok(store.has('rollbound.shop-wheel.v6'));
   const saved=loadRun();
+  assert.equal(saved.shop.offers[1].title,'弓箭手');
   assert.equal(saved.shop.paidSpins,1);
   assert.equal(saved.gold,run.gold);
   assert.deepEqual(saved.roster,run.roster);
@@ -317,33 +339,43 @@ test('a shop save restores the current preview and the prior stop without rollin
   assert.deepEqual(saved.shop.board,run.shop.board);
 });
 
-test('archer grows once per roll beside its named partners, even when several are adjacent',()=>{
-  const {run,roster,roll}=sampleSpin(['archer','templar','armoredSkeleton'],[],(near,[archer,left,right])=>
-    near(archer,left)&&near(archer,right));
+test('archer permanently gains one attack per adjacent human',()=>{
+  const {run,roster,roll}=sampleSpin(['archer','guard','swordsman','armoredSkeleton'],[],(near,[bow,...others])=>
+    others.every(unit=>near(bow,unit)));
   const [archer,left,right]=roster;
-  assert.equal(archer.gainedAttack,1);
+  assert.equal(archer.gainedAttack,2);
   assert.deepEqual(new Set(roll.events[0].focus),new Set([archer.id,left.id,right.id]));
   run.gold=100;
   for(let turn=0;turn<10;turn++)resolveSpin(run);
-  assert.ok(archer.gainedAttack>1);
-  const withoutPartner=sampleSpin(['archer','guard'],[],(near,[bow,guard])=>near(bow,guard));
-  assert.equal(withoutPartner.roster[0].gainedAttack,0);
+  assert.ok(archer.gainedAttack>2);
+});
+
+test('swordsmen count ten humans on the wheel, including themselves, before earning gold',()=>{
+  const humans=['swordsman',...Array(9).fill('guard')];
+  const exact=sampleSpin(humans,[],()=>true);
+  assert.equal(exact.run.gold,encounters[0].gold);
+  assert.equal(exact.roll.events.filter(event=>event.text.includes('金币 +1')).length,1);
+
+  const offWheel=sampleSpin([...humans,...Array(8).fill('page')],[],(_, [swordsman],__, roll)=>
+    roll.drawn.some(slot=>slot?.id===swordsman.id)&&roll.drawn.filter(slot=>slot&&hasRace(slot.kind,'human')).length<10);
+  assert.equal(offWheel.run.gold,encounters[0].gold-1);
+  assert.equal(offWheel.roll.events.some(event=>event.text.includes('金币 +1')),false);
 });
 
 test('wheel buffs add permanently across rolls and battles, while a single roll deduplicates the same adjacency ability',()=>{
-  const {run,roster}=sampleSpin(['wizard','swordsman','swordsman','soldier','guard','axeman'],[],(near,team)=>
-    [0,1,2,5].every(index=>near(team[index],team[4])));
+  const {run,roster}=sampleSpin(['wizard','axeman','axeman','soldier','guard'],[],(near,team)=>
+    [0,1,2].every(index=>near(team[index],team[4])));
   const guard=roster[4];
-  assert.deepEqual(unitStats(guard),{attack:4,health:15});
+  assert.deepEqual(unitStats(guard),{attack:3,health:14});
   assert.equal(guard.startingArmor,3);
   assert.ok(startBattle(run));
   const fighter=run.battle.units.find(unit=>unit.id===guard.id);
-  assert.equal(fighter.hp,15);
+  assert.equal(fighter.hp,14);
   assert.equal(fighter.shield,3);
-  assert.equal(fighter.bonus,2);
+  assert.equal(fighter.bonus,1);
   run.phase='result';
   advance(run);
-  assert.deepEqual(unitStats(guard),{attack:4,health:15});
+  assert.deepEqual(unitStats(guard),{attack:3,health:14});
   assert.ok(startBattle(run));
   assert.equal(run.battle.units.find(unit=>unit.id===guard.id).shield,3);
 });
@@ -638,6 +670,35 @@ test('summoning circle places a boosted human who can trigger links in the same 
   assert.ok(ownCast.buffed.includes(recruit.id));
   assert.equal(run.shop.openingSpells.length,1);
   assert.equal(run.shop.openingSpells[0].kind,'fireball');
+});
+
+test('the gray circle adds two permanent skeletons when there is only one open position',()=>{
+  const run=newRun(144);
+  for(let i=0;i<15;i++)recruit(run,'guard');
+  run.shop.offers=[spellOffer('summonSkeletons')];
+  assert.ok(buy(run,0));
+  const spin=resolveSpin(run);
+  const skeletons=run.roster.filter(unit=>unit.kind==='page');
+  assert.equal(skeletons.length,2);
+  assert.ok(skeletons.every(unit=>unit.gainedAttack===0&&unit.gainedHealth===0));
+  assert.equal(spin.settled.filter(slot=>slot?.kind==='page').length,1);
+  assert.equal(run.spellCasts,1);
+  assert.equal(run.spells.length,0);
+});
+
+test('the green circle recruits one unbuffed Orc of grade three or four',()=>{
+  const run=newRun(32);
+  run.shop.offers=[spellOffer('summonOrc')];
+  assert.ok(buy(run,0));
+  const spin=resolveSpin(run);
+  const [orc]=run.roster;
+  assert.equal(run.roster.length,1);
+  assert.ok(hasRace(orc.kind,'orc'));
+  assert.ok(unitGrade(orc.kind)>=3);
+  assert.deepEqual([orc.gainedAttack,orc.gainedHealth],[0,0]);
+  assert.ok(spin.settled.some(slot=>slot?.id===orc.id));
+  assert.equal(run.spellCasts,1);
+  assert.equal(run.spells.length,0);
 });
 
 test('slime removal grants permanent growth and preserves each remaining instance and its starting armour',()=>{

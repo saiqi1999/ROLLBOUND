@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle} from '../src/engine.ts';
+import {hasRace} from '../src/data.ts';
 import {tagCount} from '../src/magic-tags.ts';
 import {createBattle} from '../src/battle/resolve.ts';
 import {createEffects} from '../src/battle/effects.ts';
@@ -119,17 +120,32 @@ test('a greatsword skeleton destroyed in combat leaves no copy',()=>{
   assert.equal(live(next,1).length,0);
 });
 
-test('a werebear has no innate armour gain when it attacks',()=>{
-  const {battle}=scenario([['werebear']],[['guard']]);
-  const [bear,target]=battle.units;
-  bear.bonus=4;
-  target.shield=10;
-  const events=[];
-  createEffects(battle,(phase,text,focus,detail)=>events.push({phase,text,focus,...detail})).attack(bear,[target]);
-  assert.equal(bear.shield,0);
-  assert.equal(target.hp,12);
-  assert.equal(target.shield,3);
-  assert.equal(events[0].shieldGain,0);
+test('werebears and wooden shield guards have no innate armour gain on attack',()=>{
+  for(const kind of ['werebear','guard']){
+    const {battle}=scenario([[kind]],[['guard']]);
+    const [attacker,target]=battle.units;
+    attacker.bonus=7-currentAttack(attacker);
+    target.shield=10;
+    const events=[];
+    createEffects(battle,(phase,text,focus,detail)=>events.push({phase,text,focus,...detail})).attack(attacker,[target]);
+    assert.equal(attacker.shield,0);
+    assert.equal(target.hp,12);
+    assert.equal(target.shield,3);
+    assert.equal(events[0].shieldGain,0);
+  }
+});
+
+test('a Tauren death immediately summons one temporary Orc for its side',()=>{
+  const {battle}=scenario([['guard']],[['tauren']]);
+  battle.openingSpells=fireballs(1);
+  const {next,outcome,events}=simulateBattleWindow(battle,{tickLimit:0});
+  const [summoned]=live(next,1);
+  assert.equal(outcome,undefined);
+  assert.equal(live(next,1).length,1);
+  assert.ok(hasRace(summoned.kind,'orc'));
+  assert.equal(summoned.temporary,true);
+  assert.deepEqual(next.recruitedDeaths,[0,1]);
+  assert.deepEqual(events.find(event=>event.phase==='召唤').focus,[summoned.id]);
 });
 
 test('opened spells can end a fight before the first combat tick and replay their effect',()=>{
