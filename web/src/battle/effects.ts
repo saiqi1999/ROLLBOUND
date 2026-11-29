@@ -43,11 +43,18 @@ export function createEffects(battle:Battle,record:RecordMoment){
     record('召唤',label(source)+'招来 '+summoned.length+' 名临时骷髅兵。',summoned,{source:source.id});
   }
 
-  function resolveLethalHit(unit:Unit){
-    unit.field=false;
-    interruptActor(battle,unit);
-    if(!unit.temporary)battle.recruitedDeaths[unit.side]++;
-    record('阵亡',label(unit)+'阵亡。',[unit.id],{action:'death'});
+  function resolveDeaths(...fallen:Unit[]){
+    // Remove every casualty of the same hit before applying any death effects.
+    for(const unit of fallen){
+      unit.field=false;
+      interruptActor(battle,unit);
+      if(!unit.temporary)battle.recruitedDeaths[unit.side]++;
+      record('阵亡',label(unit)+'阵亡。',[unit.id],{action:'death'});
+    }
+    for(const unit of fallen)triggerDeathEffects(unit);
+  }
+
+  function triggerDeathEffects(unit:Unit){
     if(unit.tag==='team'){
       const amount=teamTagGain(maxHealth(unit));
       if(amount){
@@ -99,13 +106,25 @@ export function createEffects(battle:Battle,record:RecordMoment){
     record('法术','火球术 · 消灭'+label(target)+'。',[target.id],{
       spell:'fireball',source,target:target.id,value:'消灭',
     });
-    resolveLethalHit(target);
+    resolveDeaths(target);
   }
 
   function attack(unit:Unit,targets:Unit[],followUp?:true){
+    const attackId=unit.id+':'+battle.runtime.tick+(followUp?':follow-up':'');
+    if(unit.tag==='poisonBurst'){
+      const target=targets.find(deployed);
+      if(!target)return;
+      unit.hp=target.hp=0;
+      unit.shield=target.shield=0;
+      record('攻击','毒爆 · '+label(unit)+'与'+label(target)+'同时阵亡。',[unit.id,target.id],{
+        action:'attack',source:unit.id,target:target.id,attackId,
+      });
+      resolveDeaths(unit,target);
+      return;
+    }
+
     const damage=currentAttack(unit);
     const nativeShield=unit.kind==='guard'?GUARD_SHIELD:0;
-    const attackId=unit.id+':'+battle.runtime.tick+(followUp?':follow-up':'');
     for(const [index,target] of targets.entries()){
       if(!deployed(target))continue;
       const {rawDamage,shieldLost,healthLost,lethal}=applyDamage(target,damage);
@@ -122,7 +141,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
         action:'attack',source:unit.id,target:target.id,attackId,damage:rawDamage,shieldLost,healthLost,shieldGain,healing,followUp,
       });
       if(!lethal)continue;
-      resolveLethalHit(target);
+      resolveDeaths(target);
       if(unit.kind==='orcRider'){
         if(unit.temporary)grantBattleStats(unit,1,1);
         else grantPermanentStats(unit,1,1);

@@ -145,7 +145,7 @@ export function advanceCombatTick(battle:Battle,effects:CombatEffects){
     turnTowards(actor,target.actor);
     recover(actor,tick+profile(unit.kind).recover);
     effects.attack(unit,planAttackTargets(battle,fighter,target.unit,legacyTargeting));
-    if(unit.kind==='orcRider'){
+    if(unit.kind==='orcRider'&&deployed(unit)){
       const live=battle.units.filter(deployed).map(unit=>({unit,actor:clock.actors[unit.id]}));
       const followUp=legacyTargeting?chooseLegacyTarget(fighter,live,clock,true):
         chooseTarget(fighter,live,profile(unit.kind).range);

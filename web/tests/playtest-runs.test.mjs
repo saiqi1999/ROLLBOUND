@@ -195,31 +195,33 @@ test('concurrent same-timestamp uploads and both legacy formats converge on comp
   assert.equal((await receivePlaytestRun(request({...legacy,finishedAt:legacy.finishedAt+1}),env)).status,409);
 });
 
-test('manual approvals serve only the selected rounds and restore mirrored stats and reserves',async()=>{
+test('manual approvals match each selected round and restore mirrored stats, tags and reserves',async()=>{
   const {env,rows}=storage();
   const base=finishedPlaytestRun(finishedRun());
-  const veteran={id:'0-0',kind:'demon',atk:25,hp:47,armor:9,tag:'clone'};
-  const copy={...veteran,id:'0-0-clone',tag:undefined,cloneOf:'0-0'};
-  const reserve={id:'0-1',kind:'soldier',atk:8,hp:17,armor:3,tag:'double'};
-  const report={...base,battles:[4,5,6,7].map(round=>({
+  const veteran=round=>({id:'0-0',kind:'demon',atk:25+round,hp:47,armor:9,tag:'clone'});
+  const reserve={id:'0-1',kind:'soldier',atk:8,hp:17,armor:3,tag:'poisonBurst'};
+  const report={...base,battles:[3,4,5,6,7].map(round=>({
     ...base.battles[0],round,battleId:String(round).padStart(32,'0'),
-    lineup:{starters:[veteran,copy],reserves:[reserve]},result:'win',
+    lineup:{starters:[veteran(round),{...veteran(round),id:'0-0-clone',tag:undefined,cloneOf:'0-0'}],
+      reserves:[reserve]},result:'win',
   }))};
   rows.set(runKey(report),JSON.stringify(report));
   const none=await receivePlaytestRun(mirrorRequest(),env);
   assert.deepEqual((await none.json()).rounds,{});
-  const approval=JSON.stringify({schemaVersion:1,opponents:[{runId:report.runId,ruleset:BATTLE_RULESET,rounds:[4,5,7]}]});
+  const rounds=[4,5,6,7];
+  const approval=JSON.stringify({schemaVersion:1,opponents:[{runId:report.runId,ruleset:BATTLE_RULESET,rounds}]});
   rows.set(approvedMirrorsKey,approval);
   rows.set(mirrorRefreshKey,String(timestamp+100));
   const mirrors=await (await receivePlaytestRun(mirrorRequest(),env)).json();
-  assert.deepEqual(mirrors.rounds,{4:{starters:[veteran],reserves:[reserve]},7:{starters:[veteran],reserves:[reserve]}});
-  assert.deepEqual(JSON.parse(rows.get(mirrorManifestKey)).counts,{[BATTLE_RULESET]:{4:1,5:1,7:1}});
+  assert.ok(isMirrorBundle(mirrors));
+  assert.deepEqual(mirrors.rounds,Object.fromEntries(rounds.map(round=>[round,{starters:[veteran(round)],reserves:[reserve]}])));
+  assert.deepEqual(JSON.parse(rows.get(mirrorManifestKey)).counts,{[BATTLE_RULESET]:{4:1,5:1,6:1,7:1}});
   assert.deepEqual(JSON.parse(rows.get(runKey(report))),JSON.parse(JSON.stringify(report)));
   assert.deepEqual((await (await receivePlaytestRun(mirrorRequest(BATTLE_RULESET-1),env)).json()).rounds,{});
   assert.equal((await receivePlaytestRun(request(report),env)).status,204);
   assert.equal(rows.get(approvedMirrorsKey),approval);
 
-  for(const round of [3,4,7]){
+  for(const round of [3,...rounds]){
     const run=newRun(90);
     run.mirrors=JSON.parse(JSON.stringify(mirrors));
     run.stage=round-1;
@@ -231,8 +233,8 @@ test('manual approvals serve only the selected rounds and restore mirrored stats
       continue;
     }
     const [starter,backup,clone]=enemies;
-    assert.deepEqual([currentAttack(starter),maxHealth(starter),starter.shield,starter.tag,starter.field],[25,47,9,'clone',true]);
-    assert.deepEqual([currentAttack(backup),maxHealth(backup),backup.shield,backup.tag,backup.field],[8,17,3,'double',false]);
+    assert.deepEqual([currentAttack(starter),maxHealth(starter),starter.shield,starter.tag,starter.field],[25+round,47,9,'clone',true]);
+    assert.deepEqual([currentAttack(backup),maxHealth(backup),backup.shield,backup.tag,backup.field],[8,17,3,'poisonBurst',false]);
     assert.deepEqual(run.battle.reserves[1],[backup.id]);
     assert.equal(enemies.length,3);
     assert.equal(clone.cloneOf,starter.id);
@@ -255,6 +257,8 @@ test('legacy corner tags are accepted in mirrored lineups and converted when ent
 test('empty and partial saved mirror lookups leave missing rounds eligible for a retry',()=>{
   const empty={ruleset:BATTLE_RULESET,rounds:{}};
   const fourth={starters:[{id:'0-0',kind:'soldier',atk:11,hp:21,armor:0}],reserves:[]};
+  const fifth={starters:[{id:'0-0',kind:'axeman',atk:16,hp:29,armor:3}],reserves:[]};
+  const sixth={starters:[{id:'0-0',kind:'warlock',atk:28,hp:45,armor:0}],reserves:[]};
   const seventh={starters:[{id:'0-0',kind:'orcRider',atk:51,hp:81,armor:0}],reserves:[]};
   const fresh={stage:0};
   assert.equal(saveMissingMirrorLineups(fresh,empty,1),false);
@@ -266,11 +270,14 @@ test('empty and partial saved mirror lookups leave missing rounds eligible for a
   assert.equal(needsMirrorLineups(resumed),true);
   assert.equal(saveMissingMirrorLineups(resumed,{...empty,rounds:{4:seventh,7:seventh}},4),true);
   assert.deepEqual(resumed.mirrors.rounds,{4:fourth,7:seventh});
+  assert.equal(needsMirrorLineups(resumed),true);
+  assert.equal(saveMissingMirrorLineups(resumed,{...empty,rounds:{5:fifth,6:sixth}},4),true);
+  assert.deepEqual(resumed.mirrors.rounds,{4:fourth,5:fifth,6:sixth,7:seventh});
   assert.equal(needsMirrorLineups(resumed),false);
 
   const pastFourth={stage:4,mirrors:structuredClone(empty)};
-  saveMissingMirrorLineups(pastFourth,{...empty,rounds:{4:fourth,7:seventh}},5);
-  assert.deepEqual(pastFourth.mirrors.rounds,{7:seventh});
+  saveMissingMirrorLineups(pastFourth,resumed.mirrors,5);
+  assert.deepEqual(pastFourth.mirrors.rounds,{5:fifth,6:sixth,7:seventh});
 });
 
 test('refresh numbers each round from one and a failed rebuild keeps the previous generation active',async t=>{
@@ -361,7 +368,7 @@ test('the Pages button applies the configured batch once, preserving existing ap
   assert.deepEqual(await (await approve()).json(),result);
   assert.equal(writes(),7);
   const live=await (await receivePlaytestRun(mirrorRequest(),env)).json();
-  assert.deepEqual(Object.keys(live.rounds),['4','7']);
+  assert.deepEqual(Object.keys(live.rounds),['4','5','6','7']);
 });
 
 test('rebuilding the approved pool keeps a backup and publishes exactly the selected rounds once',async()=>{
@@ -411,7 +418,7 @@ test('rebuilding the approved pool keeps a backup and publishes exactly the sele
   restart();
   assert.deepEqual(await (await approve()).json(),result);
   assert.equal(writes(),changes);
-  assert.deepEqual(Object.keys((await match()).rounds),['7']);
+  assert.deepEqual(Object.keys((await match()).rounds),['5','6','7']);
   assert.deepEqual(JSON.parse(rows.get(runKey(oldRun))),oldRun);
 
   env.PLAYTEST_APPROVAL_BATCH={mode:'replace',batchId:'rebuild-2',entries:[]};

@@ -210,7 +210,7 @@ function evolveOrc(spin:Spin,unit:UnitInstance,next:Kind){
   const text=[original+'永久进化为'+name(unit)],focus=[unit.id],buffed=[unit.id];
   for(const [index,symbol] of spin.board.entries()){
     if(symbol?.type!=='unit'||symbol.kind!=='eliteOrc')continue;
-    const neighbors=onBoard(spin,neighborSlots(index));
+    const neighbors=onBoard(spin,neighborSlots(index)).filter(orc);
     if(!neighbors.length)continue;
     const elite=spin.units.get(symbol.id);
     const extra=elite&&takeCornerActivation(spin,elite,index);
@@ -221,7 +221,7 @@ function evolveOrc(spin:Spin,unit:UnitInstance,next:Kind){
       grantGrowth(ally,{attack:attack*additional,health:health*additional});
       buffed.push(ally.id);
     }
-    text.push('精英兽人使 '+neighbors.length+' 名相邻棋子攻血翻倍'+(extra?'，角落额外翻倍一次':''));
+    text.push('精英兽人使 '+neighbors.length+' 名相邻兽人攻血翻倍'+(extra?'，角落额外翻倍一次':''));
   }
   return {text:text.join(' · '),focus:[...focus,...buffed],buffed};
 }

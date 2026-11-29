@@ -2,12 +2,12 @@ import {BATTLE_RULESET,FIELD_LIMIT} from './battle/model.ts';
 import {encounters} from './data.ts';
 import {isLineup,type Lineup} from './lineup-log.ts';
 
-export const mirrorRounds=[4,7] as const;
+export const mirrorRounds=[4,5,6,7] as const;
 type MirrorRound=(typeof mirrorRounds)[number];
 export type MirrorBundle={ruleset:number;rounds:Partial<Record<MirrorRound,Lineup>>};
 
 export function isMirrorRound(round:number):round is MirrorRound{
-  return round===4||round===7;
+  return mirrorRounds.some(candidate=>candidate===round);
 }
 
 export function isMirrorLineup(value:unknown):value is Lineup{
@@ -19,7 +19,8 @@ export function isMirrorBundle(value:unknown):value is MirrorBundle{
   if(!value||typeof value!=='object')return false;
   const {ruleset,rounds}=value as Partial<MirrorBundle>;
   return ruleset===BATTLE_RULESET&&rounds!=null&&typeof rounds==='object'&&!Array.isArray(rounds)&&
-    Object.entries(rounds).every(([round,lineup])=>(round==='4'||round==='7')&&isMirrorLineup(lineup));
+    Object.entries(rounds).every(([round,lineup])=>
+      mirrorRounds.some(candidate=>String(candidate)===round)&&isMirrorLineup(lineup));
 }
 
 type CurrentOpponent={stage:number;mirrors?:MirrorBundle};

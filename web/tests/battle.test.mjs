@@ -42,6 +42,7 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(units.orcRider.atk,9);
   assert.equal(spellOffer('recruit').price,2);
   assert.equal(spellOffer('surge').price,3);
+  assert.equal(tagOffer('poisonBurst').price,4);
   assert.equal(spellOffer('fireball').price,4);
   assert.equal(canStartBattle(run),false);
 });
@@ -586,20 +587,22 @@ test('armored orc needs two other neighboring Orcs and retains its permanent sta
   assert.equal(roster[0].gainedHealth,9);
 });
 
-test('an elite doubles its own neighbors after each Orc evolution anywhere on the wheel',()=>{
+test('each Orc evolution doubles only the elite’s adjacent Orcs, including undead forms',()=>{
   const {roster:[,first,second,elite,guard,bear],roll}=sampleSpin(
     ['warlock','orc','armoredOrc','eliteOrc','guard','werebear'],[],
     (near,[caster,first,second,elite,guard,bear])=>
       near(caster,first)&&near(caster,second)&&near(elite,guard)&&
-      !near(elite,first)&&!near(elite,second)&&!near(elite,bear),
+      near(elite,first)&&!near(elite,second)&&!near(elite,bear),
     ([,,,,guard])=>Object.assign(guard,{gainedAttack:1,gainedHealth:3,startingArmor:7}));
   assert.deepEqual([first.kind,second.kind],['felSquire','felGuard']);
-  assert.deepEqual(unitStats(guard),{attack:12,health:60});
+  assert.deepEqual(unitStats(first),{attack:12,health:40});
+  assert.deepEqual(unitStats(second),{attack:6,health:24});
+  assert.deepEqual(unitStats(guard),{attack:3,health:15});
   assert.equal(guard.startingArmor,7);
   assert.deepEqual(unitStats(elite),{attack:4,health:16});
   assert.deepEqual(unitStats(bear),{attack:3,health:18});
   assert.ok(roll.events[0].focus.includes(elite.id));
-  assert.match(unitEffectText('eliteOrc'),/^【激活·友方兽人进化时】.*相邻.*翻倍/);
+  assert.match(unitEffectText('eliteOrc'),/^【激活·友方兽人进化时】.*相邻.*友方兽人.*翻倍/);
 });
 
 test('Orcs outside the wheel keep their form at departure even with high attack',()=>{

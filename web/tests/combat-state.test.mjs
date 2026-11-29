@@ -271,6 +271,37 @@ test('rider extra attacks find a live enemy and use the earlier permanent kill g
   assert.equal(run.roster[0].gainedAttack,run.roster[0].gainedHealth);
 });
 
+test('poison burst kills both units through armor and resolves their deaths in the same strike',()=>{
+  const {battle}=scenario([['orcRider',450,310]],[['armoredSkeleton',550,310],['orc',468,410]]);
+  const [rider,target,other]=battle.units;
+  Object.assign(rider,{tag:'poisonBurst',shield:50});
+  Object.assign(target,{hp:100,healthBonus:88,shield:200});
+  charge(battle,rider.id,target.id);
+  const {next,events}=simulateBattleWindow(battle,{tickLimit:1});
+  assert.deepEqual(next.units.slice(0,2).map(({hp,shield,field})=>[hp,shield,field]),[[0,0,false],[0,0,false]]);
+  assert.equal(next.units[2].hp,other.hp);
+  assert.deepEqual(next.recruitedDeaths,[1,1]);
+  assert.deepEqual(events.filter(event=>event.action==='attack').map(event=>event.target),[target.id]);
+  assert.deepEqual(events.filter(event=>event.action==='death').map(event=>event.focus[0]),[rider.id,target.id]);
+  assert.equal(live(next,1).filter(unit=>unit.temporary).length,3);
+});
+
+test('a canceled attack keeps poison burst available and mutual elimination is a draw',()=>{
+  const {battle}=scenario([['soldier',450,310]],[['orc',750,310]]);
+  const [attacker,target]=battle.units;
+  attacker.tag='poisonBurst';
+  charge(battle,attacker.id,target.id);
+  const missed=simulateBattleWindow(battle,{tickLimit:1});
+  assert.ok(missed.next.units.every(deployed));
+  assert.equal(missed.events.some(event=>event.action==='attack'),false);
+
+  missed.next.runtime.actors[target.id].position={x:530,y:310};
+  charge(missed.next,attacker.id,target.id,2);
+  const strike=simulateBattleWindow(missed.next,{tickLimit:1});
+  assert.equal(strike.outcome,'平局');
+  assert.equal(strike.next.units.some(deployed),false);
+});
+
 test('a triple strike hits the nearest additional enemies before the rider finds another target',()=>{
   const {battle}=scenario([['orcRider',450,310]],[
     ['page',550,310],['templar',450,200],['page',450,398],['page',355,310],['axeman',800,310],

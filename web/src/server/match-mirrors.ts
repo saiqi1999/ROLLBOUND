@@ -12,18 +12,13 @@ export const mirrorRefreshKey=approvedPrefix+'refresh';
 export const mirrorManifestKey=approvedPrefix+'manifest';
 export type Approval={runId:string;ruleset:number;rounds:number[]};
 export type ApprovedMirrors={schemaVersion:1;opponents:Approval[]};
-const approvedRounds=[4,5,6,7] as const;
-export type ApprovedRound=(typeof approvedRounds)[number];
+export type ApprovedRound=(typeof mirrorRounds)[number];
 type RoundCounts=Partial<Record<ApprovedRound,number>>;
 export type MirrorManifest={schemaVersion:1;generation:string;requestedAt:number;counts:Record<number,RoundCounts>};
 type Slot={key:string;value:string};
 
 function mirrorSlotKey(ruleset:number,round:number,generation:string,index:number){
   return approvedPrefix+[ruleset,round,generation,index].join(':');
-}
-
-function isApprovedRound(round:number):round is ApprovedRound{
-  return approvedRounds.some(candidate=>candidate===round);
 }
 
 export async function readApprovedMirrors(kv:PlaytestKV):Promise<ApprovedMirrors>{
@@ -37,7 +32,7 @@ export async function readApprovedMirrors(kv:PlaytestKV):Promise<ApprovedMirrors
 function validApprovals(pool:ApprovedMirrors){
   return pool.opponents.filter(item=>Number.isSafeInteger(item?.ruleset)&&item.ruleset>0&&
     typeof item.runId==='string'&&runIdPattern.test(item.runId)&&
-    Array.isArray(item.rounds)&&item.rounds.some(isApprovedRound));
+    Array.isArray(item.rounds)&&item.rounds.some(isMirrorRound));
 }
 
 async function readApprovedRuns(kv:PlaytestKV,approvals:Approval[]){
@@ -86,7 +81,7 @@ async function readApprovedRuns(kv:PlaytestKV,approvals:Approval[]){
 export function approvedLineups(run:PlaytestRun,approval:Approval){
   const rounds:Partial<Record<ApprovedRound,Lineup>>={};
   for(const {round,ruleset,lineup} of run.battles){
-    if(ruleset!==approval.ruleset||!isApprovedRound(round)||!approval.rounds.includes(round))continue;
+    if(ruleset!==approval.ruleset||!isMirrorRound(round)||!approval.rounds.includes(round))continue;
     const mirror={starters:lineup.starters.filter(unit=>!unit.cloneOf),reserves:lineup.reserves};
     if(isMirrorLineup(mirror))rounds[round]=mirror;
   }
@@ -108,7 +103,7 @@ export async function refreshMirrorPool(kv:PlaytestKV,requestedAt:number,{
     const run=runs.get(approval.runId);
     if(!run)throw Error('An approved run is unavailable.');
     const lineups=approvedLineups(run,approval);
-    for(const round of approvedRounds){
+    for(const round of mirrorRounds){
       const lineup=lineups[round];
       const identity=[approval.ruleset,round,run.runId].join(':');
       if(!lineup||included.has(identity))continue;
@@ -159,14 +154,14 @@ export async function matchMirrors(kv:PlaytestKV,ruleset:number,manifest?:Mirror
 
   const rounds:MirrorBundle['rounds']={};
   const approvals=validApprovals(await readApprovedMirrors(kv))
-    .filter(item=>item.ruleset===ruleset&&item.rounds.some(isMirrorRound));
+    .filter(item=>item.ruleset===ruleset);
   if(!approvals.length)return {ruleset,rounds};
 
   const runs=await readApprovedRuns(kv,approvals);
   const choices:MirrorBundle['rounds'][]=[];
   for(const approval of approvals){
     const run=runs.get(approval.runId);
-    if(run)choices.push(approvedLineups(run,{...approval,rounds:approval.rounds.filter(isMirrorRound)}));
+    if(run)choices.push(approvedLineups(run,approval));
   }
   const pick=<T>(options:T[])=>options[Math.floor(Math.random()*options.length)] as T|undefined;
   const paired=pick(choices.filter(choice=>mirrorRounds.every(round=>choice[round])));

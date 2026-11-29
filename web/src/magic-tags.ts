@@ -20,6 +20,7 @@ export const magicTags={
   shield:{name:'护盾',price:5,text:'攻击命中时，获得等同于伤害的护盾，包含超杀。'},
   growth:{name:'成长',price:3,text:'每次商店结束时，永久获得+'+GROWTH_TAG_GAIN+'/+'+GROWTH_TAG_GAIN+'。'},
   team:{name:'团队',price:5,text:'阵亡时，其他在场友方本场获得等同于自身最大生命十分之一的攻击与生命，向下取整。'},
+  poisonBurst:{name:'毒爆',price:4,text:'每场战斗首次攻击时，自身与攻击目标同时阵亡。'},
 } as const;
 
 export type RegionTag=keyof typeof tagRegions;

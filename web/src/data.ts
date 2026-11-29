@@ -67,7 +67,7 @@ export const units = {
   greatswordSkeleton: { name:'大剑骷髅', race:'undead', hp:8, atk:3, text:
     activation('复制自身。复制体永久获得 +'+GREATSWORD_COPY_GAIN+'/+'+GREATSWORD_COPY_GAIN+'，在下次摇盘或开战前入队。','被消灭时') },
   eliteOrc: { name:'精英兽人', race:'orc', hp:16, atk:4, text:
-    activation('使本单位相邻的所有棋子攻击和生命永久翻倍。','友方兽人进化时') },
+    activation('使本单位相邻的所有友方兽人攻击和生命永久翻倍。','友方兽人进化时') },
   werebear: { name:'熊人', race:'monster', hp:18, atk:3, text:activation('随机获得 1 枚标签。','招募时') },
   werewolf: { name:'狼人', race:'monster', hp:8, atk:3, text:
     activation('自身永久获得 +'+WEREWOLF_RECRUIT_GAIN+'/+'+WEREWOLF_RECRUIT_GAIN+'。','购买其他棋子时') },
