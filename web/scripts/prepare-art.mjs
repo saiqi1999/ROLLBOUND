@@ -1,5 +1,6 @@
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
+import {crc32,deflateSync} from 'node:zlib';
 import path from 'node:path';
 import {PNG} from 'pngjs';
 const root=fileURLToPath(new URL('../../Assets/Game/Art/Characters(100x100 split)/',import.meta.url));
@@ -39,6 +40,50 @@ function applyFelPalette(png,id){
     png.data[index+2]=Math.round(r*.24+g*.21+b*.18);
   }
 }
+
+function pngChunk(type,payload){
+  const chunk=Buffer.alloc(payload.length+12);
+  chunk.writeUInt32BE(payload.length);
+  chunk.write(type,4,4,'ascii');
+  payload.copy(chunk,8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4,-4)),chunk.length-4);
+  return chunk;
+}
+
+function animatedPortrait(frames,restMs){
+  const {width,height}=frames[0];
+  const header=Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height,4);
+  header[8]=8;
+  header[9]=6; // RGBA
+  const control=Buffer.alloc(8);
+  control.writeUInt32BE(frames.length); // A zero play count loops indefinitely.
+  const chunks=[Buffer.from([137,80,78,71,13,10,26,10]),pngChunk('IHDR',header),pngChunk('acTL',control)];
+  const stride=width*4;
+  let sequence=0;
+  for(const [index,frame] of frames.entries()){
+    const info=Buffer.alloc(26);
+    info.writeUInt32BE(sequence++);
+    info.writeUInt32BE(width,4);
+    info.writeUInt32BE(height,8);
+    info.writeUInt16BE(index===0?restMs:115,20);
+    info.writeUInt16BE(1000,22);
+    chunks.push(pngChunk('fcTL',info));
+
+    const scanlines=Buffer.alloc((stride+1)*height);
+    for(let y=0;y<height;y++)frame.data.copy(scanlines,y*(stride+1)+1,y*stride,(y+1)*stride);
+    const pixels=deflateSync(scanlines);
+    if(index===0)chunks.push(pngChunk('IDAT',pixels));
+    else{
+      const numbered=Buffer.alloc(4);
+      numbered.writeUInt32BE(sequence++);
+      chunks.push(pngChunk('fdAT',Buffer.concat([numbered,pixels])));
+    }
+  }
+  return Buffer.concat([...chunks,pngChunk('IEND',Buffer.alloc(0))]);
+}
+
 const manifest={};
 const battleSheets={};
 async function writeBattleSheet(key,bytes){
@@ -46,7 +91,7 @@ async function writeBattleSheet(key,bytes){
   await writeFile(path.join(dest,key+'.png'),bytes);
 }
 
-for(const [id,name] of Object.entries(names)){
+for(const [order,[id,name]] of Object.entries(names).entries()){
   manifest[id]={};
   const idle=id==='bat'?'Flying':'Idle';
   const walk=id==='bat'?'Flying':['lancer','templar'].includes(id)?'Walk01':'Walk';
@@ -63,9 +108,14 @@ for(const [id,name] of Object.entries(names)){
     if(move==='idle'){
       const height=id==='lancer'||id==='felSquire'?44:36;
       const left=id==='felKnight'?35:id==='greatswordSkeleton'?24:30;
-      const badge=new PNG({width:40,height});
-      PNG.bitblt(src,badge,left,62-height,40,height,0,0);
-      await writeFile(path.join(dest,id+'.png'),PNG.sync.write(badge));
+      const badges=Array.from({length:count},(_,index)=>{
+        const badge=new PNG({width:40,height});
+        PNG.bitblt(src,badge,index*100+left,62-height,40,height,0,0);
+        return badge;
+      });
+      await writeFile(path.join(dest,id+'.png'),PNG.sync.write(badges[0]));
+      const restMs=3800+order*431%3100;
+      await writeFile(path.join(dest,id+'-portrait.png'),animatedPortrait(badges,restMs));
     }
   }
 }
@@ -83,10 +133,31 @@ for(let i=0;i<healFx.data.length;i+=4){
 }
 await writeBattleSheet('fx-empower',PNG.sync.write(healFx));
 const fireball=await readFile(new URL('../../Assets/Game/Art/Magic(Projectile)/Wizard_Attack02_Effect.png',import.meta.url));
-const {width,height}=PNG.sync.read(fireball);
+const fireballSheet=PNG.sync.read(fireball);
+const {width,height}=fireballSheet;
 if(height!==100||width%100)throw Error('Invalid fireball effects sheet');
 manifest.fx.fireball=width/100;
 await writeBattleSheet('fx-fireball',fireball);
+
+const orbPalette=new Map([
+  [0xd95e38,0xc48d4d], [0xed984b,0xffc675], [0xffc568,0xfff5d8], [0xebd1a7,0xfffae6],
+]);
+for(const [name,frame] of [['purchase-orb',5],['purchase-flash',6]]){
+  const orb=new PNG({width:24,height:24});
+  PNG.bitblt(fireballSheet,orb,100*frame+42,40,24,24,0,0);
+  for(let i=0;i<orb.data.length;i+=4){
+    const [r,g,b,a]=orb.data.subarray(i,i+4);
+    if(!a)continue;
+    const color=orbPalette.get(r<<16|g<<8|b);
+    if(color!==undefined){
+      orb.data[i]=color>>16;
+      orb.data[i+1]=(color>>8)&255;
+      orb.data[i+2]=color&255;
+    }
+  }
+  await writeFile(path.join(dest,name+'.png'),PNG.sync.write(orb));
+}
+
 const recruitFx=PNG.sync.read(await readFile(new URL('../../Assets/Game/Art/Magic(Projectile)/Necromancer_Sumon_Effect.png',import.meta.url)));
 if(recruitFx.height!==100||recruitFx.width%100)throw Error('Invalid summoning effect sheet');
 for(let i=0;i<recruitFx.data.length;i+=4){

@@ -16,6 +16,7 @@ import {recordPlaytestBattle} from './playtest-run.ts';
 import {art,spellArt,unitTags} from './view/common.ts';
 import {playShopSpin} from './view/reels.ts';
 import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,renderShop} from './view/shop.ts';
+import {clearRecruitFlights,playRecruitFlights} from './view/shop-motion.ts';
 import {renderTags,slimeRemovalBenefit,tagDetails,type TagSelection} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
 import type * as Arena from './arena.ts';
@@ -170,6 +171,7 @@ async function spinShop(){
   const controller=spinController=new AbortController();
   const host=app.querySelector<HTMLElement>('#reels')!;
   const message=app.querySelector('#spin-event')!;
+  clearRecruitFlights(app);
   host.setAttribute('aria-busy','true');
   paintShopControls(app,run,true);
   app.querySelector('#shop-gold')!.textContent=String(paidGold);
@@ -396,6 +398,7 @@ app.addEventListener('click',event=>{
       const placement=onWheel===added.size?'已上盘':onWheel===0?'轮盘已满':
         onWheel+' 名上盘，'+(added.size-onWheel)+' 名留在队伍';
       app.querySelector('#spin-event')!.textContent='已招募 '+offer.title+extra+' · '+placement+(growth?' · '+growth:'')+'。';
+      playRecruitFlights(app,button,added);
     }
     return;
   }

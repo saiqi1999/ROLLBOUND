@@ -6,6 +6,7 @@ import {unitStats,wheelFrame,type UnitInstance} from '../shop/model.ts';
 import {canSpin,spinCost} from '../shop/rules.ts';
 import {art,coin,header,heart,lineupExport,spellArt,tagArt,tagBadge,unitTags} from './common.ts';
 import {renderReels} from './reels.ts';
+import {paintRecruitFlights} from './shop-motion.ts';
 import './shop.css';
 
 function rosterButton(kind:Kind,attack:number,health:number,count:number,id?:string,armor=0,tag?:AppliedTag){
@@ -81,6 +82,7 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
     button.disabled=spinning||state!=='ready';
     button.dataset.state=state;
     card.classList.toggle('sold',offer.sold);
+    card.classList.toggle('cage-ready',!button.disabled);
     card.querySelector('.offer-effect')!.textContent=offer.type==='unit'?
       unitEffectText(offer.kinds[0],{spellCasts:run.spellCasts}):
       offer.type==='spell'?spells[offer.spell].text:magicTags[offer.tag].text;
@@ -96,6 +98,7 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   const fight=root.querySelector<HTMLButtonElement>('[data-act="fight"]')!;
   fight.disabled=spinning||!ready;
   fight.hidden=stranded;
+  fight.classList.toggle('fight-cued',run.gold===0&&!fight.disabled);
   fight.innerHTML='<span>开始第 '+(run.stage+1)+' 战</span>'+(ready?'':'<small>先招募单位</small>');
   const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
   reset.hidden=!stranded;
@@ -132,6 +135,7 @@ export function paintSpinSummary(root:HTMLElement,run:Run){
 
 export function paintShopBoard(root:HTMLElement,run:Run){
   renderReels(root.querySelector('#reels')!,wheelFrame(run.shop.board,run.roster));
+  paintRecruitFlights(root);
 }
 
 export function paintShopOpponent(root:HTMLElement,run:Run){
@@ -174,7 +178,8 @@ export function renderShop(root:HTMLElement,run:Run){
     '<span class="offer-cost">'+coin+REFRESH_COST+' 金</span></span></button>'+
     '<p id="purchase-status" class="sr-only" role="status"></p></section>'+
     '<section class="tag-shelf" aria-labelledby="tag-shelf-title"><h2 id="tag-shelf-title">标签架</h2>'+
-    '<div id="held-tags" class="held-tags"></div></section></div>'+
+    '<div id="held-tags" class="held-tags"></div></section>'+
+    '<div class="purchase-fx" aria-hidden="true"></div></div>'+
     '<div class="shop-details"><details><summary>我的阵容 <small id="roster-count"></small></summary>'+
     '<div id="shop-roster"></div></details><details><summary>下战对手 <small id="shop-enemy-name"></small>'+
     '</summary><div class="roster enemy" id="shop-enemy"></div></details>'+

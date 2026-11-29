@@ -23,7 +23,7 @@ function symbol(slot:ShopSlot,stats:ShopFrame['stats'],interactive:boolean){
   if(!slot)return '<span class="cell empty" aria-label="空格"></span>';
   const unit=slot.type==='unit'?units[slot.kind]:undefined;
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
-  const content=slot.type==='unit'?art(slot.kind)+(values?.tag?tagBadge(values.tag):'')+
+  const content=slot.type==='unit'?art(slot.kind,'',interactive)+(values?.tag?tagBadge(values.tag):'')+
     '<span class="wheel-stats" aria-hidden="true">'+
     statNumbers(slot.kind,values!)+'</span>':spellArt(slot.kind);
   if(!interactive)return '<span class="cell '+slot.type+'">'+content+'</span>';

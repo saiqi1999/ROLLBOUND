@@ -4,9 +4,13 @@ import {magicTags,type TagId} from '../magic-tags.ts';
 import {lineupLogging} from '../lineup-client.ts';
 
 const base=import.meta.env.BASE_URL;
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 export const heart='♥';
 export const coin='<i class="coin" aria-hidden="true"></i>';
-export const art=(kind:Kind,cls='')=>'<img class="sprite '+cls+'" src="'+base+'art/'+kind+'.png" alt="">';
+export function art(kind:Kind,cls='',animate=true){
+  const portrait=animate&&!reducedMotion.matches?kind+'-portrait':kind;
+  return '<img class="sprite '+cls+'" src="'+base+'art/'+portrait+'.png" alt="">';
+}
 export const spellArt=(kind:SpellKind,cls='')=>'<img class="sprite '+cls+'" src="'+
   base+(kind==='recruit'?'art/spell-recruit.png':'spells/'+kind+'.png')+'" alt="">';
 export const tagArt=(tag:TagId,cls='')=>tag==='corner'?

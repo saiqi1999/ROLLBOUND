@@ -61,6 +61,7 @@ class Stage extends Phaser.Scene {
     const actors=[...this.kinds].flatMap(kind=>actions.map(move=>this.addAnimation(kind+'-'+move,spriteFrame,{
       frameRate:move==='idle'?7:move==='walk'?12:16,
       repeat:move==='idle'||move==='walk'?-1:0,
+      ...(move==='idle'?{repeatDelay:4000}:{}),
     })));
     const effects=Object.keys(effectStills).map(fx=>this.addAnimation('fx-'+fx,{frameWidth:100,frameHeight:100},{
       duration:EFFECT_MS,repeat:0,
@@ -71,7 +72,7 @@ class Stage extends Phaser.Scene {
     this.onReady();
   }
 
-  private async addAnimation(key:string,size:Phaser.Types.Textures.SpriteSheetConfig,options:Pick<Phaser.Types.Animations.Animation,'frameRate'|'duration'|'repeat'>){
+  private async addAnimation(key:string,size:Phaser.Types.Textures.SpriteSheetConfig,options:Pick<Phaser.Types.Animations.Animation,'frameRate'|'duration'|'repeat'|'repeatDelay'>){
     try{
       const canvas=await decodeArenaSprite(key);
       if(scene!==this)return;
