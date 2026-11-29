@@ -172,6 +172,21 @@
 #arena-notice[hidden] { display: none; }
 .commanders span { min-width: 0; font-variant-numeric: tabular-nums; }
 .commanders span:last-child { text-align: right; }
+.commanders #team0 { color: #8de0ec; }
+.commanders #team1 { color: #f2ad86; }
+.commanders #team0::before, .commanders #team1::before {
+  content: "";
+  display: inline-block;
+  width: .9em;
+  height: .54em;
+  margin-right: .42em;
+  vertical-align: .08em;
+  background: currentColor;
+}
+.commanders #team0::before { border-radius: 50%; }
+.commanders #team1::before {
+  clip-path: polygon(20% 0, 80% 0, 100% 32%, 100% 68%, 80% 100%, 20% 100%, 0 68%, 0 32%);
+}
 
 @media (max-width: 760px) {
   .tags-shop { margin: 14px 0; }

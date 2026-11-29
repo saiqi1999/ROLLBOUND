@@ -10,11 +10,53 @@ const actions=['idle','walk','attack','death'] as const;
 const effectStills={empower:1,fireball:0} as const;
 const missingSprite=['ally-marker','enemy-marker'] as const;
 const spriteFrame={frameWidth:80,frameHeight:64};
+
+const baseWidth=30;
+const baseHeight=12;
+const baseMargin=3;
+const baseTextureWidth=baseWidth+2*baseMargin;
+const teamBases=[
+  {
+    texture:'ally-base',
+    focusedTexture:'ally-base-focus',
+    insets:[9,6,4,2,1,0,0,1,2,4,6,9],
+    surface:0x315761,
+    rim:0x4fa7b8,
+    highlight:0x8de0ec,
+  },
+  {
+    texture:'enemy-base',
+    focusedTexture:'enemy-base-focus',
+    insets:[4,3,2,1,0,0,0,0,1,2,3,4],
+    surface:0x694438,
+    rim:0xb96b4e,
+    highlight:0xf2ad86,
+  },
+] as const;
+
+function makeBaseTextures(graphics:Phaser.GameObjects.Graphics){
+  for(const base of teamBases){
+    graphics.clear();
+    for(const [row,inset] of base.insets.entries()){
+      graphics.fillStyle(0x161b1d).fillRect(baseMargin+inset,row,baseWidth-2*inset,1);
+      if(row===0||row===baseHeight-1)continue;
+
+      // Keep a dark pixel around the rim, including the stepped corners.
+      const innerInset=Math.max(inset+1,base.insets[row-1],base.insets[row+1]);
+      const color=row<8?base.surface:row===8?base.highlight:base.rim;
+      graphics.fillStyle(color).fillRect(baseMargin+innerInset,row,baseWidth-2*innerInset,1);
+    }
+    graphics.generateTexture(base.texture,baseTextureWidth,baseHeight);
+    graphics.fillStyle(0xf2cd79).fillRect(0,6,2,3).fillRect(baseTextureWidth-2,6,2,3);
+    graphics.generateTexture(base.focusedTexture,baseTextureWidth,baseHeight);
+  }
+}
+
 type Pose = 'attack'|'death';
 type ActorView = {
   root:Phaser.GameObjects.Container;
   sprite:Phaser.GameObjects.Sprite;
-  ground:Phaser.GameObjects.Ellipse;
+  ground:Phaser.GameObjects.Image;
   stats?:Phaser.GameObjects.Container;
   statsKey?:string;
   unit:Unit;
@@ -51,6 +93,7 @@ class Stage extends Phaser.Scene {
       marker.fillStyle(0xf7e4be).fillRect(35,37,10,2);
       marker.generateTexture(missingSprite[side],spriteFrame.frameWidth,spriteFrame.frameHeight);
     }
+    makeBaseTextures(marker);
     marker.destroy();
     this.ready=true;
     this.scale.on('resize',()=>{if(latest)this.paint(latest.battle,latest.frame,true,false);});
@@ -101,6 +144,10 @@ class Stage extends Phaser.Scene {
     const {width,height}=this.scale;
     const animate=!playing.paused&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scale=Math.max(.75,Math.min(width/370,height/205,2.2));
+    const unitSpacing=(width-28)*COMBAT.separation/COMBAT.width;
+    const baseScaleX=Math.min(scale,Math.max(.65,unitSpacing/baseWidth));
+    const statsSpacing=Math.max(30,unitSpacing+12);
+    const statsY=10+Math.round(4*scale);
     const cues=actorFeedback(frame?.moments??[]);
     const project=(position:Point)=>({
       x:14+(width-28)*position.x/COMBAT.width,
@@ -129,14 +176,16 @@ class Stage extends Phaser.Scene {
       const {sprite,ground,root}=view;
       this.moveActor(view,x,y,animate&&!snap);
       sprite.setScale(scale).setFlipX(actor.facing===-1);
-      ground.setSize(23*scale,5*scale);
-      const marked=cue?.marked&&!cue.death;
-      const color=marked?0xf0cf89:unit.side?0xb48283:0x86b69b;
-      ground.setStrokeStyle(marked?2:1,color,marked?1:.45);
-      const attack=currentAttack(unit),statsKey=[unit.hp,maxHealth(unit),attack,unit.shield,scale].join('/');
+      const base=teamBases[unit.side];
+      const groundTexture=cue?.marked&&!cue.death?base.focusedTexture:base.texture;
+      if(ground.texture.key!==groundTexture)ground.setTexture(groundTexture);
+      ground.setScale(baseScaleX,scale);
+
+      const attack=currentAttack(unit);
+      const statsKey=[unit.hp,maxHealth(unit),attack,unit.shield,statsSpacing,statsY].join('/');
       if(view.statsKey!==statsKey){
         view.stats?.destroy();
-        view.stats=this.drawStats(unit,attack,Math.max(30,(width-28)*COMBAT.separation/COMBAT.width+12));
+        view.stats=this.drawStats(unit,attack,statsSpacing,statsY);
         root.add(view.stats);
         view.statsKey=statsKey;
       }
@@ -236,7 +285,7 @@ class Stage extends Phaser.Scene {
   }
 
   createActor(unit:Unit,x:number,y:number){
-    const ground=this.add.ellipse(0,1,23,5,0x0c1413,.5);
+    const ground=this.add.image(0,1,teamBases[unit.side].texture);
     const sprite=this.add.sprite(0,3,...this.idleFrame(unit)).setOrigin(.5,54/64);
     const root=this.add.container(x,y,[ground,sprite]).setDepth(y);
     const view:ActorView={root,sprite,ground,unit,goal:{x,y},walking:false};
@@ -271,7 +320,7 @@ class Stage extends Phaser.Scene {
     }
   }
 
-  drawStats(unit:Unit,attack:number,spacing:number){
+  drawStats(unit:Unit,attack:number,spacing:number,y:number){
     const boosted=attack>units[unit.kind].atk;
     const hpColor=unit.hp<maxHealth(unit)?'#ff7077':'#ffffff';
     const attackColor=boosted?'#ffd27d':'#f3ecd9';
@@ -300,7 +349,7 @@ class Stage extends Phaser.Scene {
       icons.fillStyle(0x91bfdf);
       icons.fillRect(0,7,hpWidth*Math.min(1,unit.shield/12),2);
     }
-    return this.add.container(0,10,[icons,hp,atk]).setScale(Math.min(1,(spacing-3)/width));
+    return this.add.container(0,y,[icons,hp,atk]).setScale(Math.min(1,(spacing-3)/width));
   }
 
 }
