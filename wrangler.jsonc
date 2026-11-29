@@ -7,10 +7,17 @@
   "vars": {
     "PLAYTEST_ORIGIN": "https://saiqi1999.github.io",
     "PLAYTEST_APPROVAL_BATCH": {
+      "mode": "replace",
+      "batchId": "rebuild-1795937625273",
       "entries": [
         { "finishedAt": 1795840634883, "keyDigest": "a3eec47c331c11265e2ea1aff4c5ab6b2c41c32e49b80417d26340d32d858620", "ruleset": 4, "rounds": [4] },
-        { "finishedAt": 1795852734335, "keyDigest": "64f8bd47ff1392ce9c44c806fcb4d6b7b6b05a45054e839edaedcfe4cdb80d80", "ruleset": 4, "rounds": [5, 6] },
-        { "finishedAt": 1795843868802, "keyDigest": "4b11a579c245cfa710cda22aaac4f9a4d3565e7d402c4d820eef917eab870212", "ruleset": 4, "rounds": [7] }
+        { "finishedAt": 1795843151598, "keyDigest": "df18c9fcd5fd2961b438127488c49339964b32baa85fa49945425cbd45052960", "ruleset": 4, "rounds": [5] },
+        { "finishedAt": 1795843868802, "keyDigest": "4b11a579c245cfa710cda22aaac4f9a4d3565e7d402c4d820eef917eab870212", "ruleset": 4, "rounds": [5, 6, 7] },
+        { "finishedAt": 1795851246091, "keyDigest": "b750ac5597366e6091611abcdf6ca58e84fe6672acad6d0296deaf6de7f74c9d", "ruleset": 4, "rounds": [5] },
+        { "finishedAt": 1795852485469, "keyDigest": "8ca97049dc2759b9004696fb863f46d684c711b122d261fdeeeb37639641bd08", "ruleset": 4, "rounds": [4] },
+        { "finishedAt": 1795881265202, "keyDigest": "07131978c2b49dd0bf74f1f4dc35bd91148048dbb7313fca3c46c2f943126ce5", "ruleset": 4, "rounds": [5, 6] },
+        { "finishedAt": 1795935798990, "keyDigest": "1d559f597a1c08f100cce085ad89b80349379872e57ef09a1802734401b9dffb", "ruleset": 4, "rounds": [6, 7] },
+        { "finishedAt": 1795936191936, "keyDigest": "303ce1c0d703fdfb1c92af0c7c73990b4c559f782a04bc4bedfd527f71485dc5", "ruleset": 4, "rounds": [4] }
       ]
     }
   },

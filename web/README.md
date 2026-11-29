@@ -63,6 +63,8 @@ node web/scripts/export-playtest-runs.mjs > rollbound-playtest-runs.ndjson
 
 GitHub Pages 底部的「写入认可名单」会导入 `PLAYTEST_APPROVAL_BATCH` 指定的对局。Worker 按归档 key 的 SHA-256 和结算时间找到完整记录，校验指定轮次后，把认可结果合并到 KV 的 `mirror:approved` 并重建连续编号。每批导入一次，重试会返回同一批的结果。第 4–7 战的认可阵容均可写入池中，游戏开局从第 4、7 战取样。
 
+全量重算时，在服务器的批次配置中设置 `mode: "replace"`，并以新的 `batchId` 标记本次重建。点击同一个按钮后，Worker 备份原名单，写好新阵容，再发布新的认可池。
+
 在 `rollbound-playtest-runs` 的 KV Pairs 手动创建或编辑 `mirror:approved`。`runId` 填全量包里选定的局 ID，`ruleset` 和 `rounds` 取自该局允许匹配的战斗。以下格式示例里的 `runId` 需要替换为已选记录。
 
 ```json

@@ -93,8 +93,11 @@ export function approvedLineups(run:PlaytestRun,approval:Approval){
   return rounds;
 }
 
-export async function refreshMirrorPool(kv:PlaytestKV,requestedAt:number,pool?:ApprovedMirrors){
-  const approvals=validApprovals(pool??await readApprovedMirrors(kv));
+export async function refreshMirrorPool(kv:PlaytestKV,requestedAt:number,{
+  pool,writePool=false,
+}:{pool?:ApprovedMirrors;writePool?:boolean}={}){
+  const source=pool??await readApprovedMirrors(kv);
+  const approvals=validApprovals(source);
   const runs=await readApprovedRuns(kv,approvals);
   const manifest:MirrorManifest={schemaVersion:1,generation:requestedAt+'-'+crypto.randomUUID(),requestedAt,counts:{}};
   const slots:Slot[]=[];
@@ -123,6 +126,7 @@ export async function refreshMirrorPool(kv:PlaytestKV,requestedAt:number,pool?:A
   for(let i=0;i<slots.length;i+=12){
     await Promise.all(slots.slice(i,i+12).map(slot=>kv.put(slot.key,slot.value)));
   }
+  if(writePool)await kv.put(approvedMirrorsKey,JSON.stringify(source));
   // Stale readers can finish using their old generation while this one propagates.
   await kv.put(mirrorManifestKey,JSON.stringify(manifest));
   return manifest;

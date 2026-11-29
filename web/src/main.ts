@@ -58,8 +58,10 @@ if(playtestEnabled){
     approve.disabled=true;
     approvalStatus.textContent='正在写入认可名单…';
     try{
-      const {runs,lineups}=await approvePlaytestBatch();
-      approvalStatus.textContent=`已写入 ${runs} 局，共 ${lineups} 个认可阵容。`;
+      const {runs,lineups,replaced,rounds}=await approvePlaytestBatch();
+      const counts=replaced?Object.entries(rounds).map(([round,count])=>'第 '+round+' 战 '+count+' 个').join('、'):'';
+      const action=replaced?'已替换认可池':'已写入';
+      approvalStatus.textContent=action+' · '+runs+' 局，共 '+lineups+' 个认可阵容'+(counts?'（'+counts+'）':'')+'。';
       void prepareMirrors();
     }catch{
       approvalStatus.textContent='写入未确认，请稍后重试。';

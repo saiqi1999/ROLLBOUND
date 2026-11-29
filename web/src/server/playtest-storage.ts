@@ -5,13 +5,13 @@ import {
   readRunValue,runKey,type PlaytestKV,
 } from './playtest-archive.ts';
 import {
-  approvedMirrorsKey,matchMirrors,mirrorRefreshKey,readApprovedMirrors,readMirrorManifest,refreshMirrorPool,type MirrorManifest,
+  matchMirrors,mirrorRefreshKey,readApprovedMirrors,readMirrorManifest,refreshMirrorPool,type ApprovedMirrors,type MirrorManifest,
 } from './match-mirrors.ts';
 
 type ArchiveState={storage:{get<T>(key:string):Promise<T|undefined>;put(key:string,value:unknown):Promise<void>}};
 type LegacyArchiveProgress={revision:number;offset:number};
 type Receipt=string|{digest:string};
-type ApprovalReceipt={runs:number;lineups:number;manifest:MirrorManifest};
+type ApprovalReceipt={runs:number;lineups:number;manifest:MirrorManifest;replaced?:true};
 const migrationCompleteKey='timestamped-migration-complete';
 const batchSize=16;
 
@@ -48,7 +48,7 @@ export class PlaytestArchive{
       case '/migrate':return new Response(null,{status:await this.migrate()});
       case '/approve-playtests':{
         const batch=this.approvalBatch;
-        if(!batch?.entries.length)return new Response(null,{status:404});
+        if(!batch||(!batch.entries.length&&batch.mode!=='replace'))return new Response(null,{status:404});
         return Response.json(await this.approvePlaytests(batch));
       }
       case '/mirrors':{
@@ -79,22 +79,30 @@ export class PlaytestArchive{
   }
 
   private async approvePlaytests(batch:ApprovalBatch){
-    const key='approved-batch:'+await digestOf(JSON.stringify(batch));
+    const digest=await digestOf(JSON.stringify(batch));
+    const key='approved-batch:'+digest;
     const receipt=await this.state.storage.get<ApprovalReceipt>(key);
     if(receipt)return receipt;
 
-    const [approvals,pool,previous,refreshValue]=await Promise.all([
+    const [approvals,current,published,refreshValue]=await Promise.all([
       resolveApprovalBatch(this.kv,batch),readApprovedMirrors(this.kv),
       this.state.storage.get<MirrorManifest>('mirror-manifest'),this.kv.get(mirrorRefreshKey),
     ]);
-    if(mergeApprovedPlaytests(pool,approvals))await this.kv.put(approvedMirrorsKey,JSON.stringify(pool));
+    const previous=published??await readMirrorManifest(this.kv);
+    const replaced=batch.mode==='replace';
+    if(replaced){
+      const backupKey='approved-backup:'+digest;
+      if(!await this.state.storage.get(backupKey))await this.state.storage.put(backupKey,{pool:current,manifest:previous});
+    }
+    const pool:ApprovedMirrors=replaced?{schemaVersion:1,opponents:[]}:current;
+    const changed=mergeApprovedPlaytests(pool,approvals);
     const refresh=Number(refreshValue);
     const requestedAt=Math.max(Date.now(),(previous?.requestedAt??0)+1,
       Number.isSafeInteger(refresh)&&refresh>0?refresh:0);
-    const manifest=await refreshMirrorPool(this.kv,requestedAt,pool);
+    const manifest=await refreshMirrorPool(this.kv,requestedAt,{pool,writePool:replaced||changed});
     await this.state.storage.put('mirror-manifest',manifest);
-    const result={runs:new Set(approvals.map(approval=>approval.runId)).size,
-      lineups:approvals.reduce((count,approval)=>count+approval.rounds.length,0),manifest};
+    const result:ApprovalReceipt={runs:new Set(approvals.map(approval=>approval.runId)).size,
+      lineups:approvals.reduce((count,approval)=>count+approval.rounds.length,0),manifest,...(replaced?{replaced:true}:{})};
     await this.state.storage.put(key,result);
     return result;
   }

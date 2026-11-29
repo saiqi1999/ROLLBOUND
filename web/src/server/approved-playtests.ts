@@ -2,7 +2,7 @@ import {approvedLineups,type Approval,type ApprovedMirrors,type ApprovedRound} f
 import {digestOf,listRunPages,readRunValue,runKeyPrefix,type PlaytestKV} from './playtest-archive.ts';
 
 type BatchItem={finishedAt:number;keyDigest:string;ruleset:number;rounds:ApprovedRound[]};
-export type ApprovalBatch={entries:BatchItem[]};
+export type ApprovalBatch={entries:BatchItem[];mode?:'replace';batchId?:string};
 
 async function resolveApproval(kv:PlaytestKV,{finishedAt,keyDigest,ruleset,rounds}:BatchItem){
   for await(const keys of listRunPages(kv,runKeyPrefix(finishedAt))){

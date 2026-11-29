@@ -35,10 +35,12 @@ export async function approvePlaytestBatch(){
     method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30000),
   });
   if(!response.ok)throw Error('Unable to publish the approved playtests.');
-  const result=await response.json() as {runs:number;lineups:number};
-  if(!Number.isSafeInteger(result.runs)||result.runs<1||
+  const result=await response.json() as {
+    runs:number;lineups:number;replaced?:true;manifest?:{counts:Record<number,Record<number,number>>};
+  };
+  if(!Number.isSafeInteger(result.runs)||result.runs<(result.replaced?0:1)||
     !Number.isSafeInteger(result.lineups)||result.lineups<result.runs)throw Error('Invalid approval result.');
-  return result;
+  return {...result,rounds:result.manifest?.counts?.[BATTLE_RULESET]??{}};
 }
 
 export async function loadMirrors(){

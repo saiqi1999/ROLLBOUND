@@ -74,7 +74,7 @@ function storage(limited=false){
     }},env));
     return objects.get(name);
   }};
-  return {env,rows,reads,restart:()=>objects.clear(),writes:()=>writes,rejectPut:key=>{rejectedKey=key;},
+  return {env,rows,reads,states,restart:()=>objects.clear(),writes:()=>writes,rejectPut:key=>{rejectedKey=key;},
     hideFromList:key=>{unlistedKey=key;}};
 }
 
@@ -362,6 +362,63 @@ test('the Pages button applies the configured batch once, preserving existing ap
   assert.equal(writes(),7);
   const live=await (await receivePlaytestRun(mirrorRequest(),env)).json();
   assert.deepEqual(Object.keys(live.rounds),['4','7']);
+});
+
+test('rebuilding the approved pool keeps a backup and publishes exactly the selected rounds once',async()=>{
+  const {env,rows,states,restart,rejectPut,writes}=storage();
+  const base=finishedPlaytestRun(finishedRun());
+  const complete={...base,battles:[4,5,6,7].map(round=>({
+    ...base.battles[0],round,battleId:String(round).padStart(32,'0'),result:'win',
+  }))};
+  const oldRun=withRunId(complete,'b'.repeat(32));
+  const newRunRecord=withRunId({...complete,finishedAt:complete.finishedAt+1},'c'.repeat(32));
+  for(const run of [oldRun,newRunRecord])rows.set(runKey(run),JSON.stringify(run));
+  const before={schemaVersion:1,opponents:[{runId:oldRun.runId,ruleset:BATTLE_RULESET,rounds:[4,7]}]};
+  rows.set(approvedMirrorsKey,JSON.stringify(before));
+  rows.set(mirrorRefreshKey,String(timestamp+100));
+  const match=async()=> (await receivePlaytestRun(mirrorRequest(),env)).json();
+  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
+  const oldManifest=JSON.parse(rows.get(mirrorManifestKey));
+
+  const batch={mode:'replace',batchId:'rebuild-1',entries:[{
+    finishedAt:newRunRecord.finishedAt,keyDigest:await digestOf(runKey(newRunRecord)),ruleset:BATTLE_RULESET,rounds:[5,6,7],
+  }]};
+  env.PLAYTEST_APPROVAL_BATCH=batch;
+  restart();
+  const approve=()=>receivePlaytestRun(new Request('https://playtest.example/api/approve-playtests',{
+    method:'POST',headers:{origin},
+  }),env);
+  rejectPut(approvedMirrorsKey);
+  assert.equal((await approve()).status,503);
+  assert.deepEqual(JSON.parse(rows.get(approvedMirrorsKey)),before);
+  assert.deepEqual(JSON.parse(rows.get(mirrorManifestKey)),oldManifest);
+  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
+
+  rejectPut(undefined);
+  const response=await approve();
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.replaced,true);
+  assert.equal(result.runs,1);
+  assert.equal(result.lineups,3);
+  assert.deepEqual(result.manifest.counts,{[BATTLE_RULESET]:{5:1,6:1,7:1}});
+  assert.deepEqual(JSON.parse(rows.get(approvedMirrorsKey)),{
+    schemaVersion:1,opponents:[{runId:newRunRecord.runId,ruleset:BATTLE_RULESET,rounds:[5,6,7]}],
+  });
+  const backupKey='approved-backup:'+await digestOf(JSON.stringify(batch));
+  assert.deepEqual(states.get('approved-mirrors').get(backupKey),{pool:before,manifest:oldManifest});
+  const changes=writes();
+  restart();
+  assert.deepEqual(await (await approve()).json(),result);
+  assert.equal(writes(),changes);
+  assert.deepEqual(Object.keys((await match()).rounds),['7']);
+  assert.deepEqual(JSON.parse(rows.get(runKey(oldRun))),oldRun);
+
+  env.PLAYTEST_APPROVAL_BATCH={mode:'replace',batchId:'rebuild-2',entries:[]};
+  restart();
+  const empty=await (await approve()).json();
+  assert.deepEqual([empty.runs,empty.lineups,empty.manifest.counts],[0,0,{}]);
+  assert.deepEqual((await match()).rounds,{});
 });
 
 test('the Worker rejects foreign origins, read requests, and payloads with unrelated fields',async()=>{
