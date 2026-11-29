@@ -29,7 +29,7 @@ export const units = {
   archer: { name:'弓箭手', race:'human', hp:7, atk:3, text:activation('自身永久获得等于相邻友方人类数量的攻击力。') },
   medic: { name:'牧师', race:'human', hp:8, atk:1, text:activation('触发相邻友方棋子的商店死亡效果。') },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:activation('额外招募 2 名骷髅兵。','招募时')+' '+
-    activation('消灭相邻友方亡灵（亡灵法师除外）。每消灭 1 名，自身永久获得 +'+NECROMANCER_GAIN+'/+'+NECROMANCER_GAIN+'，并获得 '+NECROMANCER_GOLD+' 金币。') },
+    activation('消灭相邻友方亡灵（亡灵法师除外）并触发其死亡效果。每消灭 1 名，自身永久获得 +'+NECROMANCER_GAIN+'/+'+NECROMANCER_GAIN+'，并获得 '+NECROMANCER_GOLD+' 金币。') },
   page: { name:'骷髅兵', race:'undead', hp:3, atk:1, text:'' },
   orc: { name:'兽人', race:'orc', hp:10, atk:3, text:activation('相邻格均已占用时，永久进化为重甲兽人。') },
   bone: { name:'骷髅弓箭手', race:'undead', hp:7, atk:2, text:
@@ -52,7 +52,8 @@ export const units = {
   } },
   armoredOrc: { name:'重甲兽人', race:'orc', hp:24, atk:6,
     text:activation('与至少 '+ORC_RIDER_NEIGHBORS+' 名其他友方兽人相邻时，永久进化为兽人骑兵。') },
-  tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:'【阵亡时】召唤 1 名随机临时兽人。' },
+  tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:
+    activation('招募 1 名随机兽人，有空格时上盘。','死亡效果')+' 【阵亡时】召唤 1 名随机临时兽人。' },
   slime: { name:'史莱姆', race:'monster', hp:6, atk:1, text:
     activation('使队伍中其他友方棋子永久获得 +'+SLIME_REMOVAL_GAIN+'/+'+SLIME_REMOVAL_GAIN+'。','被移除时') },
   orcRider: { name:'兽人骑兵', race:'orc', hp:24, atk:9, text:'【攻击时】额外攻击 1 次。 【击杀时】永久获得 +1/+1（临时棋子仅本场）。' },
@@ -75,7 +76,7 @@ export const units = {
   felGuard: { name:'邪能守卫', race:['orc','undead'], hp:24, atk:6, text:activation('随机获得 1 枚标签。','死亡效果')+
     ' 【阵亡时】随机获得 1 枚标签，战后入库。' },
   felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:
-    activation('消灭相邻友方亡灵，逐个获得其在本次激活时的全部攻击和生命。加成永久保留。') },
+    activation('消灭相邻友方亡灵并触发其死亡效果。逐个获得其在本次激活时的全部攻击和生命。加成永久保留。') },
   demon: { name:'小恶魔', race:'demon', hp:7, atk:3, text:
     activation('选出攻击与生命之和最高的相邻友方棋子（小恶魔除外）。自身永久获得其 '+DEMON_STAT_PERCENT+'% 的攻击和生命，分别向上取整。每摇最多一次。') },
 } as const satisfies Record<string,UnitDefinition>;
@@ -128,11 +129,11 @@ export const RECRUIT_GAIN=3;
 export const SKELETON_SUMMON_COUNT=2;
 export const ORC_SUMMON_MIN_GRADE=3;
 export const spells = {
-  'surge': {name:'魔力强化', price:3, text:'使相邻友方单位永久获得+2/+2。'},
-  'fireball': {name:'火球术', price:4, text:'装填。开场消灭一个随机在场敌人。'},
-  'recruit': {name:'召唤法阵', price:2, text:'随机招募一名人类，永久获得+'+RECRUIT_GAIN+'/+'+RECRUIT_GAIN+'，并放入一个随机空格。'},
-  'summonSkeletons': {name:'灰骨法阵', price:2, text:'将 '+SKELETON_SUMMON_COUNT+' 名骷髅兵加入队伍。'},
-  'summonOrc': {name:'兽人法阵', price:5, text:'将 1 名 '+ORC_SUMMON_MIN_GRADE+' 级或更高的随机兽人加入队伍。'},
+  'surge': {name:'魔力强化', price:3, grade:2, text:'使相邻友方单位永久获得+2/+2。'},
+  'fireball': {name:'火球术', price:4, grade:2, text:'装填。开场消灭一个随机在场敌人，并触发其死亡效果。'},
+  'recruit': {name:'召唤法阵', price:2, grade:2, text:'随机招募一名人类，永久获得+'+RECRUIT_GAIN+'/+'+RECRUIT_GAIN+'，并放入一个随机空格。'},
+  'summonSkeletons': {name:'灰骨法阵', price:2, grade:1, text:'将 '+SKELETON_SUMMON_COUNT+' 名骷髅兵加入队伍。'},
+  'summonOrc': {name:'兽人法阵', price:5, grade:3, text:'将 1 名 '+ORC_SUMMON_MIN_GRADE+' 级或更高的随机兽人加入队伍。'},
 } as const;
 export type SpellKind = keyof typeof spells;
 export const spellKinds=Object.keys(spells) as SpellKind[];

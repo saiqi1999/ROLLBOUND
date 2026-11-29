@@ -17,7 +17,8 @@ function regionPreview(tag:TagId){
 }
 
 export function tagDetails(tag:TagId){
-  return '<div class="tag-details">'+tagArt(tag)+regionPreview(tag)+'<p>'+magicTags[tag].text+'</p></div>';
+  const definition=magicTags[tag];
+  return '<div class="tag-details">'+tagArt(tag)+regionPreview(tag)+'<p>'+definition.grade+' 级标签。'+definition.text+'</p></div>';
 }
 
 function actionPreview(unit:UnitInstance,tag:TagId,hasAllies:boolean){
@@ -30,7 +31,7 @@ function actionPreview(unit:UnitInstance,tag:TagId,hasAllies:boolean){
   const stats=unitStats(unit);
   if(tag==='team'){
     const gain=teamTagGain(stats.health);
-    return change+'。按当前生命，阵亡时其他在场友方本场 +'+gain+'/+'+gain+'。';
+    return change+'。按当前生命，死亡效果可给予其他友方 +'+gain+'/+'+gain+'。';
   }
   if(tag==='clone')return change+'。分身入场 '+stats.attack+' 攻 / '+stats.health+' 血。';
   if(tag==='growth')return change+'。本店开战前永久 +'+GROWTH_TAG_GAIN+'/+'+GROWTH_TAG_GAIN+'。';

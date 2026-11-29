@@ -10,17 +10,17 @@ export const GROWTH_TAG_GAIN=5;
 export const TEAM_TAG_HEALTH_DIVISOR=10;
 
 export const magicTags={
-  remove:{name:'移除',price:2,text:'将一个友方棋子移出队伍。'},
-  corner:{name:'角落',price:2,text:'付费摇盘时，若棋子位于轮盘最外侧的四个角格之一，触发技能时额外激活一次。每摇最多额外激活一次。'},
-  center:{name:'中心',price:3,text:'摇盘时，优先落在中央四格。'},
-  double:{name:'双重',price:5,text:'每次普攻最多命中射程内两个不同敌人。'},
-  triple:{name:'三重',price:8,text:'每次普攻最多命中射程内三个不同敌人。'},
-  clone:{name:'分身',price:7,text:'入场时，召唤一个继承自身属性和技能的临时分身。'},
-  lifesteal:{name:'吸血',price:4,text:'攻击命中时，恢复等同于伤害的生命，包含超杀。'},
-  shield:{name:'护盾',price:5,text:'攻击命中时，获得等同于伤害的护盾，包含超杀。'},
-  growth:{name:'成长',price:3,text:'每次商店结束时，永久获得+'+GROWTH_TAG_GAIN+'/+'+GROWTH_TAG_GAIN+'。'},
-  team:{name:'团队',price:5,text:'阵亡时，其他在场友方本场获得等同于自身最大生命十分之一的攻击与生命，向下取整。'},
-  poisonBurst:{name:'毒爆',price:4,text:'每场战斗首次攻击时，自身与攻击目标同时阵亡。'},
+  remove:{name:'移除',price:2,grade:1,text:'将一个友方棋子移出队伍。'},
+  corner:{name:'角落',price:2,grade:1,text:'付费摇盘时，若棋子位于轮盘最外侧的四个角格之一，触发技能时额外激活一次。每摇最多额外激活一次。'},
+  center:{name:'中心',price:3,grade:2,text:'摇盘时，优先落在中央四格。'},
+  double:{name:'双重',price:5,grade:3,text:'每次普攻最多命中射程内两个不同敌人。'},
+  triple:{name:'三重',price:8,grade:4,text:'每次普攻最多命中射程内三个不同敌人。'},
+  clone:{name:'分身',price:7,grade:4,text:'入场时，召唤一个继承自身属性和技能的临时分身。'},
+  lifesteal:{name:'吸血',price:4,grade:2,text:'攻击命中时，恢复等同于伤害的生命，包含超杀。'},
+  shield:{name:'护盾',price:5,grade:3,text:'攻击命中时，获得等同于伤害的护盾，包含超杀。'},
+  growth:{name:'成长',price:3,grade:2,text:'每次商店结束时，永久获得+'+GROWTH_TAG_GAIN+'/+'+GROWTH_TAG_GAIN+'。'},
+  team:{name:'团队',price:5,grade:3,text:'死亡效果使其他友方获得等同于自身最大生命十分之一的攻击与生命，向下取整。商店中同盘友方永久获得，战斗中在场友方仅本场获得。'},
+  poisonBurst:{name:'毒爆',price:4,grade:2,text:'每场战斗首次攻击时，自身与攻击目标同时阵亡。'},
 } as const;
 
 export type RegionTag=keyof typeof tagRegions;

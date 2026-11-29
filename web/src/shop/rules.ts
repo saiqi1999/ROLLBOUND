@@ -1,10 +1,11 @@
 import {
-  ARMORED_SKELETON_SPAWNS,BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,FEL_SQUIRE_GAIN,GREATSWORD_COPY_GAIN,HUMAN_ARMOR,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,GREATSWORD_COPY_GAIN,HUMAN_ARMOR,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
-  TEMPLAR_DEATH_GAIN,WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,hasRace,humanKinds,orcKinds,
+  WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,hasRace,humanKinds,orcKinds,
   shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
+import {activateDeathEffects} from '../death-effects.ts';
 import type {Run} from '../engine.ts';
 import {pick,rng,type RandomState} from '../battle/random.ts';
 import {addTag,cornerSlots,magicTags,tagIds} from '../magic-tags.ts';
@@ -22,7 +23,12 @@ function previewRandom(seed:number,stage:number,salt=0){
   return {rng:(seed^Math.imul(stage+1,0x343fd)^Math.imul(salt+1,0x65941))>>>0};
 }
 
-const kindsByGrade=[1,2,3,4].map(grade=>shopKinds.filter(kind=>unitGrade(kind)===grade));
+const grades=[1,2,3,4] as const;
+const kindsByGrade=grades.map(grade=>shopKinds.filter(kind=>unitGrade(kind)===grade));
+const mixedByGrade=grades.map(grade=>({
+  spells:spellKinds.filter(kind=>spells[kind].grade===grade),
+  tags:tagIds.filter(tag=>magicTags[tag].grade===grade),
+}));
 const higherGradeOrcs=orcKinds.filter(kind=>unitGrade(kind)>=ORC_SUMMON_MIN_GRADE);
 const gradeOdds=[
   [75,25,0,0],
@@ -53,7 +59,9 @@ export function shopOffers(seed:number,stage:number,refreshes=0){
     const [kind]=pool.splice(Math.floor(rng(random)*pool.length),1);
     offers.push(unitOffer(kind));
   }
-  offers.push(rng(random)<.5?spellOffer(pick(spellKinds,random)):tagOffer(pick(tagIds,random)));
+  const mixed=mixedByGrade[drawGradeIndex(odds,random)];
+  const drawSpell=mixed.spells.length>0&&(mixed.tags.length===0||rng(random)<.5);
+  offers.push(drawSpell?spellOffer(pick(mixed.spells,random)):tagOffer(pick(mixed.tags,random)));
   return offers;
 }
 
@@ -148,7 +156,6 @@ type Spin = {
 };
 const name=(unit:UnitInstance)=>units[unit.kind].name;
 const unique=(ids:string[])=>[...new Set(ids)];
-const deathEffectKinds=new Set<Kind>(['armoredSkeleton','axeman','templar','felSquire','felGuard']);
 const human=(unit:UnitInstance)=>hasRace(unit.kind,'human');
 const orc=(unit:UnitInstance)=>hasRace(unit.kind,'orc');
 const felEvolutions:Partial<Record<Kind,Kind>>={orc:'felSquire',armoredOrc:'felGuard',orcRider:'felKnight'};
@@ -287,31 +294,36 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
 }
 
 function triggerShopDeath(spin:Spin,source:UnitInstance){
-  if(!deathEffectKinds.has(source.kind))return;
-  if(source.kind==='felGuard'){
-    const tag=pick(tagIds,spin.random);
-    addTag(spin.run.tagInventory,tag);
-    return {buffed:[],text:'获得'+magicTags[tag].name+'标签'};
-  }
-  if(source.kind==='felSquire'){
-    const allies=spin.run.roster.filter(unit=>unit.id!==source.id);
-    for(const unit of allies)grantGrowth(unit,{attack:FEL_SQUIRE_GAIN,health:FEL_SQUIRE_GAIN});
-    return {buffed:allies.map(unit=>unit.id),text:'友方全队永久 +'+FEL_SQUIRE_GAIN+'/+'+FEL_SQUIRE_GAIN};
-  }
-  if(source.kind==='armoredSkeleton'){
-    let placed=0;
-    for(let count=0;count<ARMORED_SKELETON_SPAWNS;count++){
-      if(spin.joined.has(addSpinUnit(spin,'page').id))placed++;
-    }
-    return {buffed:[],text:ARMORED_SKELETON_SPAWNS+' 名骷髅兵入队，'+placed+' 名入盘'};
-  }
-  const allies=onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit));
-  const armor=source.kind==='axeman';
-  const amount=armor?{armor:HUMAN_ARMOR}:{attack:TEMPLAR_DEATH_GAIN,health:TEMPLAR_DEATH_GAIN};
-  for(const unit of allies)grantGrowth(unit,amount);
-  const text=armor?'其他人类永久 +'+HUMAN_ARMOR+' 初始护甲':
-    '其他人类永久 +'+TEMPLAR_DEATH_GAIN+'/+'+TEMPLAR_DEATH_GAIN;
-  return {buffed:allies.map(unit=>unit.id),text:allies.length?text:'没有其他人类受益'};
+  const buffed:string[]=[],descriptions:string[]=[];
+  activateDeathEffects(source,unitStats(source).health,spin.random,{
+    addArmorToHumans(amount){
+      const allies=onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit));
+      for(const ally of allies)grantGrowth(ally,{armor:amount});
+      buffed.push(...allies.map(unit=>unit.id));
+      descriptions.push(allies.length?'其他人类永久 +'+amount+' 初始护甲':'没有其他人类受益');
+    },
+    growAllies(amount,scope){
+      const candidates=scope==='roster'?spin.run.roster:onBoard(spin);
+      const allies=candidates.filter(unit=>unit.id!==source.id&&(scope!=='humans'||human(unit)));
+      for(const ally of allies)grantGrowth(ally,{attack:amount,health:amount});
+      buffed.push(...allies.map(unit=>unit.id));
+      const recipients=scope==='humans'?'其他人类':scope==='roster'?'友方全队':'其他同盘友方';
+      descriptions.push(allies.length?recipients+'永久 +'+amount+'/+'+amount:'没有其他棋子受益');
+    },
+    summon(kind,count){
+      let placed=0;
+      for(let index=0;index<count;index++){
+        if(spin.joined.has(addSpinUnit(spin,kind).id))placed++;
+      }
+      descriptions.push(count+' 名'+units[kind].name+'入队，'+placed+' 名入盘');
+    },
+    rewardTag(){
+      const tag=pick(tagIds,spin.random);
+      addTag(spin.run.tagInventory,tag);
+      descriptions.push('获得'+magicTags[tag].name+'标签');
+    },
+  });
+  if(descriptions.length)return {buffed,text:descriptions.join(' · ')};
 }
 
 function resolveShopDeath(spin:Spin,source:UnitInstance,position?:number){
@@ -371,12 +383,11 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
       }
       rewards.push((copies>1?'角落 · ':'')+name(victim)+'的 '+copies+' 个复制各永久 +'+
         GREATSWORD_COPY_GAIN+'/+'+GREATSWORD_COPY_GAIN+'，下次摇盘或开战前入队');
-    }else{
-      const death=resolveShopDeath(spin,victim,position);
-      if(death){
-        rewards.push(death.text);
-        buffed.push(...death.buffed);
-      }
+    }
+    const death=resolveShopDeath(spin,victim,position);
+    if(death){
+      rewards.push(death.text);
+      buffed.push(...death.buffed);
     }
     const archers=onBoard(spin).filter(unit=>unit.kind==='bone');
     for(const archer of archers){

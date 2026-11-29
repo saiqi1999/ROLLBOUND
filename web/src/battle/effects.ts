@@ -1,5 +1,6 @@
-import {ARMORED_SKELETON_SPAWNS,BONE_ATTACK_GAIN,FEL_SQUIRE_GAIN,HUMAN_ARMOR,TEMPLAR_DEATH_GAIN,hasRace,orcKinds,units,type Kind} from '../data.ts';
-import {magicTags,tagIds,teamTagGain} from '../magic-tags.ts';
+import {BONE_ATTACK_GAIN,hasRace,units,type Kind} from '../data.ts';
+import {activateDeathEffects} from '../death-effects.ts';
+import {magicTags,tagIds} from '../magic-tags.ts';
 import {deployUnit,interruptActor} from './combat.ts';
 import type {Battle,RecordMoment,Unit} from './model.ts';
 import {pick} from './random.ts';
@@ -55,44 +56,37 @@ export function createEffects(battle:Battle,record:RecordMoment){
   }
 
   function triggerDeathEffects(unit:Unit){
-    if(unit.tag==='team'){
-      const amount=teamTagGain(maxHealth(unit));
-      if(amount){
-        const allies=battle.units.filter(other=>other.side===unit.side&&deployed(other));
+    const summons:{kind:Kind;count:number}[]=[];
+    activateDeathEffects(unit,maxHealth(unit),battle.runtime.effectRandom,{
+      addArmorToHumans(amount){
+        const allies=humanAllies(unit);
+        for(const ally of allies)ally.shield+=amount;
+        buff('阵亡',unit,allies,'使所有在场友方人类获得 '+amount+' 护甲。','+'+amount+' 甲');
+      },
+      growAllies(amount,scope){
+        const allies=scope==='humans'?humanAllies(unit):battle.units.filter(other=>
+          other.side===unit.side&&(scope==='roster'?other.hp>0:deployed(other)));
         for(const ally of allies)grantBattleStats(ally,amount,amount);
         const gain='+'+amount+'/+'+amount;
-        buff('阵亡',unit,allies,'的团队标签使其他在场友方本场 '+gain+'。',gain,'empower');
-      }
-    }
-    if(unit.kind==='axeman'){
-      const allies=humanAllies(unit);
-      for(const ally of allies)ally.shield+=HUMAN_ARMOR;
-      buff('阵亡',unit,allies,'使所有在场友方人类获得 '+HUMAN_ARMOR+' 护甲。','+'+HUMAN_ARMOR+' 甲');
-    }
-    if(unit.kind==='templar'){
-      const allies=humanAllies(unit);
-      for(const ally of allies)grantBattleStats(ally,TEMPLAR_DEATH_GAIN,TEMPLAR_DEATH_GAIN);
-      const gain='+'+TEMPLAR_DEATH_GAIN+'/+'+TEMPLAR_DEATH_GAIN;
-      buff('阵亡',unit,allies,'使其他在场友方人类本场 '+gain+'。',gain,'empower');
-    }
-    if(unit.kind==='felSquire'){
-      const allies=battle.units.filter(other=>other.side===unit.side&&other.hp>0);
-      for(const ally of allies)grantBattleStats(ally,FEL_SQUIRE_GAIN,FEL_SQUIRE_GAIN);
-      const gain='+'+FEL_SQUIRE_GAIN+'/+'+FEL_SQUIRE_GAIN;
-      buff('阵亡',unit,allies,'使存活友方本场 '+gain+'。',gain,'empower');
-    }
-    if(unit.kind==='felGuard'&&unit.side===0){
-      const tag=pick(tagIds,battle.runtime.effectRandom);
-      (battle.tagRewards??=[]).push(tag);
-      record('阵亡',label(unit)+'使你获得'+magicTags[tag].name+'标签。',[unit.id],{source:unit.id});
-    }
+        const description=scope==='humans'?'使其他在场友方人类':scope==='roster'?'使存活友方':'的团队标签使其他在场友方';
+        buff('阵亡',unit,allies,description+'本场 '+gain+'。',gain,'empower');
+      },
+      summon(kind,count){
+        summons.push({kind,count});
+      },
+      rewardTag(){
+        if(unit.side!==0)return;
+        const tag=pick(tagIds,battle.runtime.effectRandom);
+        (battle.tagRewards??=[]).push(tag);
+        record('阵亡',label(unit)+'使你获得'+magicTags[tag].name+'标签。',[unit.id],{source:unit.id});
+      },
+    });
     if(hasRace(unit.kind,'undead')){
       const archers=battle.units.filter(other=>other.side===unit.side&&other.kind==='bone'&&deployed(other));
       for(const archer of archers)grantBattleStats(archer,BONE_ATTACK_GAIN,0);
       buff('阵亡',unit,archers,'使在场友方骷髅弓箭手各自获得 +'+BONE_ATTACK_GAIN+' 攻击。','+'+BONE_ATTACK_GAIN+' 攻','empower');
     }
-    if(unit.kind==='armoredSkeleton')spawnSummonedUnits(unit,'page',ARMORED_SKELETON_SPAWNS);
-    if(unit.kind==='tauren')spawnSummonedUnits(unit,pick(orcKinds,battle.runtime.effectRandom),1);
+    for(const {kind,count} of summons)spawnSummonedUnits(unit,kind,count);
   }
 
   function fireball(source:string){

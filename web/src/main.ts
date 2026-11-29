@@ -366,7 +366,8 @@ app.addEventListener('click',event=>{
   }
   if(button.dataset.spell){
     const kind=button.dataset.spell as SpellKind;
-    modal(spells[kind].name,spellArt(kind)+'<p>'+spells[kind].text+'</p><p>在商店摇出时消耗。</p>');
+    const spell=spells[kind];
+    modal(spell.name,spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>');
     return;
   }
   if(button.dataset.tagInfo){

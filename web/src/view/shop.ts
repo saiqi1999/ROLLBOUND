@@ -153,7 +153,8 @@ export function renderShop(root:HTMLElement,run:Run){
       offer.type==='tag'?'data-tag-info="'+offer.tag+'"':'data-kind="'+unit+'"';
     const stats=unit?'<span class="offer-stats">⚔ '+units[unit].atk+
       ' <span class="offer-health">'+heart+' '+units[unit].hp+'</span></span>':
-      '<span class="offer-type">'+(offer.type==='tag'?'魔法标签':'法术')+'</span>';
+      '<span class="offer-type">'+(offer.type==='tag'?magicTags[offer.tag].grade+' 级标签':
+        offer.type==='spell'?spells[offer.spell].grade+' 级法术':'')+'</span>';
     const portrait=offer.type==='unit'?art(offer.kinds[0],'lead'):
       offer.type==='spell'?spellArt(offer.spell,'lead'):tagArt(offer.tag,'shelf-tag');
     const titleId='offer-title-'+index;

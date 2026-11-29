@@ -2,24 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {tagOffer} from '../src/data.ts';
 import {newRun,startBattle} from '../src/engine.ts';
-import {addTag,cornerSlots,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
+import {addTag,cornerSlots,magicTags,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
 import {wheelFrame} from '../src/shop/model.ts';
 import {buy,recruit,resolveSpin,shopOffers} from '../src/shop/rules.ts';
 import {applyMagicTag} from '../src/shop/tags.ts';
 import {drawPaidShopBoard,unitSlot} from '../src/shop/wheel.ts';
 
-test('the mixed slot chooses its category independently of the size of either pool',()=>{
+test('the mixed slot splits categories evenly in grades with both spells and tags',()=>{
   const samples=4096, kinds=new Set();
-  let spells=0;
+  let spells=0,lowerGradeTags=0;
   for(let index=0;index<samples;index++){
     const seed=Math.imul(index,2654435761)>>>0;
     const [a,b,c,mixed]=shopOffers(seed,index%7,index%9);
     assert.equal(new Set([a,b,c].map(offer=>offer.kinds[0])).size,3);
     if(mixed.type==='spell')spells++;
-    else kinds.add(mixed.tag);
+    else{
+      kinds.add(mixed.tag);
+      if(magicTags[mixed.tag].grade<4)lowerGradeTags++;
+    }
     if(index<10)assert.deepEqual(shopOffers(seed,index%7,index%9)[3],mixed);
   }
-  assert.ok(Math.abs(spells/samples-.5)<.025);
+  assert.ok(Math.abs(spells/(spells+lowerGradeTags)-.5)<.025);
   assert.deepEqual([...kinds].sort(),[...tagIds].sort());
 });
 

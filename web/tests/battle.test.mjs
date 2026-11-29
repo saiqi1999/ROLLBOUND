@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encounters,hasRace,shopKinds,spellOffer,tagOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
+import {encounters,hasRace,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
 import {advance,canStartBattle,newRun,startBattle} from '../src/engine.ts';
-import {addTag,tagCount,tagIds} from '../src/magic-tags.ts';
+import {addTag,magicTags,tagCount,tagIds} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
 import {buy,recruit,refreshShop,resolveSpin,shopOffers,spinCost} from '../src/shop/rules.ts';
@@ -47,6 +47,8 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(unitGrade('tauren'),2);
   assert.equal(tagOffer('poisonBurst').price,4);
   assert.equal(spellOffer('fireball').price,4);
+  assert.equal(spells.fireball.grade,2);
+  assert.equal(spells.summonOrc.grade,3);
   assert.equal(canStartBattle(run),false);
 });
 
@@ -58,15 +60,20 @@ test('each shop slot draws a grade with the odds for the current round',()=>{
   const samples=2048,seen=new Set();
   assert.equal(expectedOdds.length,encounters.length);
   for(const [stage,odds] of expectedOdds.entries()){
-    const counts=Array.from({length:3},()=>[0,0,0,0]);
+    const counts=Array.from({length:4},()=>[0,0,0,0]);
     for(let sample=0;sample<samples;sample++){
       const seed=Math.imul(sample+1,2654435761)>>>0;
-      const cards=shopOffers(seed,stage,sample%5).slice(0,3);
-      assert.equal(new Set(cards.map(card=>card.kinds[0])).size,3);
+      const cards=shopOffers(seed,stage,sample%5);
+      assert.equal(new Set(cards.slice(0,3).map(card=>card.kinds[0])).size,3);
       cards.forEach((card,slot)=>{
-        const kind=card.kinds[0];
-        counts[slot][unitGrade(kind)-1]++;
-        seen.add(kind);
+        if(card.type==='unit'){
+          const [kind]=card.kinds;
+          counts[slot][unitGrade(kind)-1]++;
+          seen.add(kind);
+        }else{
+          const grade=card.type==='spell'?spells[card.spell].grade:magicTags[card.tag].grade;
+          counts[slot][grade-1]++;
+        }
       });
     }
     for(const slot of counts){
@@ -464,6 +471,42 @@ test('a priest summons from an armored skeleton once even when those recruits re
   assert.ok(roll.settled.some(slot=>slot?.id===priest.id));
   assert.ok(roll.settled.some(slot=>slot?.id===armor.id));
   assert.equal(roll.events.filter(event=>event.text.includes('触发死亡效果')).length,1);
+});
+
+test('the priest can trigger a Tauren to recruit an Orc even when the wheel is full',()=>{
+  const team=['medic','tauren',...Array(14).fill('guard')];
+  const {run,roster,roll}=sampleSpin(team,[],(near,[priest,tauren])=>near(priest,tauren));
+  const tauren=roster[1],recruit=run.roster.at(-1);
+  assert.equal(run.roster.length,team.length+1);
+  assert.ok(run.roster.includes(tauren));
+  assert.ok(hasRace(recruit.kind,'orc'));
+  assert.notEqual(recruit.id,tauren.id);
+  assert.ok(roll.settled.every(slot=>slot?.id!==recruit.id));
+  assert.match(roll.events[0].text,/牧师.*牛头人.*入队/);
+});
+
+test('the priest activates the team tag without destroying its wearer',()=>{
+  const {run,roster}=sampleSpin(['medic','greatswordSkeleton','guard'],[],
+    (near,[priest,skeleton])=>near(priest,skeleton),
+    ([,skeleton])=>Object.assign(skeleton,{tag:'team',gainedHealth:12}));
+  const [priest,skeleton,guard]=roster;
+  assert.deepEqual(run.roster,roster);
+  assert.deepEqual(run.pendingRecruits,[]);
+  assert.deepEqual([priest.gainedAttack,priest.gainedHealth],[2,2]);
+  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[2,2]);
+  assert.equal(skeleton.gainedHealth,12);
+});
+
+test('destruction triggers both the greatsword copy and the wearer’s team tag',()=>{
+  const {run,roster}=sampleSpin(['king','greatswordSkeleton','guard'],[],
+    (near,[king,skeleton])=>near(king,skeleton),
+    ([,skeleton])=>Object.assign(skeleton,{tag:'team',gainedHealth:12}));
+  const [king,skeleton,guard]=roster;
+  assert.deepEqual(run.roster,[king,guard]);
+  assert.deepEqual([king.gainedAttack,king.gainedHealth],[5,5]);
+  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[2,2]);
+  assert.deepEqual(run.pendingRecruits.map(({kind,tag,gainedAttack,gainedHealth})=>[kind,tag,gainedAttack,gainedHealth]),
+    [[skeleton.kind,'team',8,20]]);
 });
 
 test('armored skeleton destruction fills randomized empty slots and can chain multiple destructions',()=>{
