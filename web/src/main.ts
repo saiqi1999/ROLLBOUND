@@ -1,7 +1,7 @@
 import './style.css';
 import {ARENA_ART_WAIT_MS,COMBAT_TICK_MS} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {encounters,spells,unitEffectText,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
+import {encounters,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
 import {magicTags,tagCount,type AppliedTag,type TagId} from './magic-tags.ts';
@@ -132,7 +132,7 @@ dialog.addEventListener('close',()=>{
 });
 
 const ruleText='<p>七店七战，落败或平局结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
-  '<p>货架每次提供三名单位，第四格各有一半概率出法术或魔法标签。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
+  '<p>货架每次提供三枚棋子。每个棋子位先按当前轮次抽等级，再从该等级选一枚，后期更容易刷到高等级棋子。第四格各有一半概率出法术或魔法标签。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
   '<p>点击标签架上的标签，再选棋子贴上。每枚棋子只能贴一枚标签，贴新的会覆盖原标签。位置标签在付费摇盘时生效。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
   '<p>进店与招募后，轮盘实时显示队伍。摇盘从队伍和未用法术中随机抽取并触发联动。横、竖、斜角均算相邻。'+
@@ -146,7 +146,7 @@ function showUnit(button:HTMLButtonElement,kind:Kind){
   const stats=unit?unitStats(unit):{attack:Number(button.dataset.attack)||units[kind].atk,
     health:Number(button.dataset.health)||units[kind].hp};
   const text=unitEffectText(kind,{spellCasts:run.spellCasts});
-  modal(units[kind].name,art(kind)+unitTags(kind)+'<p>攻击 '+stats.attack+'　生命 '+stats.health+'</p>'+
+  modal(units[kind].name,art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+stats.attack+'　生命 '+stats.health+'</p>'+
     (text?'<p>'+text+'</p>':'')+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
     (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
 }

@@ -2,11 +2,11 @@ import {
   ARMORED_SKELETON_SPAWNS,BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,FEL_SQUIRE_GAIN,GREATSWORD_COPY_GAIN,HUMAN_ARMOR,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,RECRUIT_GAIN,REFRESH_COST,SWORDSMAN_GAIN,TEMPLAR_DEATH_GAIN,WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,
   archerPartners,hasRace,humanKinds,
-  shopKinds,spellKinds,spellOffer,spells,tagOffer,unitOffer,units,wizardEntryGain,
+  shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
 import type {Run} from '../engine.ts';
-import {pick,rng,shuffle,type RandomState} from '../battle/random.ts';
+import {pick,rng,type RandomState} from '../battle/random.ts';
 import {addTag,magicTags,tagIds} from '../magic-tags.ts';
 import {
   grantGrowth,unitStats,wheelFrame,type ShopEvent,type ShopSlot,type ShopState,
@@ -22,9 +22,36 @@ function previewRandom(seed:number,stage:number,salt=0){
   return {rng:(seed^Math.imul(stage+1,0x343fd)^Math.imul(salt+1,0x65941))>>>0};
 }
 
+const kindsByGrade=[1,2,3,4].map(grade=>shopKinds.filter(kind=>unitGrade(kind)===grade));
+const gradeOdds=[
+  [75,25,0,0],
+  [60,30,10,0],
+  [45,35,18,2],
+  [35,35,24,6],
+  [33,31,24,12],
+  [30,27,25,18],
+  [25,25,25,25],
+] as const;
+
+function drawGradeIndex(odds:readonly number[],random:RandomState){
+  let roll=rng(random)*100;
+  for(const [index,weight] of odds.entries()){
+    if(roll<weight)return index;
+    roll-=weight;
+  }
+  return odds.length-1;
+}
+
 export function shopOffers(seed:number,stage:number,refreshes=0){
   const random=shelfRandom(seed,stage,refreshes);
-  const offers:Offer[]=shuffle([...shopKinds],random).slice(0,3).map(unitOffer);
+  const odds=gradeOdds[stage]??gradeOdds[gradeOdds.length-1];
+  const pools=kindsByGrade.map(kinds=>[...kinds]);
+  const offers:Offer[]=[];
+  for(let slot=0;slot<3;slot++){
+    const pool=pools[drawGradeIndex(odds,random)];
+    const [kind]=pool.splice(Math.floor(rng(random)*pool.length),1);
+    offers.push(unitOffer(kind));
+  }
   offers.push(rng(random)<.5?spellOffer(pick(spellKinds,random)):tagOffer(pick(tagIds,random)));
   return offers;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encounters,hasRace,spellOffer,unitEffectText,unitOffer,units} from '../src/data.ts';
+import {encounters,hasRace,shopKinds,spellOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
 import {advance,canStartBattle,newRun,startBattle} from '../src/engine.ts';
 import {addTag,tagCount} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
@@ -44,6 +44,50 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(spellOffer('surge').price,3);
   assert.equal(spellOffer('fireball').price,4);
   assert.equal(canStartBattle(run),false);
+});
+
+test('each shop slot draws a grade with the odds for the current round',()=>{
+  const expectedOdds=[
+    [75,25,0,0],[60,30,10,0],[45,35,18,2],[35,35,24,6],
+    [33,31,24,12],[30,27,25,18],[25,25,25,25],
+  ];
+  const samples=2048,seen=new Set();
+  assert.equal(expectedOdds.length,encounters.length);
+  for(const [stage,odds] of expectedOdds.entries()){
+    const counts=Array.from({length:3},()=>[0,0,0,0]);
+    for(let sample=0;sample<samples;sample++){
+      const seed=Math.imul(sample+1,2654435761)>>>0;
+      const cards=shopOffers(seed,stage,sample%5).slice(0,3);
+      assert.equal(new Set(cards.map(card=>card.kinds[0])).size,3);
+      cards.forEach((card,slot)=>{
+        const kind=card.kinds[0];
+        counts[slot][unitGrade(kind)-1]++;
+        seen.add(kind);
+      });
+    }
+    for(const slot of counts){
+      odds.forEach((chance,grade)=>{
+        if(chance===0)assert.equal(slot[grade],0);
+        else assert.ok(Math.abs(slot[grade]/samples-chance/100)<.035,
+          'round '+(stage+1)+', grade '+(grade+1)+' should appear about '+chance+'% of the time');
+      });
+    }
+  }
+  assert.deepEqual([...seen].sort(),[...shopKinds].sort());
+});
+
+test('the undead Orc forms can be purchased one grade above their living forms',()=>{
+  const run=newRun(30);
+  const forms=[['orc','felSquire'],['armoredOrc','felGuard'],['orcRider','felKnight']];
+  for(const [living,undead] of forms){
+    const offer=unitOffer(undead);
+    assert.equal(unitGrade(undead),unitGrade(living)+1);
+    assert.equal(offer.price,unitOffer(living).price);
+    run.shop.offers=[offer];
+    assert.ok(buy(run,0));
+    assert.equal(run.roster.at(-1).kind,undead);
+  }
+  assert.equal(run.gold,3);
 });
 
 test('a four-by-four draw contains distinct symbols and includes diagonal neighbors',()=>{
@@ -319,8 +363,8 @@ test('a priest triggers adjacent templar death effects without killing it',()=>{
   const [priest,templar,page,guard]=roster;
   assert.deepEqual(run.roster,roster);
   assert.equal(run.gold,19);
-  assert.deepEqual(unitStats(priest),{attack:5,health:12});
-  assert.deepEqual(unitStats(guard),{attack:6,health:16});
+  assert.deepEqual(unitStats(priest),{attack:9,health:16});
+  assert.deepEqual(unitStats(guard),{attack:10,health:20});
   assert.equal(templar.gainedAttack,0);
   assert.equal(page.gainedAttack,0);
   assert.match(roll.events[0].text,/牧师.*圣殿骑士/);

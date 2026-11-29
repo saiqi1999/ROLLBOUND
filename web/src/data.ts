@@ -7,7 +7,7 @@ type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
 
-export const TEMPLAR_DEATH_GAIN=4;
+export const TEMPLAR_DEATH_GAIN=8;
 export const SWORDSMAN_GAIN=1;
 export const ORC_RIDER_NEIGHBORS=2;
 export const WARLOCK_EVOLUTION_GOLD=3;
@@ -96,13 +96,37 @@ export function unitEffectText(kind:Kind,context:UnitEffectContext={}){
   const {text}=units[kind];
   return typeof text==='function'?text(context):text;
 }
-type ShopKind=Exclude<Kind,'felSquire'|'felGuard'|'felKnight'>;
-const unitPrices:Record<ShopKind,number>={
-  guard:2,archer:3,medic:3,king:5,page:1,orc:3,bone:2,
-  soldier:2,swordsman:3,axeman:3,lancer:3,templar:4,wizard:3,armoredOrc:5,slime:1,
-  orcRider:9,armoredSkeleton:4,bat:3,greatswordSkeleton:4,eliteOrc:5,werebear:5,werewolf:4,warlock:5,demon:3,
+const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
+  guard:{price:2,grade:1},
+  archer:{price:3,grade:2},
+  medic:{price:3,grade:3},
+  king:{price:5,grade:3},
+  page:{price:1,grade:1},
+  orc:{price:3,grade:1},
+  bone:{price:2,grade:2},
+  soldier:{price:2,grade:1},
+  swordsman:{price:3,grade:2},
+  axeman:{price:3,grade:2},
+  lancer:{price:3,grade:1},
+  templar:{price:4,grade:4},
+  wizard:{price:3,grade:2},
+  armoredOrc:{price:5,grade:2},
+  slime:{price:1,grade:1},
+  orcRider:{price:9,grade:3},
+  armoredSkeleton:{price:4,grade:2},
+  bat:{price:3,grade:2},
+  greatswordSkeleton:{price:4,grade:4},
+  eliteOrc:{price:5,grade:3},
+  werebear:{price:5,grade:3},
+  werewolf:{price:4,grade:1},
+  warlock:{price:5,grade:3},
+  felSquire:{price:3,grade:2},
+  felGuard:{price:5,grade:3},
+  felKnight:{price:9,grade:4},
+  demon:{price:3,grade:4},
 };
-export const shopKinds=unitKinds.filter((kind):kind is ShopKind=>Object.hasOwn(unitPrices,kind));
+export const shopKinds=Object.keys(shopUnits) as Kind[];
+export function unitGrade(kind:Kind){return shopUnits[kind].grade;}
 export const RECRUIT_GAIN=3;
 export const spells = {
   'surge': {name:'魔力强化', price:3, text:'使相邻友方单位永久获得+2/+2。'},
@@ -112,7 +136,7 @@ export const spells = {
 export type SpellKind = keyof typeof spells;
 export const spellKinds=Object.keys(spells) as SpellKind[];
 type OfferBase = {title:string;price:number;sold:boolean};
-type UnitOffer = OfferBase&{type:'unit';kinds:[ShopKind,...Kind[]]};
+type UnitOffer = OfferBase&{type:'unit';kinds:[Kind,...Kind[]]};
 export type Offer = UnitOffer
   | OfferBase&{type:'spell';spell:SpellKind}
   | OfferBase&{type:'tag';tag:TagId};
@@ -157,8 +181,8 @@ export const encounters: {name:string; camp:string; units:Kind[]; health:number;
 ];
 export const REFRESH_COST = 1;
 export const REQUIRED_WINS = encounters.length;
-export function unitOffer(kind:ShopKind):UnitOffer {
-  const kinds:[ShopKind,...Kind[]]=[kind];
+export function unitOffer(kind:Kind):UnitOffer {
+  const kinds:[Kind,...Kind[]]=[kind];
   if(kind==='king')kinds.push('page','page');
-  return {type:'unit',kinds,price:unitPrices[kind],title:units[kind].name,sold:false};
+  return {type:'unit',kinds,price:shopUnits[kind].price,title:units[kind].name,sold:false};
 }

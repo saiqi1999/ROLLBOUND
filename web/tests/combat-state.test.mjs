@@ -88,13 +88,13 @@ test('a temporary skeleton dying does not pay for a reserve or enter the permane
   assert.equal(run.roster.length,18);
 });
 
-test('opening lethal damage removes the templar and grants other deployed humans four attack and health',()=>{
+test('opening lethal damage removes the templar and grants other deployed humans eight attack and health',()=>{
   const {battle}=scenario([['guard']],Array.from({length:18},()=>['templar']));
   battle.openingSpells=fireballs(1);
   const {next,events}=simulateBattleWindow(battle,{tickLimit:0});
   const survivors=live(next,1);
   assert.equal(survivors.length,15);
-  assert.ok(survivors.every(unit=>currentAttack(unit)===6&&unit.hp===13&&maxHealth(unit)===13));
+  assert.ok(survivors.every(unit=>currentAttack(unit)===10&&unit.hp===17&&maxHealth(unit)===17));
   assert.equal(next.recruitedDeaths[1],1);
   assert.equal(next.reserves[1].length,2);
   const fallen=next.units.find(unit=>unit.hp===0);
