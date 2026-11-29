@@ -28,7 +28,7 @@ export function recordPlaytestBattle(run:Run,now=Date.now()){
   if(progress.battles.at(-1)?.round!==record.round){
     progress.battles.push({...record,result:record.result,ticks:record.ticks});
   }
-  if(run.phase==='end'||run.stage===encounters.length-1){
+  if(run.phase==='end'||(run.phase==='result'&&run.stage===encounters.length-1)){
     progress.finishedAt??=Math.max(now,record.startedAt);
   }
 }

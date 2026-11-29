@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {encounters,hasRace,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
-import {advance,canStartBattle,newRun,startBattle} from '../src/engine.ts';
+import {advance,beginVerdict,canStartBattle,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle,VERDICT_BULLET_SLOT} from '../src/engine.ts';
 import {addTag,magicTags,tagCount,tagIds} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
@@ -787,6 +787,58 @@ function mockStorage(t){
   });
   return storage;
 }
+
+function lostOpeningBattle(seed){
+  const run=newRun(seed);
+  recruit(run,'page');
+  assert.ok(startBattle(run));
+  while(run.phase==='battle')assert.ok(commitBattleWindow(run,simulateBattleWindow(run.battle,{captureEvents:false})));
+  assert.deepEqual(run.results,['落败']);
+  assert.equal(run.phase,'verdict');
+  return run;
+}
+
+test('an empty verdict allows the next shop exactly once, even if saved during the spin',t=>{
+  mockStorage(t);
+  const run=lostOpeningBattle(2654435761);
+  const gold=run.gold;
+  advance(run);
+  assert.equal(run.stage,0);
+  assert.equal(settleVerdict(run),false);
+
+  const slot=beginVerdict(run);
+  assert.equal(slot,1);
+  assert.equal(beginVerdict(run),undefined);
+  assert.ok(saveRun(run));
+  const resumed=loadRun();
+  assert.equal(resumed.verdictSlot,slot);
+  assert.equal(beginVerdict(resumed),undefined);
+  assert.ok(settleVerdict(resumed));
+  assert.equal(settleVerdict(resumed),false);
+  assert.equal(resumed.phase,'result');
+  advance(resumed);
+  advance(resumed);
+  assert.equal(resumed.phase,'shop');
+  assert.equal(resumed.stage,1);
+  assert.equal(resumed.gold,gold+encounters[1].gold);
+  assert.deepEqual(resumed.results,['落败']);
+  assert.equal(resumed.verdictSlot,undefined);
+});
+
+test('the bullet verdict persists after reload and ends the run',t=>{
+  mockStorage(t);
+  const run=lostOpeningBattle(3668339987);
+  assert.equal(beginVerdict(run),VERDICT_BULLET_SLOT);
+  assert.ok(settleVerdict(run));
+  assert.ok(saveRun(run));
+  const resumed=loadRun();
+  assert.equal(resumed.phase,'end');
+  assert.equal(resumed.verdictSlot,VERDICT_BULLET_SLOT);
+  assert.equal(beginVerdict(resumed),undefined);
+  advance(resumed);
+  assert.equal(resumed.phase,'end');
+  assert.equal(resumed.stage,0);
+});
 
 test('an older save opens a new game while v6 restores the inventory and equipped tags',t=>{
   const storage=mockStorage(t);

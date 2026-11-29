@@ -2,7 +2,7 @@ import './style.css';
 import {ARENA_ART_WAIT_MS,COMBAT_TICK_MS} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {encounters,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
-import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
+import {advance,beginVerdict,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle,VERDICT_BULLET_SLOT,type Run} from './engine.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
 import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
 import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups} from './mirror-lineups.ts';
@@ -19,6 +19,7 @@ import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,rend
 import {clearRecruitFlights,playRecruitFlights} from './view/shop-motion.ts';
 import {renderTags,slimeRemovalBenefit,tagDetails,type TagSelection} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
+import {playVerdict,renderVerdict} from './view/verdict.ts';
 import type * as Arena from './arena.ts';
 
 const app=document.querySelector<HTMLElement>('#app')!;
@@ -134,7 +135,7 @@ dialog.addEventListener('close',()=>{
   resumeAfterDialog=false;
 });
 
-const ruleText='<p>七店七战，落败或平局结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
+const ruleText='<p>七店七战，落败或平局时进入裁决。四格中有三个空位和一颗子弹。停在空位可继续，停在子弹格则结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
   '<p>货架每次提供三枚棋子。每个棋子位先按当前轮次抽等级，再从该等级选一枚，后期更容易刷到高等级棋子。第四格各有一半概率出法术或魔法标签。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
   '<p>点击标签架上的标签，再选棋子贴上。每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
@@ -340,8 +341,28 @@ function render(){
     else renderShop(app,run);
   }else if(run.phase==='battle'){
     mountBattle();
+  }else if(run.phase==='verdict'||(run.phase==='result'&&run.verdictSlot!==undefined)||
+      (run.phase==='end'&&run.verdictSlot===VERDICT_BULLET_SLOT)){
+    renderVerdict(app,run);
   }else renderResult(app,run);
   paintMirrorStatus();
+}
+
+async function judgeDefeat(){
+  const screen=app.querySelector<HTMLElement>('#verdict-screen');
+  if(!screen)return;
+  const current=run;
+  const slot=beginVerdict(current);
+  if(slot===undefined)return;
+  save();
+  try{
+    await playVerdict(screen,slot);
+  }catch(error){
+    console.error('Unable to animate the verdict',error);
+  }
+  if(run!==current||!settleVerdict(current))return;
+  save();
+  render();
 }
 
 function refreshTagPage(focus:string){
@@ -487,6 +508,7 @@ app.addEventListener('click',event=>{
     case 'step':paused=true;stopTimer();tick();break;
     case 'speed':stopTimer();speed=speed===1?2:speed===2?4:1;paintControls();schedule();break;
     case 'skip':fastFinish();break;
+    case 'judge-defeat':void judgeDefeat();break;
     case 'advance':advance(run);save();render();void prepareMirrors();break;
     case 'reset':run=newRun(getSeed());save();render();void prepareMirrors();break;
     case 'log':{
@@ -524,6 +546,7 @@ window.addEventListener('online',()=>{
   flushPlaytestRun();
   void prepareMirrors();
 });
+if(settleVerdict(run))save();
 render();
 void prepareMirrors();
 if(run.phase==='shop')void import('./arena.ts').catch(()=>{/* Battle startup can still use its fallback. */});

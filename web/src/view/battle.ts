@@ -1,5 +1,5 @@
-import {encounters,REQUIRED_WINS} from '../data.ts';
-import {earnedRemovalMarker,type Run} from '../engine.ts';
+import {encounters} from '../data.ts';
+import {earnedRemovalMarker,VERDICT_BULLET_SLOT,type Run} from '../engine.ts';
 import {opponentName} from '../mirror-lineups.ts';
 import {magicTags,tagCount,type TagId} from '../magic-tags.ts';
 import {deployed} from '../battle/unit-state.ts';
@@ -44,7 +44,9 @@ export function renderResult(root:HTMLElement,run:Run){
   const lastStage=run.results.length-1,result=run.results.at(-1);
   const nextShop=!end&&run.stage<encounters.length-1;
   const battle=run.battle;
-  const title=end?(wins>=REQUIRED_WINS?'远征通关':result+' · 远征结束'):result;
+  const survived=run.verdictSlot!==undefined&&run.verdictSlot!==VERDICT_BULLET_SLOT;
+  const cleared=lastStage===encounters.length-1&&(result==='胜利'||survived);
+  const title=end?(cleared?'远征通关':result+' · 远征结束'):result;
   const summary=end?run.results.length+' 战 '+wins+' 胜':seconds(battle!)+'结束 · 我方剩余 '+
     battle!.units.filter(unit=>unit.side===0&&deployed(unit)).length+' 名在场单位';
   const review=battle&&run.history.length?

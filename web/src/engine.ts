@@ -1,6 +1,7 @@
 import {encounters} from './data.ts';
 import {createBattle} from './battle/resolve.ts';
 import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
+import {rng} from './battle/random.ts';
 import type {ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
 import {createShop,joinPendingRecruits} from './shop/rules.ts';
 import {applyShopEndTags} from './shop/tags.ts';
@@ -13,13 +14,17 @@ export type {Battle,Moment,Outcome,Unit} from './battle/model.ts';
 export {currentAttack,maxHealth} from './battle/unit-state.ts';
 export {simulateBattleWindow} from './battle/resolve.ts';
 
+export const VERDICT_SLOTS=4;
+export const VERDICT_BULLET_SLOT=VERDICT_SLOTS-1;
+
 export type Run = {
   version:6;seed:number;stage:number;gold:number;nextId:number;
   lineupRunId?:string;
   playtest?:PlaytestProgress;
   mirrors?:MirrorBundle;
   roster:UnitInstance[];pendingRecruits:UnitInstance[];spells:SpellInstance[];spellCasts:number;shop:ShopState;tagInventory:TagInventory;
-  phase:'shop'|'battle'|'result'|'end';battle:Battle|null;
+  phase:'shop'|'battle'|'verdict'|'result'|'end';battle:Battle|null;
+  verdictSlot?:number;
   results:Outcome[];log:string[];history:Battle[];
 };
 
@@ -58,6 +63,7 @@ export function startBattle(run:Run){
 export function advance(run:Run){
   if(run.phase!=='result')return;
   if(run.stage===encounters.length-1){run.phase='end';return;}
+  delete run.verdictSlot;
   run.stage++;
   run.gold+=encounters[run.stage].gold;
   run.shop=createShop(run.seed,run.stage,run.roster);
@@ -65,6 +71,23 @@ export function advance(run:Run){
   run.history=[];
   run.log=[];
   run.phase='shop';
+}
+
+export function isVerdictSlot(value:unknown):value is number{
+  return typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<VERDICT_SLOTS;
+}
+
+export function beginVerdict(run:Run){
+  if(run.phase!=='verdict'||run.verdictSlot!==undefined)return;
+  const random={rng:(run.seed^Math.imul(run.stage+1,0xa5b35705))>>>0};
+  run.verdictSlot=Math.floor(rng(random)*VERDICT_SLOTS);
+  return run.verdictSlot;
+}
+
+export function settleVerdict(run:Run){
+  if(run.phase!=='verdict'||!isVerdictSlot(run.verdictSlot))return false;
+  run.phase=run.verdictSlot===VERDICT_BULLET_SLOT?'end':'result';
+  return true;
 }
 
 function finishBattle(run:Run,battle:Battle,outcome:Outcome){
@@ -78,7 +101,7 @@ function finishBattle(run:Run,battle:Battle,outcome:Outcome){
   run.results.push(outcome);
   for(const tag of battle.tagRewards??[])addTag(run.tagInventory,tag);
   if(earnedRemovalMarker(run.stage,outcome))addTag(run.tagInventory,'remove');
-  run.phase=outcome==='胜利'?'result':'end';
+  run.phase=outcome==='胜利'?'result':'verdict';
 }
 
 export function commitBattleWindow(run:Run,window:BattleWindow){

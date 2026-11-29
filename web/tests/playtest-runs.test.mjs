@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {encounters} from '../src/data.ts';
-import {advance,currentAttack,maxHealth,newRun,startBattle} from '../src/engine.ts';
+import {advance,currentAttack,maxHealth,newRun,settleVerdict,startBattle,VERDICT_BULLET_SLOT} from '../src/engine.ts';
 import {BATTLE_RULESET} from '../src/lineup-log.ts';
 import {isMirrorBundle,needsMirrorLineups,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
 import {finishedPlaytestRun,recordPlaytestBattle} from '../src/playtest-run.ts';
@@ -14,7 +14,7 @@ const origin='https://saiqi1999.github.io';
 const endpoint='https://playtest.example/api/lineup-runs';
 const timestamp=1795478400000;
 
-function finishBattle(run,result){
+function finishBattle(run,result,phase=result==='胜利'?'result':'end'){
   assert.ok(startBattle(run));
   run.lineupRunId='a'.repeat(32);
   const opening=run.battle;
@@ -24,7 +24,7 @@ function finishBattle(run,result){
   run.history=[opening];
   run.battle={...opening,runtime:{...opening.runtime,tick:100}};
   run.results[run.stage]=result;
-  run.phase=result==='胜利'?'result':'end';
+  run.phase=phase;
   recordPlaytestBattle(run,timestamp+10);
 }
 
@@ -115,6 +115,42 @@ test('the final victory is eligible before the player clicks through to the run 
   finishBattle(run,'胜利');
   assert.equal(run.phase,'result');
   assert.equal(finishedPlaytestRun(run).battles[0].round,encounters.length);
+});
+
+test('verdict survivors keep prior losses in the archive and upload only after the run ends',async()=>{
+  const {env,rows}=storage();
+  const run=newRun(32);
+  recruit(run,'soldier');
+  finishBattle(run,'落败','verdict');
+  assert.equal(finishedPlaytestRun(run),undefined);
+  run.verdictSlot=0;
+  assert.ok(settleVerdict(run));
+  recordPlaytestBattle(run,timestamp+40);
+  assert.equal(finishedPlaytestRun(run),undefined);
+  advance(run);
+  finishBattle(run,'平局','verdict');
+  assert.equal(finishedPlaytestRun(run),undefined);
+  run.verdictSlot=VERDICT_BULLET_SLOT;
+  assert.ok(settleVerdict(run));
+  recordPlaytestBattle(run,timestamp+80);
+  const report=finishedPlaytestRun(run);
+  assert.deepEqual(report.battles.map(battle=>[battle.round,battle.result]),[[1,'loss'],[2,'draw']]);
+  assert.equal((await receivePlaytestRun(request(report),env)).status,201);
+  assert.deepEqual(JSON.parse(rows.get(runKey(report))),report);
+});
+
+test('a final-round defeat is recorded but waits for the verdict to finish',()=>{
+  const run=newRun(32);
+  run.stage=encounters.length-1;
+  recruit(run,'soldier');
+  finishBattle(run,'落败','verdict');
+  assert.equal(finishedPlaytestRun(run),undefined);
+  run.verdictSlot=0;
+  assert.ok(settleVerdict(run));
+  recordPlaytestBattle(run,timestamp+100);
+  assert.equal(finishedPlaytestRun(run).battles[0].result,'loss');
+  advance(run);
+  assert.equal(run.phase,'end');
 });
 
 test('a replay uses its original timestamped archive key even after a writer restart',async()=>{

@@ -57,7 +57,6 @@ export function isCompletedPlaytestRun(value:unknown):value is PlaytestRun{
       battle.result===null||!Object.keys(battle).every(key=>battleFields.has(key))||
       !Object.keys(battle.lineup).every(key=>key==='starters'||key==='reserves')||
       seen.has(battle.battleId)||(previousRound!==undefined&&battle.round!==previousRound+1)||
-      (!finalBattle&&battle.result!=='win')||
       (finalBattle&&(run.finishedAt<battle.startedAt||battle.result==='win'&&battle.round!==encounters.length))){
       return false;
     }

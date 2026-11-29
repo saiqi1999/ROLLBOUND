@@ -182,7 +182,6 @@ export const encounters: {name:string; camp:string; units:Kind[]; health:number;
   },
 ];
 export const REFRESH_COST = 1;
-export const REQUIRED_WINS = encounters.length;
 export function unitOffer(kind:Kind):UnitOffer {
   const kinds:[Kind,...Kind[]]=[kind];
   if(kind==='king')kinds.push('page','page');

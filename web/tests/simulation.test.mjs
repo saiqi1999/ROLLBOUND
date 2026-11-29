@@ -35,7 +35,10 @@ test('the seven-stage simulation is seeded and sends surviving runs to the next 
     assert.equal(stage.reached,stage.wins+stage.losses+stage.draws);
     assert.ok(stage.full<=stage.reached);
     assert.ok(stage.reserves<=stage.full);
-    if(index>0)assert.equal(stage.reached,result.stages[index-1].wins);
+    if(index>0){
+      const previous=result.stages[index-1];
+      assert.equal(stage.reached,previous.wins+previous.survived);
+    }
   });
-  assert.equal(result.clears,result.stages.at(-1).wins);
+  assert.equal(result.clears,result.stages.at(-1).wins+result.stages.at(-1).survived);
 });
