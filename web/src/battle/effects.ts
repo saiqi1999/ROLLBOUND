@@ -58,11 +58,6 @@ export function createEffects(battle:Battle,record:RecordMoment){
   function triggerDeathEffects(unit:Unit){
     const summons:{kind:Kind;count:number}[]=[];
     activateDeathEffects(unit,maxHealth(unit),battle.runtime.effectRandom,{
-      addArmorToHumans(amount){
-        const allies=humanAllies(unit);
-        for(const ally of allies)ally.shield+=amount;
-        buff('阵亡',unit,allies,'使所有在场友方人类获得 '+amount+' 护甲。','+'+amount+' 甲');
-      },
       growAllies(amount,scope){
         const allies=scope==='humans'?humanAllies(unit):battle.units.filter(other=>
           other.side===unit.side&&(scope==='roster'?other.hp>0:deployed(other)));

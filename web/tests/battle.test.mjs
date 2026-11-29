@@ -45,6 +45,7 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(spellOffer('summonSkeletons').price,2);
   assert.equal(spellOffer('summonOrc').price,5);
   assert.equal(unitGrade('tauren'),2);
+  assert.equal(unitGrade('wizard'),3);
   assert.equal(tagOffer('poisonBurst').price,4);
   assert.equal(spellOffer('fireball').price,4);
   assert.equal(spells.fireball.grade,2);
@@ -291,6 +292,27 @@ test('buying a wooden shield guard adds an independent copy for the same payment
   assert.deepEqual([wolf.gainedAttack,wolf.gainedHealth],[1,1]);
 });
 
+test('each axeman grants one magic surge per paid human purchase, including its own',()=>{
+  const run=newRun(77);
+  run.shop.offers=[unitOffer('axeman'),unitOffer('axeman'),unitOffer('guard'),unitOffer('orc'),spellOffer('recruit')];
+  assert.ok(buy(run,0));
+  assert.deepEqual(run.spells.map(spell=>spell.kind),['surge']);
+  assert.equal(buy(run,0),false);
+  assert.ok(buy(run,1));
+  assert.equal(run.spells.length,3);
+  assert.ok(buy(run,2));
+  assert.equal(run.roster.filter(unit=>unit.kind==='guard').length,2);
+  assert.deepEqual(run.spells.map(spell=>spell.kind),Array(5).fill('surge'));
+  assert.ok(buy(run,3));
+  assert.equal(run.spells.length,5);
+  assert.ok(buy(run,4));
+
+  const before=run.roster.length;
+  assert.ok(resolveSpin(run));
+  assert.equal(run.roster.length,before+1);
+  assert.equal(run.spells.length,0);
+});
+
 test('entering a new shop shows the existing team and a full wheel keeps all its slots on purchase',()=>{
   const run=newRun(4);
   for(let i=0;i<16;i++)recruit(run,i===0?'king':'page');
@@ -369,10 +391,10 @@ test('swordsmen count ten humans on the wheel, including themselves, before earn
   assert.equal(offWheel.roll.events.some(event=>event.text.includes('金币 +1')),false);
 });
 
-test('wheel buffs add permanently across rolls and battles, while a single roll deduplicates the same adjacency ability',()=>{
-  const {run,roster}=sampleSpin(['wizard','axeman','axeman','soldier','guard'],[],(near,team)=>
-    [0,1,2].every(index=>near(team[index],team[4])));
-  const guard=roster[4];
+test('wheel buffs add permanently across rolls and battles, while a single roll deduplicates the same ability',()=>{
+  const {run,roster}=sampleSpin(['wizard','soldier','soldier','guard'],[],
+    (near,[wizard,,,guard])=>near(wizard,guard),([,,,guard])=>{guard.startingArmor=3;});
+  const guard=roster[3];
   assert.deepEqual(unitStats(guard),{attack:3,health:14});
   assert.equal(guard.startingArmor,3);
   assert.ok(startBattle(run));

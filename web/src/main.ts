@@ -1,7 +1,7 @@
 import './style.css';
 import {ARENA_ART_WAIT_MS,COMBAT_TICK_MS} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {encounters,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
+import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
 import {advance,beginVerdict,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle,VERDICT_BULLET_SLOT,type Run} from './engine.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
 import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
@@ -402,6 +402,7 @@ app.addEventListener('click',event=>{
     const offer=run.shop.offers[index];
     const kind=offer?.type==='unit'?offer.kinds[0]:undefined;
     const priorTags=kind==='werebear'?{...run.tagInventory}:undefined;
+    const priorSpells=run.spells.length;
     if(!buy(run,index))return;
     const keepFocus=document.activeElement===button;
     save();
@@ -409,9 +410,11 @@ app.addEventListener('click',event=>{
     paintShopControls(app,run);
     if(keepFocus)button.closest('.offer')?.querySelector<HTMLElement>('.offer-art')?.focus({preventScroll:true});
     const rewardTag=priorTags&&tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
-    const extra=kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
+    const bonusSpells=kind&&hasRace(kind,'human')?run.spells.length-priorSpells:0;
+    const extra=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
       kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
-      rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'';
+      rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'')+
+      (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'');
     const growingWolves=kind?run.roster.slice(0,priorCount).filter(unit=>unit.kind==='werewolf').length:0;
     const growth=growingWolves?growingWolves+' 名狼人永久 +'+WEREWOLF_RECRUIT_GAIN+'/+'+WEREWOLF_RECRUIT_GAIN:'';
     const status=(kind?'已招募 ':'已购买 ')+offer.title+(offer.type==='tag'?'标签':'')+extra+

@@ -1,5 +1,5 @@
 import {
-  BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,GREATSWORD_COPY_GAIN,HUMAN_ARMOR,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,hasRace,humanKinds,orcKinds,
   shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
@@ -105,6 +105,11 @@ export function buy(run:Run,index:number){
       const open=randomOpenSlot(board,random);
       if(open===undefined)break;
       board[open]=unitSlot(unit);
+    }
+    if(hasRace(kind,'human')){
+      for(const unit of run.roster){
+        if(unit.kind==='axeman')addSpell(run,'surge');
+      }
     }
     if(kind==='bat'||kind==='werebear'){
       const rewardRandom=shelfRandom(run.seed,run.stage,run.shop.refreshes);
@@ -296,12 +301,6 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
 function triggerShopDeath(spin:Spin,source:UnitInstance){
   const buffed:string[]=[],descriptions:string[]=[];
   activateDeathEffects(source,unitStats(source).health,spin.random,{
-    addArmorToHumans(amount){
-      const allies=onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit));
-      for(const ally of allies)grantGrowth(ally,{armor:amount});
-      buffed.push(...allies.map(unit=>unit.id));
-      descriptions.push(allies.length?'其他人类永久 +'+amount+' 初始护甲':'没有其他人类受益');
-    },
     growAllies(amount,scope){
       const candidates=scope==='roster'?spin.run.roster:onBoard(spin);
       const allies=candidates.filter(unit=>unit.id!==source.id&&(scope!=='humans'||human(unit)));
@@ -471,9 +470,6 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       announce('盘面有 '+humans.length+' 名人类，金币 +1。',humans);
       break;
     }
-    case 'axeman':
-      buff({armor:HUMAN_ARMOR},neighbors.filter(human),'相邻友方人类永久 +'+HUMAN_ARMOR+' 初始护甲。');
-      break;
     case 'lancer':
       if(positions.some(slot=>!board[slot]))buff({attack:2,health:1},[source],'相邻有空格，永久 +2/+1。');
       break;

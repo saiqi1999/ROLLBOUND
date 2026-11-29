@@ -13,7 +13,6 @@ export const ORC_RIDER_NEIGHBORS=2;
 export const WARLOCK_EVOLUTION_GOLD=3;
 export const ARMORED_SKELETON_SPAWNS=3;
 export const SLIME_REMOVAL_GAIN=2;
-export const HUMAN_ARMOR=3;
 export const NECROMANCER_GAIN=3;
 export const NECROMANCER_GOLD=2;
 export const BONE_ATTACK_GAIN=4;
@@ -38,10 +37,7 @@ export const units = {
   soldier: { name:'士兵', race:'human', hp:6, atk:2, text:activation('使同盘其他友方人类永久获得 +1 生命。') },
   swordsman: { name:'剑士', race:'human', hp:6, atk:2, text:
     activation('盘面至少有 '+SWORDSMAN_HUMANS+' 名人类（含自身）时，获得 1 金币。') },
-  axeman: { name:'重甲斧', race:'human', hp:10, atk:2, text:
-    activation('使相邻友方人类永久获得 '+HUMAN_ARMOR+' 点初始护甲。')+' '+
-    activation('使同盘其他友方人类永久获得 '+HUMAN_ARMOR+' 点初始护甲。','死亡效果')+
-    ' 【阵亡时】使其他在场友方人类获得 '+HUMAN_ARMOR+' 点护甲。' },
+  axeman: { name:'重甲斧', race:'human', hp:10, atk:2, text:'【购买人类棋子时】获得 1 张魔力强化。' },
   lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:activation('与空格相邻时，自身永久获得 +2/+1。') },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
     activation('使同盘其他友方人类永久获得 +'+TEMPLAR_DEATH_GAIN+'/+'+TEMPLAR_DEATH_GAIN+'。','死亡效果')+
@@ -106,7 +102,7 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   axeman:{price:3,grade:2},
   lancer:{price:3,grade:1},
   templar:{price:4,grade:4},
-  wizard:{price:3,grade:2},
+  wizard:{price:3,grade:3},
   armoredOrc:{price:5,grade:2},
   tauren:{price:4,grade:2},
   slime:{price:1,grade:1},
