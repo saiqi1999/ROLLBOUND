@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {tagOffer} from '../src/data.ts';
 import {newRun,startBattle} from '../src/engine.ts';
-import {addTag,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
+import {addTag,cornerSlots,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
 import {wheelFrame} from '../src/shop/model.ts';
 import {buy,recruit,resolveSpin,shopOffers} from '../src/shop/rules.ts';
 import {applyMagicTag} from '../src/shop/tags.ts';
@@ -46,31 +46,34 @@ test('buying a tag pays once, and replacing a tag updates only the live wheel',(
   assert.deepEqual([unit.gainedAttack,unit.gainedHealth],[3,2]);
 });
 
-test('maximal region placement fits four corner pieces and a center for every sampled seed',()=>{
+test('center tags get placement priority and corner tags use the ordinary draw',()=>{
   const run=newRun(12);
-  for(let index=0;index<5;index++)recruit(run,'guard').tag=index===4?'center':'topLeft';
+  const centered=Array.from({length:4},()=>recruit(run,'guard'));
+  for(const unit of centered)unit.tag='center';
+  const corner=recruit(run,'guard');
+  corner.tag='corner';
+  const ordinaryPositions=new Set();
   for(let seed=0;seed<100;seed++){
     const {board,positioned}=drawPaidShopBoard(run.roster,[],{rng:seed});
-    assert.equal(positioned,5);
-    for(const unit of run.roster)assert.ok(tagRegions[unit.tag].includes(board.findIndex(slot=>slot?.id===unit.id)));
+    assert.equal(positioned,4);
+    for(const unit of centered)assert.ok(tagRegions.center.includes(board.findIndex(slot=>slot?.id===unit.id)));
+    ordinaryPositions.add(board.findIndex(slot=>slot?.id===corner.id));
   }
+  assert.ok([...ordinaryPositions].some(index=>index>=0&&!cornerSlots.includes(index)));
+  assert.ok(tagIds.includes('corner'));
+  assert.ok(['topLeft','topRight','bottomLeft','bottomRight'].every(tag=>!tagIds.includes(tag)));
 });
 
-test('excess region pieces return to the ordinary pool and fully positioned boards leave spells pending',()=>{
+test('excess center pieces return to the ordinary pool alongside spells',()=>{
   const run=newRun(18);
-  for(let index=0;index<5;index++)recruit(run,'guard').tag='topLeft';
+  for(let index=0;index<5;index++)recruit(run,'guard').tag='center';
   const spell={id:'spell-0',kind:'fireball'};
   run.spells.push(spell);
   const {board,positioned}=drawPaidShopBoard(run.roster,run.spells,{rng:12});
   assert.equal(positioned,4);
   assert.equal(new Set(board.filter(Boolean).map(slot=>slot.id)).size,6);
-  for(const tag of ['topRight','bottomLeft','bottomRight']){
-    for(let index=0;index<4;index++)recruit(run,'guard').tag=tag;
-  }
-  const spin=resolveSpin(run);
-  assert.equal(spin.positioned,16);
-  assert.equal(spin.fallbackDraws,0);
-  assert.deepEqual(run.spells,[spell]);
+  assert.ok(board.some(slot=>slot?.id===spell.id));
+  assert.equal(tagOffer('growth').price,3);
 });
 
 test('a tagged greatsword replacement waits and competes for its region on the next paid spin',()=>{

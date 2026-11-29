@@ -4,7 +4,7 @@ import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {encounters,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
-import {magicTags,tagCount,type AppliedTag,type TagId} from './magic-tags.ts';
+import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
 import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups} from './mirror-lineups.ts';
 import {unitStats,wheelFrame} from './shop/model.ts';
 import {buy,refreshShop,resolveSpin,spinCost} from './shop/rules.ts';
@@ -133,7 +133,7 @@ dialog.addEventListener('close',()=>{
 
 const ruleText='<p>七店七战，落败或平局结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
   '<p>货架每次提供三枚棋子。每个棋子位先按当前轮次抽等级，再从该等级选一枚，后期更容易刷到高等级棋子。第四格各有一半概率出法术或魔法标签。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
-  '<p>点击标签架上的标签，再选棋子贴上。每枚棋子只能贴一枚标签，贴新的会覆盖原标签。位置标签在付费摇盘时生效。</p>'+
+  '<p>点击标签架上的标签，再选棋子贴上。每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
   '<p>进店与招募后，轮盘实时显示队伍。摇盘从队伍和未用法术中随机抽取并触发联动。横、竖、斜角均算相邻。'+
   '摇盘中获得的强化永久保留。召唤的单位立即寻找随机空格入盘，受变化影响的棋子会继续结算。</p>'+
@@ -373,15 +373,18 @@ app.addEventListener('click',event=>{
   if(button.dataset.buyIndex!==undefined){
     const index=Number(button.dataset.buyIndex);
     const priorCount=run.roster.length;
-    if(!buy(run,index))return;
     const offer=run.shop.offers[index];
+    const kind=offer?.type==='unit'?offer.kinds[0]:undefined;
+    const priorTags=kind==='werebear'?{...run.tagInventory}:undefined;
+    if(!buy(run,index))return;
     const keepFocus=document.activeElement===button;
     save();
     if(offer.type==='unit')paintShopBoard(app,run);
     paintShopControls(app,run);
     if(keepFocus)button.closest('.offer')?.querySelector<HTMLElement>('.offer-art')?.focus({preventScroll:true});
-    const kind=offer.type==='unit'?offer.kinds[0]:undefined;
-    const extra=kind==='king'?'与 2 名骷髅兵':kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:'';
+    const rewardTag=priorTags&&tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
+    const extra=kind==='king'?'与 2 名骷髅兵':kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
+      rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'';
     const growingWolves=kind?run.roster.slice(0,priorCount).filter(unit=>unit.kind==='werewolf').length:0;
     const growth=growingWolves?growingWolves+' 名狼人永久 +'+WEREWOLF_RECRUIT_GAIN+'/+'+WEREWOLF_RECRUIT_GAIN:'';
     const status=(kind?'已招募 ':'已购买 ')+offer.title+(offer.type==='tag'?'标签':'')+extra+

@@ -1,4 +1,5 @@
 import {units} from '../data.ts';
+import {normalizeAppliedTag} from '../magic-tags.ts';
 import {advanceCombatTick,deployUnit} from './combat.ts';
 import {createEffects} from './effects.ts';
 import {
@@ -44,7 +45,8 @@ export function createBattle(plan:BattlePlan):Battle{
     [...opposition.starters,...opposition.reserves].map(({kind,atk,hp,armor,tag},index)=>{
       const unit=makeUnit('1-'+index,kind,1,atk-units[kind].atk,hp-units[kind].hp);
       unit.shield=armor;
-      if(tag)unit.tag=tag;
+      const equippedTag=normalizeAppliedTag(tag);
+      if(equippedTag)unit.tag=equippedTag;
       return unit;
     });
   const battle:Battle={

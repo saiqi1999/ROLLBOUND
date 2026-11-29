@@ -1,6 +1,6 @@
 import {encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
-import {magicTags,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
+import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
 import {unitStats,wheelFrame,type UnitInstance} from '../shop/model.ts';
 import {canSpin,spinCost} from '../shop/rules.ts';
@@ -33,7 +33,7 @@ function alliedRoster(run:Run){
 function enemyRoster(run:Run){
   const mirror=mirrorLineup(run);
   if(mirror)return [...mirror.starters,...mirror.reserves].map(unit=>
-    rosterButton(unit.kind,unit.atk,unit.hp,1,undefined,unit.armor,unit.tag),
+    rosterButton(unit.kind,unit.atk,unit.hp,1,undefined,unit.armor,normalizeAppliedTag(unit.tag)),
   ).join('');
   const encounter=encounters[run.stage];
   const counts=new Map<Kind,number>();

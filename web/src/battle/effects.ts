@@ -104,7 +104,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
 
   function attack(unit:Unit,targets:Unit[],followUp?:true){
     const damage=currentAttack(unit);
-    const nativeShield=unit.kind==='werebear'?damage:unit.kind==='guard'?GUARD_SHIELD:0;
+    const nativeShield=unit.kind==='guard'?GUARD_SHIELD:0;
     const attackId=unit.id+':'+battle.runtime.tick+(followUp?':follow-up':'');
     for(const [index,target] of targets.entries()){
       if(!deployed(target))continue;

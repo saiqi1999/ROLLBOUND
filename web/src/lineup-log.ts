@@ -2,14 +2,14 @@ import type {Run} from './engine.ts';
 import {FIELD_LIMIT,type Unit} from './battle/model.ts';
 import {currentAttack,maxHealth} from './battle/unit-state.ts';
 import {units,type Kind} from './data.ts';
-import {magicTags,type AppliedTag} from './magic-tags.ts';
+import {normalizeAppliedTag,type RecordedAppliedTag} from './magic-tags.ts';
 
 export {BATTLE_RULESET} from './battle/model.ts';
 const outcomes={胜利:'win',落败:'loss',平局:'draw'} as const;
 const ruleset1Attack:Partial<Record<Kind,number>>={armoredOrc:3,orcRider:3};
 
 export type LineupUnit = {
-  id:string;kind:Kind;atk:number;hp:number;armor:number;tag?:AppliedTag;cloneOf?:string;
+  id:string;kind:Kind;atk:number;hp:number;armor:number;tag?:RecordedAppliedTag;cloneOf?:string;
 };
 export type Lineup = {starters:LineupUnit[];reserves:LineupUnit[]};
 export type LineupRecord = {
@@ -28,7 +28,7 @@ function isLineupUnit(value:unknown):value is LineupUnit{
     typeof unit.kind==='string'&&Object.hasOwn(units,unit.kind)&&
     [unit.atk,unit.armor].every(stat=>typeof stat==='number'&&Number.isSafeInteger(stat)&&stat>=0)&&
     typeof unit.hp==='number'&&Number.isSafeInteger(unit.hp)&&unit.hp>0&&
-    (unit.tag===undefined||(typeof unit.tag==='string'&&unit.tag!=='remove'&&Object.hasOwn(magicTags,unit.tag)))&&
+    (unit.tag===undefined||normalizeAppliedTag(unit.tag)!==undefined)&&
     (unit.cloneOf===undefined||(typeof unit.cloneOf==='string'&&unit.id===unit.cloneOf+'-clone'&&unit.tag===undefined));
 }
 

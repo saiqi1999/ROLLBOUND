@@ -3,7 +3,7 @@ import test from 'node:test';
 import {encounters} from '../src/data.ts';
 import {advance,currentAttack,maxHealth,newRun,startBattle} from '../src/engine.ts';
 import {BATTLE_RULESET} from '../src/lineup-log.ts';
-import {needsMirrorLineups,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
+import {isMirrorBundle,needsMirrorLineups,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
 import {finishedPlaytestRun,recordPlaytestBattle} from '../src/playtest-run.ts';
 import {PlaytestArchive,receivePlaytestRun} from '../src/server/playtest-worker.ts';
 import {digestOf,legacyRunKey,playtestArchiveKey,playtestRunPrefix,runKey} from '../src/server/playtest-archive.ts';
@@ -237,6 +237,19 @@ test('manual approvals serve only the selected rounds and restore mirrored stats
     assert.equal(enemies.length,3);
     assert.equal(clone.cloneOf,starter.id);
   }
+});
+
+test('legacy corner tags are accepted in mirrored lineups and converted when entering battle',()=>{
+  const run=newRun(19);
+  run.stage=3;
+  recruit(run,'guard');
+  const legacy={id:'0-0',kind:'archer',atk:3,hp:7,armor:0,tag:'topLeft'};
+  const bundle={ruleset:BATTLE_RULESET,rounds:{4:{starters:[legacy],reserves:[]}}};
+  assert.ok(isMirrorBundle(bundle));
+  assert.ok(saveMissingMirrorLineups(run,bundle,4));
+  assert.ok(startBattle(run));
+  assert.equal(run.battle.units.find(unit=>unit.side===1).tag,'corner');
+  assert.equal(legacy.tag,'topLeft');
 });
 
 test('empty and partial saved mirror lookups leave missing rounds eligible for a retry',()=>{

@@ -84,6 +84,19 @@
 .tag-details p { margin: 0; font-size: .88rem; line-height: 1.45; }
 .tag-details .tag-icon { width: 32px; height: 32px; }
 .tag-icon { image-rendering: pixelated; object-fit: contain; flex-shrink: 0; }
+.corner-icon {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #728371;
+  background:
+    linear-gradient(#bdebc5, #bdebc5) top left / 25% 25% no-repeat,
+    linear-gradient(#bdebc5, #bdebc5) top right / 25% 25% no-repeat,
+    linear-gradient(#bdebc5, #bdebc5) bottom left / 25% 25% no-repeat,
+    linear-gradient(#bdebc5, #bdebc5) bottom right / 25% 25% no-repeat,
+    #23322a;
+}
+.party .corner-icon { width: min(65%, 44px); height: auto; aspect-ratio: 1; }
 .tag-region { display: grid; grid-template-columns: repeat(4, 6px); gap: 2px; padding: 4px; background: #19261f; }
 .tag-region i { width: 6px; height: 6px; background: #41534a; }
 .tag-region i.active { background: #bdebc5; }

@@ -1,6 +1,6 @@
 import {SLIME_REMOVAL_GAIN,units} from '../data.ts';
 import type {Run} from '../engine.ts';
-import {GROWTH_TAG_GAIN,isRegionTag,magicTags,tagCount,tagIds,tagRegions,teamTagGain,type TagId} from '../magic-tags.ts';
+import {cornerSlots,GROWTH_TAG_GAIN,isRegionTag,magicTags,tagCount,tagIds,tagRegions,teamTagGain,type TagId} from '../magic-tags.ts';
 import {unitStats,type UnitInstance} from '../shop/model.ts';
 import {WHEEL_SIZE} from '../shop/wheel.ts';
 import {art,header,heart,tagArt,tagBadge} from './common.ts';
@@ -9,8 +9,8 @@ export type TagSelection={tag?:TagId;unitId?:string;notice:string};
 export const slimeRemovalBenefit='其余所有单位永久获得 +'+SLIME_REMOVAL_GAIN+'/+'+SLIME_REMOVAL_GAIN+'。';
 
 function regionPreview(tag:TagId){
-  if(!isRegionTag(tag))return '';
-  const positions:readonly number[]=tagRegions[tag];
+  const positions=tag==='corner'?cornerSlots:isRegionTag(tag)?tagRegions[tag]:undefined;
+  if(!positions)return '';
   return '<div class="tag-region" role="img" aria-label="'+magicTags[tag].name+'四格">'+
     Array.from({length:WHEEL_SIZE},(_,index)=>'<i'+(positions.includes(index)?' class="active"':'')+'></i>').join('')+
     '</div>';

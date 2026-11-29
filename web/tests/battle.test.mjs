@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encounters,hasRace,shopKinds,spellOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
+import {encounters,hasRace,shopKinds,spellOffer,tagOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
 import {advance,canStartBattle,newRun,startBattle} from '../src/engine.ts';
-import {addTag,tagCount} from '../src/magic-tags.ts';
+import {addTag,tagCount,tagIds} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
 import {buy,recruit,refreshShop,resolveSpin,shopOffers,spinCost} from '../src/shop/rules.ts';
@@ -90,6 +90,18 @@ test('the undead Orc forms can be purchased one grade above their living forms',
   assert.equal(run.gold,3);
 });
 
+test('recruiting a werebear gives exactly one random tag to the inventory',()=>{
+  const run=newRun(57);
+  run.shop.offers=[unitOffer('werebear')];
+  assert.ok(buy(run,0));
+  assert.equal(run.roster[0].kind,'werebear');
+  assert.equal(run.roster[0].tag,undefined);
+  assert.equal(tagCount(run.tagInventory),1);
+  assert.ok(tagIds.includes(Object.keys(run.tagInventory)[0]));
+  assert.ok(!buy(run,0));
+  assert.equal(tagCount(run.tagInventory),1);
+});
+
 test('a four-by-four draw contains distinct symbols and includes diagonal neighbors',()=>{
   assert.deepEqual(neighborSlots(0),[1,4,5]);
   assert.deepEqual(neighborSlots(5),[0,1,2,4,6,8,9,10]);
@@ -100,6 +112,47 @@ test('a four-by-four draw contains distinct symbols and includes diagonal neighb
   assert.equal(board.length,16);
   assert.equal(new Set(board.map(slot=>slot.id)).size,16);
   assert.equal(drawShopBoard(run.roster.slice(0,1),[],{rng:42}).filter(Boolean).length,1);
+});
+
+test('the corner tag repeats an activation exactly once at each absolute corner',()=>{
+  for(let index=0;index<16;index++){
+    const {roster:[lancer],roll}=sampleSpin(['lancer','guard'],[],
+      (_near,[unit],_spells,result)=>result.drawn[index]?.id===unit.id,
+      ([unit])=>{unit.tag='corner';});
+    const corner=[0,3,12,15].includes(index);
+    assert.deepEqual([lancer.gainedAttack,lancer.gainedHealth],corner?[4,2]:[2,1]);
+    assert.equal(roll.positioned,0);
+    assert.equal(roll.events.filter(event=>event.text.startsWith('角落')).length,Number(corner));
+  }
+});
+
+test('a corner priest repeats the death effect once despite rechecks from new recruits',()=>{
+  const {run,roster:[priest],roll}=sampleSpin(['medic','armoredSkeleton'],[],
+    (near,[priest,armor],_spells,result)=>near(priest,armor)&&
+      [0,3,12,15].some(index=>result.drawn[index]?.id===priest.id),
+    ([unit])=>{unit.tag='corner';});
+  assert.equal(run.roster.filter(unit=>unit.kind==='page').length,6);
+  assert.equal(roll.events.filter(event=>event.focus.includes(priest.id)&&event.text.includes('触发死亡效果')).length,2);
+});
+
+test('a greatsword skeleton destroyed in a corner repeats its copying effect',()=>{
+  const {run}=sampleSpin(['king','greatswordSkeleton'],[],
+    (near,[king,skeleton],_spells,result)=>near(king,skeleton)&&
+      [0,3,12,15].some(index=>result.drawn[index]?.id===skeleton.id),
+    ([,unit])=>{unit.tag='corner';});
+  assert.equal(run.pendingRecruits.length,2);
+  assert.equal(new Set(run.pendingRecruits.map(unit=>unit.id)).size,2);
+  assert.ok(run.pendingRecruits.every(unit=>unit.kind==='greatswordSkeleton'&&unit.tag==='corner'&&unit.gainedAttack===8));
+  assert.equal(run.gold,21);
+});
+
+test('a corner Orc can apply its new form’s evolution skill during the extra activation',()=>{
+  const {roster:[orc,...others],roll}=sampleSpin(Array(16).fill('orc'),[],
+    (_near,[unit],_spells,result)=>[0,3,12,15].some(index=>result.drawn[index]?.id===unit.id),
+    ([unit])=>{unit.tag='corner';});
+  assert.equal(orc.kind,'orcRider');
+  assert.ok(others.every(unit=>unit.kind==='armoredOrc'));
+  assert.ok(roll.events.some(event=>event.text.startsWith('角落')&&event.focus.includes(orc.id)));
 });
 
 test('a demon creates half the stats of the strongest adjacent unit',()=>{
@@ -639,6 +692,27 @@ test('an older save opens a new game while v6 restores the inventory and equippe
   assert.ok(applyMagicTag(run,guard.id,'shield').ok);
   assert.ok(saveRun(run));
   assert.deepEqual(loadRun(),run);
+});
+
+test('v6 saves merge retired corner tags and refresh tag offers and displayed snapshots',t=>{
+  mockStorage(t);
+  const run=newRun(69);
+  const unit=recruit(run,'guard');
+  unit.tag='bottomLeft';
+  assert.ok(resolveSpin(run));
+  assert.ok(startBattle(run));
+  run.tagInventory={topLeft:2,topRight:1,bottomLeft:1,bottomRight:1,corner:1};
+  run.shop.offers=[
+    {type:'tag',tag:'bottomRight',title:'右下',price:2,sold:true},
+    {...tagOffer('growth'),price:5},
+  ];
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  assert.deepEqual(loaded.tagInventory,{corner:6});
+  assert.equal(loaded.roster[0].tag,'corner');
+  assert.equal(loaded.shop.lastSpin.drawnStats[unit.id].tag,'corner');
+  assert.equal(loaded.battle.units.find(piece=>piece.id===unit.id).tag,'corner');
+  assert.deepEqual(loaded.shop.offers,[{...tagOffer('corner'),sold:true},tagOffer('growth')]);
 });
 
 test('an unbought rider offer in an existing save uses the updated price',t=>{
