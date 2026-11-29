@@ -618,7 +618,7 @@ test('the necromancer can chain into transformed fel undead, gets two gold for e
   assert.match(roll.events.map(event=>event.text).join('\n'),/消灭邪能.*金币 \+4/);
 });
 
-test('a fel knight consumes adjacent undead and gains their attack and health at activation',()=>{
+test('a fel knight consumes adjacent undead and returns copies at round end even after a reload',t=>{
   const {run,roster:[knight,king,archer,guard],roll}=sampleSpin(['felKnight','king','bone','guard'],[],
     (near,[knight,king,archer,guard],_,result)=>{
       const position=unit=>result.drawn.findIndex(slot=>slot?.id===unit.id);
@@ -626,7 +626,7 @@ test('a fel knight consumes adjacent undead and gains their attack and health at
         position(knight)<position(king)&&position(king)<position(archer);
     },
     ([,king,archer])=>{
-      Object.assign(king,{gainedAttack:5,gainedHealth:7,startingArmor:11});
+      Object.assign(king,{gainedAttack:5,gainedHealth:7,startingArmor:11,tag:'shield'});
       Object.assign(archer,{gainedAttack:4,gainedHealth:5});
     });
   assert.deepEqual(run.roster,[knight,guard]);
@@ -637,6 +637,43 @@ test('a fel knight consumes adjacent undead and gains their attack and health at
   assert.ok(roll.settled.every(slot=>slot?.id!==king.id&&slot?.id!==archer.id));
   assert.equal(roll.events.length,1);
   assert.match(roll.events[0].text,/邪能骑士 · 消灭.*永久 \+14\/\+31/);
+  assert.match(roll.events[0].text,/2 名复制在回合结束时入队/);
+
+  const [kingCopy,archerCopy]=run.pendingRecruits;
+  assert.equal(new Set([king.id,archer.id,kingCopy.id,archerCopy.id]).size,4);
+  assert.deepEqual(run.pendingRecruits,[
+    {...king,id:kingCopy.id,atRoundEnd:true},
+    {...archer,id:archerCopy.id,atRoundEnd:true},
+  ]);
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  const nextRoll=resolveSpin(loaded);
+  assert.ok(nextRoll.drawn.every(slot=>slot?.id!==kingCopy.id&&slot?.id!==archerCopy.id));
+  assert.deepEqual(loaded.roster,[knight,guard]);
+  assert.deepEqual(loaded.pendingRecruits,run.pendingRecruits);
+
+  assert.ok(startBattle(loaded));
+  assert.deepEqual(loaded.pendingRecruits,[]);
+  assert.deepEqual(loaded.roster.slice(-2),[{...king,id:kingCopy.id},{...archer,id:archerCopy.id}]);
+  const fighter=loaded.battle.units.find(unit=>unit.id===kingCopy.id);
+  assert.deepEqual([fighter.side,fighter.bonus,fighter.hp,fighter.shield,fighter.tag],[0,5,19,11,'shield']);
+  assert.ok(loaded.battle.units.some(unit=>unit.id===archerCopy.id&&unit.side===0));
+  assert.equal(startBattle(loaded),false);
+});
+
+test('a fel knight and a greatsword skeleton copy the same victim on different timings',()=>{
+  const {run,roster:[knight,skeleton]}=sampleSpin(['felKnight','greatswordSkeleton'],[],
+    (near,[knight,skeleton])=>near(knight,skeleton));
+  assert.deepEqual(run.roster,[knight]);
+  const [roundEndCopy,nextSpinCopy]=run.pendingRecruits;
+  assert.deepEqual([roundEndCopy.gainedAttack,roundEndCopy.atRoundEnd],[0,true]);
+  assert.deepEqual([nextSpinCopy.gainedAttack,nextSpinCopy.atRoundEnd],[8,undefined]);
+
+  const nextRoll=resolveSpin(run);
+  assert.ok(nextRoll.drawn.some(slot=>slot?.id===nextSpinCopy.id));
+  assert.ok(nextRoll.drawn.every(slot=>slot?.id!==roundEndCopy.id));
+  assert.ok(run.pendingRecruits.includes(roundEndCopy));
 });
 
 test('a shared target is destroyed by the first necromancer in display order exactly once',()=>{

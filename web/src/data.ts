@@ -72,7 +72,7 @@ export const units = {
   felGuard: { name:'邪能守卫', race:['orc','undead'], hp:24, atk:6, text:activation('随机获得 1 枚标签。','死亡效果')+
     ' 【阵亡时】随机获得 1 枚标签，战后入库。' },
   felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:
-    activation('消灭相邻友方亡灵并触发其死亡效果。逐个获得其在本次激活时的全部攻击和生命。加成永久保留。') },
+    activation('消灭相邻友方亡灵并触发其死亡效果。自身永久获得它们在激活时的攻击和生命。回合结束时，将它们的复制加回战队。') },
   demon: { name:'小恶魔', race:'demon', hp:7, atk:3, text:
     activation('选出攻击与生命之和最高的相邻友方棋子（小恶魔除外）。自身永久获得其 '+DEMON_STAT_PERCENT+'% 的攻击和生命，分别向上取整。每摇最多一次。') },
 } as const satisfies Record<string,UnitDefinition>;

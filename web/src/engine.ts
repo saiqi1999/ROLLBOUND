@@ -2,7 +2,7 @@ import {encounters} from './data.ts';
 import {createBattle} from './battle/resolve.ts';
 import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
 import {rng} from './battle/random.ts';
-import type {ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
+import type {PendingRecruit,ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
 import {createShop,joinPendingRecruits} from './shop/rules.ts';
 import {applyShopEndTags} from './shop/tags.ts';
 import {addTag,type TagInventory} from './magic-tags.ts';
@@ -22,7 +22,7 @@ export type Run = {
   lineupRunId?:string;
   playtest?:PlaytestProgress;
   mirrors?:MirrorBundle;
-  roster:UnitInstance[];pendingRecruits:UnitInstance[];spells:SpellInstance[];spellCasts:number;shop:ShopState;tagInventory:TagInventory;
+  roster:UnitInstance[];pendingRecruits:PendingRecruit[];spells:SpellInstance[];spellCasts:number;shop:ShopState;tagInventory:TagInventory;
   phase:'shop'|'battle'|'verdict'|'result'|'end';battle:Battle|null;
   verdictSlot?:number;
   results:Outcome[];log:string[];history:Battle[];
@@ -45,7 +45,7 @@ export function earnedRemovalMarker(stage:number,result:Outcome|undefined){
 
 export function startBattle(run:Run){
   if(!canStartBattle(run))return false;
-  joinPendingRecruits(run);
+  joinPendingRecruits(run,'roundEnd');
   applyShopEndTags(run);
   const encounter=encounters[run.stage];
   const seed=(run.seed^Math.imul(run.stage+1,2654435761))>>>0;

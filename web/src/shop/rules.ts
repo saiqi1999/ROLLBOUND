@@ -11,7 +11,7 @@ import {pick,rng,type RandomState} from '../battle/random.ts';
 import {addTag,cornerSlots,magicTags,tagIds} from '../magic-tags.ts';
 import {
   grantGrowth,unitStats,wheelFrame,type ShopEvent,type ShopSlot,type ShopState,
-  type SpellInstance,type UnitGrowth,type UnitInstance,
+  type PendingRecruit,type SpellInstance,type UnitGrowth,type UnitInstance,
 } from './model.ts';
 import {drawPaidShopBoard,drawShopBoard,neighborSlots,randomOpenSlot,unitSlot} from './wheel.ts';
 
@@ -136,13 +136,21 @@ export function detachShopUnit(run:Run,id:string){
 
 export const spinCost=(paidSpins:number)=>1+Math.floor(paidSpins/2);
 export const canSpin=(run:Run)=>run.phase==='shop'&&run.gold>=spinCost(run.shop.paidSpins)&&
-  (run.roster.length+run.pendingRecruits.length+run.spells.length)>0;
+  (run.roster.length+run.spells.length>0||run.pendingRecruits.some(unit=>!unit.atRoundEnd));
 
-export function joinPendingRecruits(run:Run){
-  const waiting=run.pendingRecruits;
-  run.roster.push(...waiting);
-  run.pendingRecruits=[];
-  return waiting;
+export function joinPendingRecruits(run:Run,timing:'spin'|'roundEnd'='spin'){
+  const joined:UnitInstance[]=[];
+  const waiting:PendingRecruit[]=[];
+  for(const recruit of run.pendingRecruits){
+    if(recruit.atRoundEnd&&timing==='spin')waiting.push(recruit);
+    else{
+      delete recruit.atRoundEnd;
+      joined.push(recruit);
+    }
+  }
+  run.roster.push(...joined);
+  run.pendingRecruits=waiting;
+  return joined;
 }
 
 type Spin = {
@@ -373,6 +381,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
     attackGain+=attack;
     healthGain+=health;
     if(necromancer)run.gold+=NECROMANCER_GOLD;
+    else run.pendingRecruits.push({...victim,id:nextUnitId(run),atRoundEnd:true});
     if(victim.kind==='greatswordSkeleton'){
       const copies=takeCornerActivation(spin,victim,position)?2:1;
       for(let count=0;count<copies;count++){
@@ -402,7 +411,8 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
   const survivingBuffs=buffed.filter(id=>spin.units.has(id));
   const details=[
     '消灭'+names.join('、'),'永久 +'+attackGain+'/+'+healthGain,
-    ...(necromancer?['金币 +'+removed.length*NECROMANCER_GOLD]:[]),...rewards,
+    necromancer?'金币 +'+removed.length*NECROMANCER_GOLD:removed.length+' 名复制在回合结束时入队',
+    ...rewards,
     ...(archerTriggers?['骷髅弓箭手触发 '+archerTriggers+' 次，各次自身永久 +'+BONE_ATTACK_GAIN+' 攻击']:[]),
     ...(cornerArchers?['角落额外触发 '+cornerArchers+' 次']:[]),
   ];

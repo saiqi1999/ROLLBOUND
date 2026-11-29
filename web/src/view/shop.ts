@@ -92,7 +92,8 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
 
   const count=run.roster.length;
   const ready=canStartBattle(run);
-  const recruitsWaiting=run.pendingRecruits.length;
+  const roundEndRecruits=run.pendingRecruits.filter(unit=>unit.atRoundEnd).length;
+  const recruitsWaiting=run.pendingRecruits.length-roundEndRecruits;
   const stranded=!ready&&!run.shop.offers.some(offer=>
     offer.type==='unit'&&!offer.sold&&offer.price<=run.gold)&&run.gold<=REFRESH_COST;
   const fight=root.querySelector<HTMLButtonElement>('[data-act="fight"]')!;
@@ -107,6 +108,7 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   root.querySelector('#shop-roster')!.innerHTML=
     (count?'<div class="roster">'+alliedRoster(run)+'</div>':'<p class="muted">暂无单位</p>')+
     (recruitsWaiting?'<p class="muted">'+recruitsWaiting+' 名将在下次摇盘或开战时入队。</p>':'')+
+    (roundEndRecruits?'<p class="muted">'+roundEndRecruits+' 名复制将在回合结束时入队。</p>':'')+
     spellInventory(run)+lineupExport;
 
   const symbols=count+recruitsWaiting+run.spells.length;
