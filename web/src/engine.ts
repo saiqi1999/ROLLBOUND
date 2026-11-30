@@ -80,7 +80,10 @@ export function isVerdictSlot(value:unknown):value is number{
 export function beginVerdict(run:Run){
   if(run.phase!=='verdict'||run.verdictSlot!==undefined)return;
   const random={rng:(run.seed^Math.imul(run.stage+1,0xa5b35705))>>>0};
-  run.verdictSlot=Math.floor(rng(random)*VERDICT_SLOTS);
+  // The last entry is the current battle's result.
+  const firstVerdict=run.results.slice(0,-1).every(outcome=>outcome==='胜利');
+  const slotCount=firstVerdict?VERDICT_BULLET_SLOT:VERDICT_SLOTS;
+  run.verdictSlot=Math.floor(rng(random)*slotCount);
   return run.verdictSlot;
 }
 

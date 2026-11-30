@@ -847,26 +847,28 @@ function mockStorage(t){
   return storage;
 }
 
-function lostOpeningBattle(seed){
-  const run=newRun(seed);
-  recruit(run,'page');
+function loseBattle(run){
   assert.ok(startBattle(run));
   while(run.phase==='battle')assert.ok(commitBattleWindow(run,simulateBattleWindow(run.battle,{captureEvents:false})));
-  assert.deepEqual(run.results,['落败']);
+  assert.equal(run.results.at(-1),'落败');
   assert.equal(run.phase,'verdict');
-  return run;
 }
 
-test('an empty verdict allows the next shop exactly once, even if saved during the spin',t=>{
+test('the first verdict after a win draws an empty slot and survives a reload',t=>{
   mockStorage(t);
-  const run=lostOpeningBattle(2654435761);
+  const run=newRun(0);
+  run.results.push('胜利');
+  run.phase='result';
+  advance(run);
+  recruit(run,'page');
+  loseBattle(run);
   const gold=run.gold;
   advance(run);
-  assert.equal(run.stage,0);
+  assert.equal(run.stage,1);
   assert.equal(settleVerdict(run),false);
 
   const slot=beginVerdict(run);
-  assert.equal(slot,1);
+  assert.equal(slot,2);
   assert.equal(beginVerdict(run),undefined);
   assert.ok(saveRun(run));
   const resumed=loadRun();
@@ -878,15 +880,22 @@ test('an empty verdict allows the next shop exactly once, even if saved during t
   advance(resumed);
   advance(resumed);
   assert.equal(resumed.phase,'shop');
-  assert.equal(resumed.stage,1);
-  assert.equal(resumed.gold,gold+encounters[1].gold);
-  assert.deepEqual(resumed.results,['落败']);
+  assert.equal(resumed.stage,2);
+  assert.equal(resumed.gold,gold+encounters[2].gold);
+  assert.deepEqual(resumed.results,['胜利','落败']);
   assert.equal(resumed.verdictSlot,undefined);
 });
 
-test('the bullet verdict persists after reload and ends the run',t=>{
+test('a bullet on the second verdict persists after reload and ends the run',t=>{
   mockStorage(t);
-  const run=lostOpeningBattle(3668339987);
+  const run=newRun(0);
+  recruit(run,'page');
+  loseBattle(run);
+  assert.equal(beginVerdict(run),1);
+  assert.ok(settleVerdict(run));
+  advance(run);
+  loseBattle(run);
+  assert.deepEqual(run.results,['落败','落败']);
   assert.equal(beginVerdict(run),VERDICT_BULLET_SLOT);
   assert.ok(settleVerdict(run));
   assert.ok(saveRun(run));
@@ -896,7 +905,7 @@ test('the bullet verdict persists after reload and ends the run',t=>{
   assert.equal(beginVerdict(resumed),undefined);
   advance(resumed);
   assert.equal(resumed.phase,'end');
-  assert.equal(resumed.stage,0);
+  assert.equal(resumed.stage,1);
 });
 
 test('an older save opens a new game while v6 restores the inventory and equipped tags',t=>{
