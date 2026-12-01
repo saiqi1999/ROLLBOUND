@@ -82,7 +82,7 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
     button.disabled=spinning||state!=='ready';
     button.dataset.state=state;
     card.classList.toggle('sold',offer.sold);
-    card.classList.toggle('cage-ready',!button.disabled);
+    card.classList.toggle('offer-ready',!button.disabled);
     card.querySelector('.offer-effect')!.textContent=offer.type==='unit'?
       unitEffectText(offer.kinds[0],{spellCasts:run.spellCasts}):
       offer.type==='spell'?spells[offer.spell].text:magicTags[offer.tag].text;
@@ -100,7 +100,7 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   fight.disabled=spinning||!ready;
   fight.hidden=stranded;
   fight.classList.toggle('fight-cued',run.gold===0&&!fight.disabled);
-  fight.innerHTML='<span>开始第 '+(run.stage+1)+' 战</span>'+(ready?'':'<small>先招募单位</small>');
+  fight.innerHTML='<span>开战</span><small>'+(ready?'第 '+(run.stage+1)+' 战':'先招募单位')+'</small>';
   const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
   reset.hidden=!stranded;
   reset.disabled=spinning;
@@ -116,8 +116,8 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   const spin=root.querySelector<HTMLButtonElement>('[data-act="spin"]')!;
   spin.disabled=spinning||!canSpin(run);
   spin.hidden=spinning;
-  spin.innerHTML='<span>摇盘</span>'+
-    '<span class="offer-cost">'+coin+cost+' 金</span>';
+  spin.setAttribute('aria-label','摇盘，'+cost+' 金币');
+  spin.innerHTML='<span>摇盘</span><span class="offer-cost" aria-hidden="true">'+coin+cost+'</span>';
   root.querySelector<HTMLButtonElement>('[data-act="skip-spin"]')!.hidden=!spinning;
   root.querySelector('#wheel-status')!.textContent=symbols===0?'招募单位或购买法术后可摇盘。':
     run.gold<cost?'还差 '+(cost-run.gold)+' 金。':'';
@@ -153,32 +153,35 @@ export function renderShop(root:HTMLElement,run:Run){
     const unit=offer.type==='unit'?offer.kinds[0]:undefined;
     const artButton=offer.type==='spell'?'data-spell="'+offer.spell+'"':
       offer.type==='tag'?'data-tag-info="'+offer.tag+'"':'data-kind="'+unit+'"';
-    const stats=unit?'<span class="offer-stats">⚔ '+units[unit].atk+
+    const stats=unit?'<span class="offer-stats"><span>⚔ '+units[unit].atk+'</span>'+
       ' <span class="offer-health">'+heart+' '+units[unit].hp+'</span></span>':
       '<span class="offer-type">'+(offer.type==='tag'?magicTags[offer.tag].grade+' 级标签':
         offer.type==='spell'?spells[offer.spell].grade+' 级法术':'')+'</span>';
     const portrait=offer.type==='unit'?art(offer.kinds[0],'lead'):
       offer.type==='spell'?spellArt(offer.spell,'lead'):tagArt(offer.tag,'shelf-tag');
     const titleId='offer-title-'+index;
-    return '<article class="offer" aria-labelledby="'+titleId+'">'+
+    return '<article class="offer" data-offer-type="'+offer.type+'" aria-labelledby="'+titleId+'">'+
       '<button type="button" class="offer-art" '+artButton+' aria-label="查看 '+offer.title+' 详情">'+
-      '<span class="party">'+portrait+'</span></button>'+
-      '<div class="offer-copy"><h3 id="'+titleId+'">'+offer.title+'</h3>'+stats+'</div>'+
+      '<span class="offer-name" id="'+titleId+'">'+offer.title+'</span>'+
+      '<span class="party">'+portrait+'<span class="offer-info" aria-hidden="true">ⓘ</span></span>'+stats+'</button>'+
       '<div class="offer-preview">'+(unit?unitTags(unit):'')+'<p class="offer-effect"></p></div>'+
       '<button type="button" class="gold offer-buy" data-buy-index="'+index+'"></button></article>';
   }).join('');
   root.innerHTML=header(run,'shop')+'<section class="shop" aria-label="商店"><div class="shop-floor">'+
-    '<div class="shop-actions" role="group" aria-label="回合操作">'+
-    '<button class="primary fight-button" data-act="fight"></button>'+
-    '<button class="primary fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
+    '<div class="shop-stage">'+
     '<section class="reel-panel" id="wheel-panel" aria-label="4×4 商店轮盘"><div id="reels" class="wheel-board"></div>'+
     '<div class="spin-controls"><button class="gold spin-button" data-act="spin" aria-describedby="wheel-status"></button>'+
     '<button class="spin-button skip-button" data-act="skip-spin" hidden>跳过动画</button>'+
     '<small id="wheel-status" class="sr-only"></small></div></section>'+
-    '<p id="spin-event" class="spin-event" role="status"></p>'+
-    '<section class="shelf-panel" aria-label="商店商品"><div class="offers">'+offers+'</div>'+
-    '<button class="refresh" data-act="refresh"><span class="refresh-copy"><span>刷新商品</span>'+
-    '<span class="offer-cost">'+coin+REFRESH_COST+' 金</span></span></button>'+
+    '<div class="shop-actions" role="group" aria-label="回合操作">'+
+    '<button class="primary fight-button" data-act="fight"></button>'+
+    '<button class="primary fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
+    '<p id="spin-event" class="spin-event" role="status"></p></div>'+
+    '<section class="shelf-panel" aria-labelledby="shop-offers-title">'+
+    '<div class="shelf-heading"><h2 id="shop-offers-title">商品</h2>'+
+    '<button type="button" class="refresh" data-act="refresh"><span>刷新商品</span>'+
+    '<span class="offer-cost">'+coin+REFRESH_COST+' 金</span></button></div>'+
+    '<div class="offers">'+offers+'</div>'+
     '<p id="purchase-status" class="sr-only" role="status"></p></section>'+
     '<section class="tag-shelf" aria-labelledby="tag-shelf-title"><h2 id="tag-shelf-title">标签架</h2>'+
     '<div id="held-tags" class="held-tags"></div></section>'+

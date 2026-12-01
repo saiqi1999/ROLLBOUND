@@ -13,10 +13,19 @@ empowerSheet.src=import.meta.env.BASE_URL+'art/fx-empower.png';
 const unitLabel=(kind:Kind,stats:WheelStats)=>units[kind].name+'，攻击 '+stats.attack+'，生命 '+stats.health+
   (stats.tag?'，'+magicTags[stats.tag].name+'标签':'');
 
+const compactStat=new Intl.NumberFormat('en',{notation:'compact',maximumSignificantDigits:2});
+function displayStat(value:number){
+  if(value<10_000)return String(value);
+  if(value<1e12)return compactStat.format(value);
+  return value.toExponential(0).replace('e+','e');
+}
+
 function statNumbers(kind:Kind,stats:WheelStats){
   const unit=units[kind];
-  return '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'">⚔ <b>'+stats.attack+'</b></span>'+
-    '<span class="wheel-health'+(stats.health>unit.hp?' increased':'')+'">'+heart+' <b>'+stats.health+'</b></span>';
+  return '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'">'+
+    '<span class="wheel-stat-icon">⚔︎</span><b>'+displayStat(stats.attack)+'</b></span>'+
+    '<span class="wheel-health'+(stats.health>unit.hp?' increased':'')+'">'+
+    '<span class="wheel-stat-icon">'+heart+'</span><b>'+displayStat(stats.health)+'</b></span>';
 }
 
 function symbol(slot:ShopSlot,stats:ShopFrame['stats'],interactive:boolean){
