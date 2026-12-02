@@ -5,7 +5,7 @@ import {newRun,startBattle} from '../src/engine.ts';
 import {addTag,cornerSlots,magicTags,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
 import {wheelFrame} from '../src/shop/model.ts';
 import {buy,recruit,resolveSpin,shopOffers} from '../src/shop/rules.ts';
-import {applyMagicTag} from '../src/shop/tags.ts';
+import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
 import {drawPaidShopBoard,unitSlot} from '../src/shop/wheel.ts';
 
 test('the mixed slot splits categories evenly in grades with both spells and tags',()=>{
@@ -47,6 +47,53 @@ test('buying a tag pays once, and replacing a tag updates only the live wheel',(
   assert.deepEqual(run.tagInventory,{shield:1});
   assert.equal(unit.tag,'growth');
   assert.deepEqual([unit.gainedAttack,unit.gainedHealth],[3,2]);
+});
+
+test('dropping a shop tag onto a wheel unit buys and applies it with one payment',()=>{
+  const run=newRun(19);
+  const unit=recruit(run,'guard');
+  const reserve=recruit(run,'guard');
+  run.shop.board[3]=unitSlot(unit);
+  run.shop.offers=[tagOffer('shield')];
+  unit.tag='growth';
+  addTag(run.tagInventory,'shield');
+  const gold=run.gold;
+
+  assert.equal(buyAndApplyMagicTag(run,0,reserve.id).reason,'unknownTarget');
+  assert.equal(run.gold,gold);
+  assert.equal(run.shop.offers[0].sold,false);
+  assert.equal(buyAndApplyMagicTag(run,0,unit.id).previous,'growth');
+  assert.equal(unit.tag,'shield');
+  assert.equal(tagCount(run.tagInventory,'shield'),1);
+  assert.equal(run.gold,gold-5);
+  assert.equal(run.shop.offers[0].sold,true);
+  assert.equal(buyAndApplyMagicTag(run,0,unit.id).reason,'unavailableOffer');
+  assert.equal(run.gold,gold-5);
+});
+
+test('a rejected shop tag leaves gold and offer available for another target',()=>{
+  const run=newRun(42);
+  const unit=recruit(run,'slime');
+  const ally=recruit(run,'guard');
+  run.shop.board[0]=unitSlot(unit);
+  run.shop.board[1]=unitSlot(ally);
+  unit.tag='shield';
+  run.shop.offers=[tagOffer('shield'),tagOffer('remove')];
+  const before=structuredClone(run);
+  assert.equal(buyAndApplyMagicTag(run,0,unit.id).reason,'alreadyApplied');
+  assert.deepEqual(run,before);
+
+  run.gold=1;
+  assert.equal(buyAndApplyMagicTag(run,1,unit.id).reason,'unavailableOffer');
+  assert.equal(run.gold,1);
+  assert.equal(run.shop.offers[1].sold,false);
+  run.gold=2;
+  assert.equal(buyAndApplyMagicTag(run,1,unit.id).removed,true);
+  assert.equal(run.gold,0);
+  assert.equal(run.shop.board[0],null);
+  assert.deepEqual(run.roster,[ally]);
+  assert.deepEqual([ally.gainedAttack,ally.gainedHealth],[2,2]);
+  assert.deepEqual(run.tagInventory,{});
 });
 
 test('center tags get placement priority and corner tags use the ordinary draw',()=>{

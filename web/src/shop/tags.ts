@@ -1,4 +1,4 @@
-import {SLIME_REMOVAL_GAIN} from '../data.ts';
+import {SLIME_REMOVAL_GAIN,type Offer} from '../data.ts';
 import type {Run} from '../engine.ts';
 import {GROWTH_TAG_GAIN,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {grantGrowth} from './model.ts';
@@ -6,17 +6,21 @@ import {detachShopUnit} from './rules.ts';
 
 type TagActionResult =
   | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean}
-  | {ok:false;reason:'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'};
+  | {ok:false;reason:'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
 
-export function applyMagicTag(run:Run,unitId:string,tag:TagId):TagActionResult{
+function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag'}>):TagActionResult{
   if(run.phase!=='shop')return {ok:false,reason:'notShop'};
+  if(offer&&(offer.sold||run.gold<offer.price))return {ok:false,reason:'unavailableOffer'};
   const stock=tagCount(run.tagInventory,tag);
-  if(!stock)return {ok:false,reason:'outOfStock'};
+  if(!offer&&!stock)return {ok:false,reason:'outOfStock'};
   const unit=run.roster.find(candidate=>candidate.id===unitId);
-  if(!unit)return {ok:false,reason:'unknownTarget'};
+  if(!unit||(offer&&!run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===unitId)))return {ok:false,reason:'unknownTarget'};
   if(unit.tag===tag)return {ok:false,reason:'alreadyApplied'};
 
-  if(stock===1)delete run.tagInventory[tag];
+  if(offer){
+    run.gold-=offer.price;
+    offer.sold=true;
+  }else if(stock===1)delete run.tagInventory[tag];
   else run.tagInventory[tag]=stock-1;
 
   const previous=unit.tag;
@@ -32,6 +36,16 @@ export function applyMagicTag(run:Run,unitId:string,tag:TagId):TagActionResult{
     for(const ally of run.roster)grantGrowth(ally,{attack:SLIME_REMOVAL_GAIN,health:SLIME_REMOVAL_GAIN});
   }
   return {ok:true,unitId,previous,removed:true};
+}
+
+export function applyMagicTag(run:Run,unitId:string,tag:TagId):TagActionResult{
+  return playTag(run,unitId,tag);
+}
+
+export function buyAndApplyMagicTag(run:Run,index:number,unitId:string):TagActionResult{
+  const offer=run.shop.offers[index];
+  if(offer?.type!=='tag')return {ok:false,reason:'unavailableOffer'};
+  return playTag(run,unitId,offer.tag,offer);
 }
 
 export function applyShopEndTags(run:Run){

@@ -68,7 +68,6 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
 function paintHand(root:HTMLElement,run:Run,spinning:boolean){
   const hand=root.querySelector<HTMLElement>('#shop-hand')!;
   const scrollLeft=hand.scrollLeft;
-  const stock=tagCount(run.tagInventory);
   const tags=tagIds.flatMap(tag=>{
     const count=tagCount(run.tagInventory,tag);
     if(!count)return [];
@@ -80,7 +79,7 @@ function paintHand(root:HTMLElement,run:Run,spinning:boolean){
     const action='data-hand-offer="'+index+'"';
     const disabled=spinning||run.gold<offer.price;
     if(offer.type==='tag')return handCard(offer.title,'tag',offer.price,tagArt(offer.tag),
-      magicTags[offer.tag].grade+' 级标签',action,'data-tag-info="'+offer.tag+'"',disabled);
+      magicTags[offer.tag].grade+' 级标签',action+' data-hand-tag="'+offer.tag+'"','data-tag-info="'+offer.tag+'"',disabled);
     if(offer.type==='spell')return handCard(offer.title,'spell',offer.price,spellArt(offer.spell),
       spells[offer.spell].grade+' 级法术',action,'data-spell="'+offer.spell+'"',disabled);
     const kind=offer.kinds[0],unit=units[kind];
@@ -90,7 +89,8 @@ function paintHand(root:HTMLElement,run:Run,spinning:boolean){
   });
   hand.innerHTML=[...offers,...tags].join('')||'<p class="hand-empty">刷新可补充商品。</p>';
   hand.scrollLeft=scrollLeft;
-  root.querySelector('#hand-help')!.textContent=stock?'商品拖进轮盘 · 标签拖向棋子':'拖商品到轮盘购买';
+  const hasTags=tags.length>0||run.shop.offers.some(offer=>offer.type==='tag'&&!offer.sold);
+  root.querySelector('#hand-help')!.textContent=hasTags?'标签拖向棋子 · 其余拖进轮盘':'拖商品到轮盘购买';
   root.querySelector<HTMLElement>('#hand-scroll')!.hidden=offers.length+tags.length<=4;
 }
 

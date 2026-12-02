@@ -1,6 +1,6 @@
 import type {TagId} from '../magic-tags.ts';
 
-export type HandCard={type:'offer';index:number}|{type:'tag';tag:TagId};
+export type HandCard={type:'offer';index:number}|{type:'tag';tag:TagId;offerIndex?:number};
 export type HandTarget={slot?:number;unitId?:string};
 
 type Gesture={
@@ -14,8 +14,10 @@ type Gesture={
 };
 
 function handCard(face:HTMLButtonElement):HandCard{
-  return face.dataset.handOffer!==undefined?{type:'offer',index:Number(face.dataset.handOffer)}:
-    {type:'tag',tag:face.dataset.handTag as TagId};
+  const tag=face.dataset.handTag as TagId|undefined;
+  const offer=face.dataset.handOffer;
+  if(tag)return {type:'tag',tag,offerIndex:offer===undefined?undefined:Number(offer)};
+  return {type:'offer',index:Number(offer)};
 }
 
 function dropZone(card:HandCard,element:Element|null){
@@ -148,7 +150,8 @@ export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandT
       if(!wasSelected){
         const card=handCard(face);
         aim(face,card);
-        notice(card.type==='tag'?'选择轮盘上的棋子。':'选择轮盘的位置。');
+        notice(card.type==='offer'?'选择轮盘的位置。':card.offerIndex===undefined?
+          '选择轮盘上的棋子。':'选择要贴标签的棋子，落下时扣费。');
         if(event.detail===0){
           root.querySelector<HTMLElement>(card.type==='tag'?'#reels [data-unit-id]':'#reels')?.focus();
         }

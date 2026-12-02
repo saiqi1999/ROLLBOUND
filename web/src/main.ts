@@ -8,7 +8,7 @@ import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags
 import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups} from './mirror-lineups.ts';
 import {unitStats,wheelFrame} from './shop/model.ts';
 import {buy,refreshShop,resolveSpin,spinCost} from './shop/rules.ts';
-import {applyMagicTag} from './shop/tags.ts';
+import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
 import {loadRun,saveRun} from './save.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
@@ -137,7 +137,7 @@ dialog.addEventListener('close',()=>{
 
 const ruleText='<p>七店七战，落败或平局时进入裁决。每局首次裁决必定停在空位，之后从三个空位和一个子弹格中等概率抽取。停在空位可继续，停在子弹格则结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
   '<p>货架每次提供三枚棋子。每个棋子位先按当前轮次抽等级，再从该等级选一枚，后期更容易刷到高等级棋子。第四格各有一半概率出法术或魔法标签。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
-  '<p>把商品卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗，获得的标签留在手中，显示为 0 金币卡。把标签拖到轮盘上的棋子并松手即可使用，也可以先点卡再点目标。</p>'+
+  '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。奖励标签显示为 0 金币手牌，也可拖到棋子使用。也可以先点卡再点目标。</p>'+
   '<p>每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
   '<p>进店与招募后，轮盘实时显示队伍。摇盘从队伍和未用法术中随机抽取并触发联动。横、竖、斜角均算相邻。'+
@@ -166,7 +166,7 @@ function showCardDetails(button:HTMLButtonElement){
     modal(spell.name,spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>'+back);
   }else if(button.dataset.tagInfo){
     const tag=button.dataset.tagInfo as TagId;
-    modal(magicTags[tag].name+'标签',tagDetails(tag)+'<p>获得后，从手牌拖向轮盘上的棋子使用。</p>');
+    modal(magicTags[tag].name+'标签',tagDetails(tag)+'<p>拖到轮盘上的棋子使用。商店标签在松手时扣费。</p>');
   }else return false;
   return true;
 }
@@ -395,7 +395,7 @@ function playHandCard(card:HandCard,target:HandTarget){
   if(run.phase!=='shop'||spinController)return;
   const focused=app.contains(document.activeElement);
   if(card.type==='offer')buyFromHand(card.index,target.slot);
-  else markFromHand(card.tag,target.unitId);
+  else markFromHand(card,target.unitId);
   if(focused&&document.activeElement===document.body){
     const next=app.querySelector<HTMLElement>('.hand-face:enabled')??
       app.querySelector<HTMLElement>('[data-act="refresh"]:enabled')??app.querySelector<HTMLElement>('[data-act="roster"]');
@@ -405,7 +405,8 @@ function playHandCard(card:HandCard,target:HandTarget){
 
 function buyFromHand(index:number,slot?:number){
   const offer=run.shop.offers[index];
-  const kind=offer?.type==='unit'?offer.kinds[0]:undefined;
+  if(!offer||offer.type==='tag')return;
+  const kind=offer.type==='unit'?offer.kinds[0]:undefined;
   const priorCount=run.roster.length;
   const priorTags={...run.tagInventory};
   const priorSpells=run.spells.length;
@@ -414,10 +415,6 @@ function buyFromHand(index:number,slot?:number){
   if(kind)paintShopBoard(app,run);
   paintShopControls(app,run);
   const rewardTag=tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
-  if(offer.type==='tag'){
-    shopNotice(offer.title+'已加入手牌，拖到棋子上即可使用。');
-    return;
-  }
   if(offer.type==='spell'){
     shopNotice(offer.title+'已加入轮盘的待抽取法术。');
     return;
@@ -436,11 +433,12 @@ function buyFromHand(index:number,slot?:number){
   shopNotice('已招募 '+offer.title+extras+' · '+placement+growth+'。');
 }
 
-function markFromHand(tag:TagId,id?:string){
+function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
+  const {tag,offerIndex}=card;
   if(!run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===id))return;
   const unit=run.roster.find(unit=>unit.id===id);
   if(!unit)return;
-  const result=applyMagicTag(run,unit.id,tag);
+  const result=offerIndex===undefined?applyMagicTag(run,unit.id,tag):buyAndApplyMagicTag(run,offerIndex,unit.id);
   if(!result.ok){
     if(result.reason==='alreadyApplied')shopNotice(units[unit.kind].name+'已经贴有这枚标签。');
     return;
@@ -449,8 +447,9 @@ function markFromHand(tag:TagId,id?:string){
   paintShopBoard(app,run);
   paintShopControls(app,run);
   const name=units[unit.kind].name;
-  shopNotice(result.removed?'已移除 '+name+'。'+(unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
-    name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':''));
+  const message=result.removed?'已移除 '+name+'。'+(unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
+    name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');
+  shopNotice(offerIndex===undefined?message:'已扣 '+run.shop.offers[offerIndex].price+' 金。'+message);
 }
 
 app.addEventListener('click',event=>{
