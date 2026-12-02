@@ -37,9 +37,11 @@ export function header(run:Run,view:'route'|'shop'='route'){
     '<small>轮盘战记</small></div></div>';
   const rules='<button class="quiet iconbtn" data-act="rules" aria-label="玩法说明">?</button>';
   if(view==='shop'){
-    return '<header class="shop-header">'+brand+'<div class="shop-hud"><span class="shop-round">第 '+(run.stage+1)+
-      ' / '+encounters.length+' 轮</span><span class="purse">'+coin+'<strong id="shop-gold">'+run.gold+
-      '</strong><span class="sr-only">金币</span></span></div>'+rules+'</header>';
+    return '<header class="shop-header"><button type="button" class="shop-roster-button quiet" data-act="roster"'+
+      ' aria-haspopup="dialog">阵容 <span id="roster-count">'+run.roster.length+'</span></button>'+
+      '<div class="shop-title"><strong>ROLLBOUND</strong><small>第 '+(run.stage+1)+' / '+encounters.length+' 轮</small></div>'+
+      '<div class="shop-hud"><span class="purse">'+coin+'<strong id="shop-gold">'+run.gold+
+      '</strong><span class="sr-only">金币</span></span>'+rules+'</div></header>';
   }
   const route=encounters.map((encounter,index)=>
     '<span class="'+(index===run.stage?'now':index<run.stage?'past':'')+'" title="'+encounter.name+

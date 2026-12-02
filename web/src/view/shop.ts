@@ -1,12 +1,11 @@
-import {encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
+import {encounters,REFRESH_COST,spells,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
 import {unitStats,wheelFrame,type UnitInstance} from '../shop/model.ts';
 import {canSpin,spinCost} from '../shop/rules.ts';
-import {art,coin,header,heart,lineupExport,spellArt,tagArt,tagBadge,unitTags} from './common.ts';
+import {art,coin,header,heart,lineupExport,spellArt,tagArt,tagBadge} from './common.ts';
 import {renderReels} from './reels.ts';
-import {paintRecruitFlights} from './shop-motion.ts';
 import './shop.css';
 
 function rosterButton(kind:Kind,attack:number,health:number,count:number,id?:string,armor=0,tag?:AppliedTag){
@@ -54,46 +53,63 @@ function spellInventory(run:Run){
   ).join('')+(loaded?'<span class="loaded-spell">'+spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
 }
 
-function paintHeldTags(root:HTMLElement,run:Run,spinning:boolean){
-  const shelf=root.querySelector<HTMLElement>('#held-tags')!;
-  const scrollLeft=shelf.scrollLeft;
-  const items=tagIds.flatMap(tag=>{
+function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
+  details:string,disabled:boolean,count=0){
+  const description=title+'，'+price+' 金币'+(count?'，持有 '+count+' 枚':'');
+  return '<article class="hand-card'+(disabled?'':' offer-ready')+'" data-card-type="'+kind+'">'+
+    '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
+    '" aria-describedby="hand-help"'+(disabled?' disabled':'')+'>'+
+    '<span class="hand-price offer-cost">'+coin+price+'</span>'+
+    '<span class="hand-portrait">'+portrait+'</span><strong class="hand-name">'+title+'</strong>'+
+    '<span class="hand-caption">'+caption+'</span></button>'+
+    '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情">ⓘ</button></article>';
+}
+
+function paintHand(root:HTMLElement,run:Run,spinning:boolean){
+  const hand=root.querySelector<HTMLElement>('#shop-hand')!;
+  const scrollLeft=hand.scrollLeft;
+  const stock=tagCount(run.tagInventory);
+  const tags=tagIds.flatMap(tag=>{
     const count=tagCount(run.tagInventory,tag);
     if(!count)return [];
-    const name=magicTags[tag].name;
-    return '<button type="button" class="held-tag" data-act="manage-tags" data-held-tag="'+tag+
-      '" aria-label="使用'+name+'标签，持有 '+count+' 枚"'+(spinning?' disabled':'')+'>'+tagArt(tag)+
-      '<span>'+name+'</span><b aria-hidden="true">×'+count+'</b></button>';
+    return handCard(magicTags[tag].name,'held-tag',0,tagArt(tag),'标签 ×'+count,
+      'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',spinning,count);
   });
-  shelf.innerHTML=items.join('')||'<span class="tag-shelf-empty">暂无</span>';
-  shelf.scrollLeft=scrollLeft;
+  const offers=run.shop.offers.flatMap((offer,index)=>{
+    if(offer.sold)return [];
+    const action='data-hand-offer="'+index+'"';
+    const disabled=spinning||run.gold<offer.price;
+    if(offer.type==='tag')return handCard(offer.title,'tag',offer.price,tagArt(offer.tag),
+      magicTags[offer.tag].grade+' 级标签',action,'data-tag-info="'+offer.tag+'"',disabled);
+    if(offer.type==='spell')return handCard(offer.title,'spell',offer.price,spellArt(offer.spell),
+      spells[offer.spell].grade+' 级法术',action,'data-spell="'+offer.spell+'"',disabled);
+    const kind=offer.kinds[0],unit=units[kind];
+    return handCard(offer.title,'unit',offer.price,art(kind),
+      '<span>⚔ '+unit.atk+'</span><span class="offer-health">'+heart+' '+unit.hp+'</span>',
+      action,'data-kind="'+kind+'"',disabled);
+  });
+  hand.innerHTML=[...offers,...tags].join('')||'<p class="hand-empty">刷新可补充商品。</p>';
+  hand.scrollLeft=scrollLeft;
+  root.querySelector('#hand-help')!.textContent=stock?'商品拖进轮盘 · 标签拖向棋子':'拖商品到轮盘购买';
+  root.querySelector<HTMLElement>('#hand-scroll')!.hidden=offers.length+tags.length<=4;
+}
+
+export function shopRoster(run:Run){
+  const roundEnd=run.pendingRecruits.filter(unit=>unit.atRoundEnd).length;
+  const waiting=run.pendingRecruits.length-roundEnd;
+  return (run.roster.length?'<div class="roster">'+alliedRoster(run)+'</div>':'<p class="muted">暂无单位</p>')+
+    (waiting?'<p class="muted">'+waiting+' 名将在下次摇盘或开战时入队。</p>':'')+
+    (roundEnd?'<p class="muted">'+roundEnd+' 名复制将在回合结束时入队。</p>':'')+spellInventory(run)+lineupExport;
 }
 
 export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   root.querySelector('#shop-gold')!.textContent=String(run.gold);
   root.querySelector<HTMLButtonElement>('[data-act="refresh"]')!.disabled=spinning||run.gold<REFRESH_COST;
-  paintHeldTags(root,run,spinning);
-  for(const button of root.querySelectorAll<HTMLButtonElement>('[data-buy-index]')){
-    const offer=run.shop.offers[Number(button.dataset.buyIndex)];
-    const action=offer.type==='unit'?'招募':'购买';
-    const state=offer.sold?'sold':run.gold<offer.price?'short':'ready';
-    const label=state==='sold'?'已'+action:state==='short'?'金币不足':action;
-    const card=button.closest('.offer')!;
-    button.disabled=spinning||state!=='ready';
-    button.dataset.state=state;
-    card.classList.toggle('sold',offer.sold);
-    card.classList.toggle('offer-ready',!button.disabled);
-    card.querySelector('.offer-effect')!.textContent=offer.type==='unit'?
-      unitEffectText(offer.kinds[0],{spellCasts:run.spellCasts}):
-      offer.type==='spell'?spells[offer.spell].text:magicTags[offer.tag].text;
-    button.innerHTML='<span>'+label+'</span>'+(offer.sold?'':'<span class="offer-cost" aria-hidden="true">'+coin+offer.price+'</span>');
-    button.setAttribute('aria-label',offer.sold?label+' '+offer.title:action+' '+offer.title+' · '+offer.price+' 金币');
-  }
+  paintHand(root,run,spinning);
 
   const count=run.roster.length;
   const ready=canStartBattle(run);
-  const roundEndRecruits=run.pendingRecruits.filter(unit=>unit.atRoundEnd).length;
-  const recruitsWaiting=run.pendingRecruits.length-roundEndRecruits;
+  const recruitsWaiting=run.pendingRecruits.filter(unit=>!unit.atRoundEnd).length;
   const stranded=!ready&&!run.shop.offers.some(offer=>
     offer.type==='unit'&&!offer.sold&&offer.price<=run.gold)&&run.gold<=REFRESH_COST;
   const fight=root.querySelector<HTMLButtonElement>('[data-act="fight"]')!;
@@ -104,12 +120,7 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
   reset.hidden=!stranded;
   reset.disabled=spinning;
-  root.querySelector('#roster-count')!.textContent=count+' 名';
-  root.querySelector('#shop-roster')!.innerHTML=
-    (count?'<div class="roster">'+alliedRoster(run)+'</div>':'<p class="muted">暂无单位</p>')+
-    (recruitsWaiting?'<p class="muted">'+recruitsWaiting+' 名将在下次摇盘或开战时入队。</p>':'')+
-    (roundEndRecruits?'<p class="muted">'+roundEndRecruits+' 名复制将在回合结束时入队。</p>':'')+
-    spellInventory(run)+lineupExport;
+  root.querySelector('#roster-count')!.textContent=String(count);
 
   const symbols=count+recruitsWaiting+run.spells.length;
   const cost=spinCost(run.shop.paidSpins);
@@ -137,7 +148,6 @@ export function paintSpinSummary(root:HTMLElement,run:Run){
 
 export function paintShopBoard(root:HTMLElement,run:Run){
   renderReels(root.querySelector('#reels')!,wheelFrame(run.shop.board,run.roster));
-  paintRecruitFlights(root);
 }
 
 export function paintShopOpponent(root:HTMLElement,run:Run){
@@ -149,45 +159,24 @@ export function paintShopOpponent(root:HTMLElement,run:Run){
 }
 
 export function renderShop(root:HTMLElement,run:Run){
-  const offers=run.shop.offers.map((offer,index)=>{
-    const unit=offer.type==='unit'?offer.kinds[0]:undefined;
-    const artButton=offer.type==='spell'?'data-spell="'+offer.spell+'"':
-      offer.type==='tag'?'data-tag-info="'+offer.tag+'"':'data-kind="'+unit+'"';
-    const stats=unit?'<span class="offer-stats"><span>⚔ '+units[unit].atk+'</span>'+
-      ' <span class="offer-health">'+heart+' '+units[unit].hp+'</span></span>':
-      '<span class="offer-type">'+(offer.type==='tag'?magicTags[offer.tag].grade+' 级标签':
-        offer.type==='spell'?spells[offer.spell].grade+' 级法术':'')+'</span>';
-    const portrait=offer.type==='unit'?art(offer.kinds[0],'lead'):
-      offer.type==='spell'?spellArt(offer.spell,'lead'):tagArt(offer.tag,'shelf-tag');
-    const titleId='offer-title-'+index;
-    return '<article class="offer" data-offer-type="'+offer.type+'" aria-labelledby="'+titleId+'">'+
-      '<button type="button" class="offer-art" '+artButton+' aria-label="查看 '+offer.title+' 详情">'+
-      '<span class="offer-name" id="'+titleId+'">'+offer.title+'</span>'+
-      '<span class="party">'+portrait+'<span class="offer-info" aria-hidden="true">ⓘ</span></span>'+stats+'</button>'+
-      '<div class="offer-preview">'+(unit?unitTags(unit):'')+'<p class="offer-effect"></p></div>'+
-      '<button type="button" class="gold offer-buy" data-buy-index="'+index+'"></button></article>';
-  }).join('');
   root.innerHTML=header(run,'shop')+'<section class="shop" aria-label="商店"><div class="shop-floor">'+
     '<div class="shop-stage">'+
-    '<section class="reel-panel" id="wheel-panel" aria-label="4×4 商店轮盘"><div id="reels" class="wheel-board"></div>'+
+    '<section class="reel-panel" id="wheel-panel" aria-label="4×4 商店轮盘">'+
+    '<div id="reels" class="wheel-board" tabindex="-1" role="group" aria-label="轮盘棋格"></div></section>'+
+    '<div class="shop-actions" role="group" aria-label="回合操作">'+
     '<div class="spin-controls"><button class="gold spin-button" data-act="spin" aria-describedby="wheel-status"></button>'+
     '<button class="spin-button skip-button" data-act="skip-spin" hidden>跳过动画</button>'+
-    '<small id="wheel-status" class="sr-only"></small></div></section>'+
-    '<div class="shop-actions" role="group" aria-label="回合操作">'+
+    '<small id="wheel-status" class="sr-only"></small></div>'+
     '<button class="primary fight-button" data-act="fight"></button>'+
     '<button class="primary fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div>'+
     '<section class="shelf-panel" aria-labelledby="shop-offers-title">'+
-    '<div class="shelf-heading"><h2 id="shop-offers-title">商品</h2>'+
+    '<div class="shelf-heading"><div><h2 id="shop-offers-title">手牌 <small id="hand-scroll" hidden>‹ 滑动 ›</small></h2>'+
+    '<p id="hand-help"></p></div>'+
     '<button type="button" class="refresh" data-act="refresh"><span>刷新商品</span>'+
     '<span class="offer-cost">'+coin+REFRESH_COST+' 金</span></button></div>'+
-    '<div class="offers">'+offers+'</div>'+
-    '<p id="purchase-status" class="sr-only" role="status"></p></section>'+
-    '<section class="tag-shelf" aria-labelledby="tag-shelf-title"><h2 id="tag-shelf-title">标签架</h2>'+
-    '<div id="held-tags" class="held-tags"></div></section>'+
-    '<div class="purchase-fx" aria-hidden="true"></div></div>'+
-    '<div class="shop-details"><details><summary>我的阵容 <small id="roster-count"></small></summary>'+
-    '<div id="shop-roster"></div></details><details><summary>下战对手 <small id="shop-enemy-name"></small>'+
+    '<div class="shop-hand" id="shop-hand"></div></section></div>'+
+    '<div class="shop-details"><details><summary>下战对手 <small id="shop-enemy-name"></small>'+
     '</summary><div class="roster enemy" id="shop-enemy"></div></details>'+
     '<details id="spin-summary" hidden><summary>停盘记录</summary><ol></ol></details></div></section>';
   paintShopBoard(root,run);

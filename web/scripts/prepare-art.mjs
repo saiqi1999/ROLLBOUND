@@ -140,25 +140,6 @@ if(height!==100||width%100)throw Error('Invalid fireball effects sheet');
 manifest.fx.fireball=width/100;
 await writeBattleSheet('fx-fireball',fireball);
 
-const orbPalette=new Map([
-  [0xd95e38,0xc48d4d], [0xed984b,0xffc675], [0xffc568,0xfff5d8], [0xebd1a7,0xfffae6],
-]);
-for(const [name,frame] of [['purchase-orb',5],['purchase-flash',6]]){
-  const orb=new PNG({width:24,height:24});
-  PNG.bitblt(fireballSheet,orb,100*frame+42,40,24,24,0,0);
-  for(let i=0;i<orb.data.length;i+=4){
-    const [r,g,b,a]=orb.data.subarray(i,i+4);
-    if(!a)continue;
-    const color=orbPalette.get(r<<16|g<<8|b);
-    if(color!==undefined){
-      orb.data[i]=color>>16;
-      orb.data[i+1]=(color>>8)&255;
-      orb.data[i+2]=color&255;
-    }
-  }
-  await writeFile(path.join(dest,name+'.png'),PNG.sync.write(orb));
-}
-
 const recruitFx=PNG.sync.read(await readFile(new URL('../../Assets/Game/Art/Magic(Projectile)/Necromancer_Sumon_Effect.png',import.meta.url)));
 if(recruitFx.height!==100||recruitFx.width%100)throw Error('Invalid summoning effect sheet');
 for(let i=0;i<recruitFx.data.length;i+=4){

@@ -86,7 +86,7 @@ function addSpell(run:Run,kind:SpellKind){
   return spell;
 }
 
-export function buy(run:Run,index:number){
+export function buy(run:Run,index:number,preferredSlot?:number){
   const offer=run.shop.offers[index];
   if(run.phase!=='shop'||!offer||offer.sold||run.gold<offer.price)return false;
   run.gold-=offer.price;
@@ -101,8 +101,9 @@ export function buy(run:Run,index:number){
     for(const wolf of wolves)grantGrowth(wolf,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
     const board=run.shop.board;
     const random=previewRandom(run.seed,run.stage,run.nextId);
-    for(const unit of recruits){
-      const open=randomOpenSlot(board,random);
+    for(const [index,unit] of recruits.entries()){
+      const open=index===0&&preferredSlot!==undefined&&board[preferredSlot]===null?
+        preferredSlot:randomOpenSlot(board,random);
       if(open===undefined)break;
       board[open]=unitSlot(unit);
     }

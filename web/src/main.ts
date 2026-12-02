@@ -15,9 +15,9 @@ import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled
 import {recordPlaytestBattle} from './playtest-run.ts';
 import {art,spellArt,unitTags} from './view/common.ts';
 import {playShopSpin} from './view/reels.ts';
-import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,renderShop} from './view/shop.ts';
-import {clearRecruitFlights,playRecruitFlights} from './view/shop-motion.ts';
-import {renderTags,slimeRemovalBenefit,tagDetails,type TagSelection} from './view/tags.ts';
+import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,renderShop,shopRoster} from './view/shop.ts';
+import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
+import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
 import {playVerdict,renderVerdict} from './view/verdict.ts';
 import type * as Arena from './arena.ts';
@@ -28,12 +28,12 @@ const getSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const loaded=loadRun();
 let run:Run=loaded??newRun(getSeed());
 let spinController:AbortController|undefined;
-let tagsOpen=false,tagSelection:TagSelection={notice:''};
 let arena:typeof Arena|undefined,arenaReady=false,arenaToken=0,arenaWait=0;
 let timer=0,startedAt=0,remaining=0,paused=false,speed=1;
 let frames:PlaybackFrame[]=[],frameIndex=0,pending:BattleWindow|undefined,playbackStart:Battle|undefined;
 let replayIndex:number|undefined,resumeAfterDialog=false;
 const mirrorLoads=new WeakMap<Run,Promise<void>>();
+const clearShopHand=bindShopHand(app,playHandCard,shopNotice);
 
 if(playtestEnabled){
   const tools=document.querySelector<HTMLElement>('#playtest-tools')!;
@@ -137,7 +137,8 @@ dialog.addEventListener('close',()=>{
 
 const ruleText='<p>七店七战，落败或平局时进入裁决。每局首次裁决必定停在空位，之后从三个空位和一个子弹格中等概率抽取。停在空位可继续，停在子弹格则结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
   '<p>货架每次提供三枚棋子。每个棋子位先按当前轮次抽等级，再从该等级选一枚，后期更容易刷到高等级棋子。第四格各有一半概率出法术或魔法标签。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
-  '<p>点击标签架上的标签，再选棋子贴上。每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
+  '<p>把商品卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗，获得的标签留在手中，显示为 0 金币卡。把标签拖到轮盘上的棋子并松手即可使用，也可以先点卡再点目标。</p>'+
+  '<p>每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
   '<p>进店与招募后，轮盘实时显示队伍。摇盘从队伍和未用法术中随机抽取并触发联动。横、竖、斜角均算相邻。'+
   '摇盘中获得的强化永久保留。召唤的单位立即寻找随机空格入盘，受变化影响的棋子会继续结算。</p>'+
@@ -145,15 +146,36 @@ const ruleText='<p>七店七战，落败或平局时进入裁决。每局首次�
   '战斗召唤立即入场。场上单位全部阵亡的一方落败。</p>'+
   '<p>单位向最近的敌人前进，发现射程内的敌人就停下攻击。目标阵亡或离开射程时，重新就近选敌。</p>';
 
-function showUnit(button:HTMLButtonElement,kind:Kind){
+function showUnit(button:HTMLButtonElement,kind:Kind,back:string){
   const unit=run.roster.find(piece=>piece.id===button.dataset.unitId);
   const stats=unit?unitStats(unit):{attack:Number(button.dataset.attack)||units[kind].atk,
     health:Number(button.dataset.health)||units[kind].hp};
   const text=unitEffectText(kind,{spellCasts:run.spellCasts});
   modal(units[kind].name,art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+stats.attack+'　生命 '+stats.health+'</p>'+
     (text?'<p>'+text+'</p>':'')+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
-    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
+    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')+back);
 }
+
+function showCardDetails(button:HTMLButtonElement){
+  const back=dialog.contains(button)?'<button type="button" data-act="roster">返回阵容</button>':'';
+  if(button.dataset.kind){
+    showUnit(button,button.dataset.kind as Kind,back);
+  }else if(button.dataset.spell){
+    const kind=button.dataset.spell as SpellKind;
+    const spell=spells[kind];
+    modal(spell.name,spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>'+back);
+  }else if(button.dataset.tagInfo){
+    const tag=button.dataset.tagInfo as TagId;
+    modal(magicTags[tag].name+'标签',tagDetails(tag)+'<p>获得后，从手牌拖向轮盘上的棋子使用。</p>');
+  }else return false;
+  return true;
+}
+
+dialog.addEventListener('click',event=>{
+  const button=(event.target as Element).closest<HTMLButtonElement>('button');
+  if(button?.dataset.act==='roster')modal('我的阵容',shopRoster(run));
+  else if(button)showCardDetails(button);
+});
 
 document.addEventListener('unit-info',((event:CustomEvent)=>{
   const unit=event.detail as {
@@ -174,7 +196,7 @@ async function spinShop(){
   const controller=spinController=new AbortController();
   const host=app.querySelector<HTMLElement>('#reels')!;
   const message=app.querySelector('#spin-event')!;
-  clearRecruitFlights(app);
+  clearShopHand();
   host.setAttribute('aria-busy','true');
   paintShopControls(app,run,true);
   app.querySelector('#shop-gold')!.textContent=String(paidGold);
@@ -336,9 +358,9 @@ function mountBattle(){
 }
 
 function render(){
+  clearShopHand();
   if(run.phase==='shop'){
-    if(tagsOpen)renderTags(app,run,tagSelection);
-    else renderShop(app,run);
+    renderShop(app,run);
   }else if(run.phase==='battle'){
     mountBattle();
   }else if(run.phase==='verdict'||(run.phase==='result'&&run.verdictSlot!==undefined)||
@@ -365,12 +387,70 @@ async function judgeDefeat(){
   render();
 }
 
-function refreshTagPage(focus:string){
-  const scroll=app.querySelector('.tag-choices')?.scrollLeft??0;
-  render();
-  const choices=app.querySelector('.tag-choices');
-  if(choices)choices.scrollLeft=scroll;
-  app.querySelector<HTMLElement>(focus)?.focus({preventScroll:true});
+function shopNotice(message:string){
+  app.querySelector('#spin-event')!.textContent=message;
+}
+
+function playHandCard(card:HandCard,target:HandTarget){
+  if(run.phase!=='shop'||spinController)return;
+  const focused=app.contains(document.activeElement);
+  if(card.type==='offer')buyFromHand(card.index,target.slot);
+  else markFromHand(card.tag,target.unitId);
+  if(focused&&document.activeElement===document.body){
+    const next=app.querySelector<HTMLElement>('.hand-face:enabled')??
+      app.querySelector<HTMLElement>('[data-act="refresh"]:enabled')??app.querySelector<HTMLElement>('[data-act="roster"]');
+    next?.focus({preventScroll:true});
+  }
+}
+
+function buyFromHand(index:number,slot?:number){
+  const offer=run.shop.offers[index];
+  const kind=offer?.type==='unit'?offer.kinds[0]:undefined;
+  const priorCount=run.roster.length;
+  const priorTags={...run.tagInventory};
+  const priorSpells=run.spells.length;
+  if(!buy(run,index,slot))return;
+  save();
+  if(kind)paintShopBoard(app,run);
+  paintShopControls(app,run);
+  const rewardTag=tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
+  if(offer.type==='tag'){
+    shopNotice(offer.title+'已加入手牌，拖到棋子上即可使用。');
+    return;
+  }
+  if(offer.type==='spell'){
+    shopNotice(offer.title+'已加入轮盘的待抽取法术。');
+    return;
+  }
+  const bonusSpells=hasRace(offer.kinds[0],'human')?run.spells.length-priorSpells:0;
+  const recruits=run.roster.slice(priorCount);
+  const onWheel=recruits.filter(unit=>run.shop.board.some(slot=>slot?.id===unit.id)).length;
+  const placement=onWheel===recruits.length?'已上盘':onWheel===0?'轮盘已满，已加入阵容':
+    onWheel+' 名上盘，'+(recruits.length-onWheel)+' 名加入阵容';
+  const growingWolves=run.roster.slice(0,priorCount).filter(unit=>unit.kind==='werewolf').length;
+  const growth=growingWolves?' · '+growingWolves+' 名狼人永久 +'+WEREWOLF_RECRUIT_GAIN+'/+'+WEREWOLF_RECRUIT_GAIN:'';
+  const extras=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
+    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
+    rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'')+
+    (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'');
+  shopNotice('已招募 '+offer.title+extras+' · '+placement+growth+'。');
+}
+
+function markFromHand(tag:TagId,id?:string){
+  if(!run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===id))return;
+  const unit=run.roster.find(unit=>unit.id===id);
+  if(!unit)return;
+  const result=applyMagicTag(run,unit.id,tag);
+  if(!result.ok){
+    if(result.reason==='alreadyApplied')shopNotice(units[unit.kind].name+'已经贴有这枚标签。');
+    return;
+  }
+  save();
+  paintShopBoard(app,run);
+  paintShopControls(app,run);
+  const name=units[unit.kind].name;
+  shopNotice(result.removed?'已移除 '+name+'。'+(unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
+    name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':''));
 }
 
 app.addEventListener('click',event=>{
@@ -381,115 +461,20 @@ app.addEventListener('click',event=>{
     if(action==='skip-spin')spinController.abort();
     return;
   }
-  if(button.dataset.kind){
-    showUnit(button,button.dataset.kind as Kind);
-    return;
-  }
-  if(button.dataset.spell){
-    const kind=button.dataset.spell as SpellKind;
-    const spell=spells[kind];
-    modal(spell.name,spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>');
-    return;
-  }
-  if(button.dataset.tagInfo){
-    const tag=button.dataset.tagInfo as TagId;
-    modal(magicTags[tag].name+'标签',tagDetails(tag)+'<p>购买后，在「打标签」页使用。</p>');
-    return;
-  }
-  if(button.dataset.buyIndex!==undefined){
-    const index=Number(button.dataset.buyIndex);
-    const priorCount=run.roster.length;
-    const offer=run.shop.offers[index];
-    const kind=offer?.type==='unit'?offer.kinds[0]:undefined;
-    const priorTags=kind==='werebear'?{...run.tagInventory}:undefined;
-    const priorSpells=run.spells.length;
-    if(!buy(run,index))return;
-    const keepFocus=document.activeElement===button;
-    save();
-    if(offer.type==='unit')paintShopBoard(app,run);
-    paintShopControls(app,run);
-    if(keepFocus)button.closest('.offer')?.querySelector<HTMLElement>('.offer-art')?.focus({preventScroll:true});
-    const rewardTag=priorTags&&tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
-    const bonusSpells=kind&&hasRace(kind,'human')?run.spells.length-priorSpells:0;
-    const extra=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
-      kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
-      rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'')+
-      (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'');
-    const growingWolves=kind?run.roster.slice(0,priorCount).filter(unit=>unit.kind==='werewolf').length:0;
-    const growth=growingWolves?growingWolves+' 名狼人永久 +'+WEREWOLF_RECRUIT_GAIN+'/+'+WEREWOLF_RECRUIT_GAIN:'';
-    const status=(kind?'已招募 ':'已购买 ')+offer.title+(offer.type==='tag'?'标签':'')+extra+
-      (growth?'，'+growth:'')+'，剩余 '+run.gold+' 金。';
-    app.querySelector('#purchase-status')!.textContent=status;
-    if(kind){
-      const added=new Set(run.roster.slice(priorCount).map(unit=>unit.id));
-      const onWheel=run.shop.board.filter(slot=>slot&&added.has(slot.id)).length;
-      const placement=onWheel===added.size?'已上盘':onWheel===0?'轮盘已满':
-        onWheel+' 名上盘，'+(added.size-onWheel)+' 名留在队伍';
-      app.querySelector('#spin-event')!.textContent='已招募 '+offer.title+extra+' · '+placement+(growth?' · '+growth:'')+'。';
-      playRecruitFlights(app,button,added);
-    }
-    return;
-  }
-  if(button.dataset.selectTag&&tagsOpen){
-    tagSelection={...tagSelection,tag:button.dataset.selectTag as TagId,notice:''};
-    refreshTagPage('.tag-choice[aria-pressed="true"]');
-    return;
-  }
-  if(button.dataset.tagTarget&&tagsOpen){
-    tagSelection={...tagSelection,unitId:button.dataset.tagTarget,notice:''};
-    refreshTagPage('.tag-unit[aria-pressed="true"]');
-    return;
-  }
+  if(showCardDetails(button))return;
 
   switch(action){
     case 'rules':modal('玩法说明',ruleText);break;
+    case 'roster':modal('我的阵容',shopRoster(run));break;
     case 'spin':void spinShop();break;
     case 'refresh':
       if(refreshShop(run)){
         const keepFocus=document.activeElement===button;
         save();
         render();
-        if(keepFocus)app.querySelector<HTMLElement>('[data-act="refresh"]:enabled,.offer-art')?.focus({preventScroll:true});
+        if(keepFocus)app.querySelector<HTMLElement>('[data-act="refresh"]:enabled,.hand-face:enabled')?.focus({preventScroll:true});
       }
       break;
-    case 'manage-tags':{
-      const tag=button.dataset.heldTag as TagId|undefined;
-      if(!tag||!tagCount(run.tagInventory,tag))break;
-      tagSelection={tag,notice:''};
-      tagsOpen=true;
-      render();
-      window.scrollTo(0,0);
-      app.querySelector<HTMLElement>('.tag-choice[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-      app.querySelector<HTMLElement>('[data-act="back-shop"]')?.focus({preventScroll:true});
-      break;
-    }
-    case 'back-shop':{
-      const tag=tagSelection.tag;
-      tagsOpen=false;
-      tagSelection={notice:''};
-      render();
-      window.scrollTo(0,0);
-      const entry=tag?app.querySelector<HTMLElement>('[data-held-tag="'+tag+'"]'):null;
-      (entry??app.querySelector<HTMLElement>('.held-tag')??app.querySelector<HTMLElement>('.offer-art'))?.focus({preventScroll:true});
-      break;
-    }
-    case 'apply-tag':{
-      const {tag,unitId}=tagSelection;
-      const selected=run.roster.find(unit=>unit.id===unitId);
-      if(!tagsOpen||!tag||!selected)break;
-      const result=applyMagicTag(run,selected.id,tag);
-      if(!result.ok)break;
-      const name=units[selected.kind].name;
-      tagSelection={
-        tag:tagCount(run.tagInventory,tag)>0?tag:undefined,
-        unitId:result.removed?undefined:unitId,
-        notice:result.removed?'已移除 '+name+'。'+(selected.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
-          name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':''),
-      };
-      save();
-      refreshTagPage(result.removed?'.tag-unit, .tags-heading button':'.tag-unit[aria-pressed="true"]');
-      break;
-    }
     case 'fight':{
       const current=run;
       const stage=current.stage;
@@ -497,7 +482,8 @@ app.addEventListener('click',event=>{
       if(download){
         button.disabled=true;
         void download.then(()=>{
-          if(run===current&&run.stage===stage&&run.phase==='shop'&&!spinController&&!tagsOpen){
+          if(run===current&&run.stage===stage&&run.phase==='shop'&&!spinController){
+            clearShopHand();
             paintShopControls(app,run);
             launchBattle();
           }

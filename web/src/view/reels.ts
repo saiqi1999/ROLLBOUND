@@ -44,7 +44,7 @@ function symbol(slot:ShopSlot,stats:ShopFrame['stats'],interactive:boolean){
 
 export function renderReels(host:HTMLElement,frame:ShopFrame){
   host.innerHTML=columns.map(column=>'<div class="reel">'+column.map(index=>
-    '<div class="reel-slot">'+symbol(frame.board[index],frame.stats,true)+'</div>').join('')+'</div>').join('');
+    '<div class="reel-slot" data-wheel-slot="'+index+'">'+symbol(frame.board[index],frame.stats,true)+'</div>').join('')+'</div>').join('');
 }
 
 async function waitForAnimations(animations:Animation[],signal:AbortSignal){

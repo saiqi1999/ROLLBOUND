@@ -292,6 +292,20 @@ test('buying a wooden shield guard adds an independent copy for the same payment
   assert.deepEqual([wolf.gainedAttack,wolf.gainedHealth],[1,1]);
 });
 
+test('dropping a unit on a wheel slot places it there when the slot is empty',()=>{
+  const run=newRun(77);
+  run.shop.offers=[unitOffer('guard'),unitOffer('soldier')];
+  const slot=7;
+  assert.ok(buy(run,0,slot));
+  const [guard,copy]=run.roster;
+  assert.equal(run.shop.board[slot].id,guard.id);
+  assert.ok(run.shop.board.some(piece=>piece?.id===copy.id));
+
+  assert.ok(buy(run,1,slot));
+  assert.equal(run.shop.board[slot].id,guard.id);
+  assert.ok(run.shop.board.some(piece=>piece?.id===run.roster[2].id));
+});
+
 test('each axeman grants one magic surge per paid human purchase, including its own',()=>{
   const run=newRun(77);
   run.shop.offers=[unitOffer('axeman'),unitOffer('axeman'),unitOffer('guard'),unitOffer('orc'),spellOffer('recruit')];
