@@ -4,6 +4,7 @@ import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle} from
 import {hasRace} from '../src/data.ts';
 import {tagCount} from '../src/magic-tags.ts';
 import {createBattle} from '../src/battle/resolve.ts';
+import {battleStatistics} from '../src/battle/statistics.ts';
 import {createEffects} from '../src/battle/effects.ts';
 import {COMBAT,FIELD_LIMIT,profile} from '../src/battle/model.ts';
 import {currentAttack,deployed,maxHealth} from '../src/battle/unit-state.ts';
@@ -351,6 +352,63 @@ test('triple rider hits use one snapshot, followed by an independent single stri
   assert.equal(attacks.at(-1).followUp,true);
   assert.notEqual(attacks.at(-1).target,'1-0');
   assert.notEqual(attacks.at(-1).attackId,attacks[0].attackId);
+});
+
+test('battle statistics replay saved windows and count capped damage, multi-target swings, and follow-ups',()=>{
+  const run=scenario([['orcRider',450,310]],[
+    ['page',550,310],['guard',450,210],['orc',450,410],
+  ]);
+  const {battle}=run;
+  battle.units[0].tag='triple';
+  battle.units[1].shield=2;
+  charge(battle,'0-0','1-0');
+  let dealt=0,swings=0;
+  while(run.phase==='battle'){
+    const first=!run.history.length;
+    const window=simulateBattleWindow(run.battle,{captureFrames:false,tickLimit:first?1:undefined});
+    const hits=window.events.filter(event=>event.action==='attack'&&event.source==='0-0');
+    if(first){
+      assert.equal(hits[0].damage,9);
+      assert.equal(hits[0].shieldLost+hits[0].healthLost,5);
+      assert.equal(hits.length,4);
+      assert.equal(new Set(hits.map(event=>event.attackId)).size,2);
+    }
+    dealt+=hits.reduce((total,event)=>total+event.shieldLost+event.healthLost,0);
+    swings+=new Set(hits.map(event=>event.attackId)).size;
+    assert.ok(commitBattleWindow(run,window));
+  }
+  assert.ok(run.history.length>1);
+  const saved=JSON.parse(JSON.stringify(run));
+  const before=structuredClone(saved);
+  const [allies,enemies]=battleStatistics(saved.history,saved.battle);
+  assert.equal(allies[0].damageDealt,dealt);
+  assert.equal(allies[0].attacks,swings);
+  assert.equal(enemies[0].damageTaken,5);
+  assert.equal(enemies.reduce((sum,row)=>sum+row.damageTaken,0),dealt);
+  assert.deepEqual(saved,before);
+});
+
+test('battle statistics include opening spells and count poison only against the target',()=>{
+  const opening=scenario([['guard']],[['armoredSkeleton']]);
+  opening.battle.openingSpells=fireballs(1);
+  opening.battle.units[1].shield=4;
+  const fire=simulateBattleWindow(opening.battle,{tickLimit:0,captureFrames:false});
+  const [allies,enemies]=battleStatistics([opening.battle],fire.next);
+  assert.equal(allies[0].damageDealt,0);
+  assert.equal(allies[0].attacks,0);
+  assert.equal(enemies[0].damageTaken,16);
+  assert.equal(enemies.filter(row=>row.unit.temporary).length,3);
+
+  const poison=scenario([['orc',450,310]],[['guard',550,310]]).battle;
+  poison.units[0].tag='poisonBurst';
+  poison.units[1].shield=4;
+  charge(poison,'0-0','1-0');
+  const burst=simulateBattleWindow(poison,{tickLimit:1,captureFrames:false});
+  const [[source],[victim]]=battleStatistics([poison],burst.next);
+  assert.equal(source.damageDealt,16);
+  assert.equal(source.damageTaken,0);
+  assert.equal(source.attacks,1);
+  assert.equal(victim.damageTaken,16);
 });
 
 test('shield and lifesteal use full damage after armor and overkill, with healing capped at max health',()=>{

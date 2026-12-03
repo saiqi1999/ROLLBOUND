@@ -1,13 +1,13 @@
 import {encounters} from '../data.ts';
-import {earnedRemovalMarker,VERDICT_BULLET_SLOT,type Run} from '../engine.ts';
+import {VERDICT_BULLET_SLOT,type Run} from '../engine.ts';
 import {opponentName} from '../mirror-lineups.ts';
-import {magicTags,tagCount,type TagId} from '../magic-tags.ts';
 import {deployed} from '../battle/unit-state.ts';
 import type {Battle} from '../battle/model.ts';
 import {scenery} from '../landscape.ts';
 import {frameMessage,type PlaybackFrame} from '../playback.ts';
 import {COMBAT_TICK_MS} from '../timing.ts';
 import {art,header,lineupExport} from './common.ts';
+import {battleRewards} from './battle-settlement.ts';
 
 function seconds(battle:Battle){
   return (battle.runtime.tick*COMBAT_TICK_MS/1000).toFixed(1)+' 秒';
@@ -19,9 +19,10 @@ export function renderBattle(root:HTMLElement,run:Run,replay:boolean){
     '<div class="commanders"><span id="team0"></span><b>VS</b><span id="team1"></span></div>'+
     '<div class="theatre"><div class="arena-wrap"><canvas id="scenery" aria-hidden="true"></canvas>'+
     '<div id="arena" aria-label="自动战斗场面"></div>'+
-    '<p id="arena-notice" role="status">正在载入战斗画面…</p></div></div>'+
-    '<aside class="feed" aria-live="polite"><b id="phase"></b><span id="message"></span></aside>'+
-    '<div class="controls"><button data-act="pause" id="pause"></button><button data-act="step">单步</button>'+
+    '<p id="arena-notice" role="status">正在载入战斗画面…</p></div>'+
+    '<section id="battle-settlement" class="battle-settlement" aria-labelledby="battle-settlement-title" hidden></section></div>'+
+    '<aside class="feed" id="battle-feed" aria-live="polite"><b id="phase"></b><span id="message"></span></aside>'+
+    '<div class="controls" id="battle-controls"><button data-act="pause" id="pause"></button><button data-act="step">单步</button>'+
     '<button data-act="speed" id="speed"></button><button data-act="log">战报</button>'+
     '<button data-act="skip">'+(replay?'结束回看':'快速结算')+'</button></div></section>';
   scenery(root.querySelector('#scenery')!,'guard');
@@ -53,15 +54,10 @@ export function renderResult(root:HTMLElement,run:Run){
     '<p>本场阵亡 '+battle.units.filter(unit=>unit.side===0&&unit.hp<=0).length+' 名</p>'+
     '<div class="review"><button data-act="log">查看战报</button><label>从 <select id="review-window">'+run.history.map((frame,index)=>
       '<option value="'+index+'">'+seconds(frame)+'</option>').join('')+'</select> 回看</label><button data-act="replay">播放</button></div>':'';
-  const rewards=new Map<TagId,number>();
-  for(const tag of battle?.tagRewards??[])rewards.set(tag,(rewards.get(tag)??0)+1);
-  if(nextShop&&earnedRemovalMarker(run.stage,result))rewards.set('remove',(rewards.get('remove')??0)+1);
-  const reward=rewards.size?'<p class="tag-reward">获得 '+[...rewards].map(([tag,count])=>
-    magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）').join(' · ')+'</p>':'';
   const roster=[...new Set(run.roster.map(unit=>unit.kind))].map(kind=>art(kind)).join('');
   const score=run.results.map((value,index)=>'<div><small>'+opponentName(run,index)+'</small><b>'+value+'</b></div>').join('');
   root.innerHTML=header(run)+'<section class="results"><div class="kicker">第 '+(lastStage+1)+' 战 · '+opponentName(run,lastStage)+
     '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-team">'+roster+'</div><div class="score">'+score+'</div>'+
-    reward+review+lineupExport+'<button class="primary" data-act="'+(end?'reset':'advance')+'">'+
+    battleRewards(run)+review+lineupExport+'<button class="primary" data-act="'+(end?'reset':'advance')+'">'+
     (end?'再来一局':nextShop?'进入下一间商店 · +'+encounters[run.stage+1].gold+' 金币':'查看本局总结')+'</button></section>';
 }

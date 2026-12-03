@@ -120,3 +120,7 @@ export function simulateBattleWindow(start:Battle,{
   }
   return {startTick:start.runtime.tick,startedAfterOpening:start.openingResolved,next:battle,events,ticks,outcome};
 }
+
+export function replayBattleWindow(start:Battle,end:Battle,captureFrames=true){
+  return simulateBattleWindow(start,{captureFrames,tickLimit:end.runtime.tick-start.runtime.tick});
+}

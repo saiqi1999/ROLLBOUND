@@ -122,7 +122,6 @@
 
 /* Arena only */
 .theatre { margin: 14px 0; }
-.arena-wrap { height: clamp(290px, 49vw, 582px); }
 #arena-notice {
   position: absolute;
   inset: 0;
@@ -152,9 +151,6 @@
   clip-path: polygon(20% 0, 80% 0, 100% 32%, 100% 68%, 80% 100%, 20% 100%, 0 68%, 0 32%);
 }
 
-@media (max-width: 760px) {
-  .arena-wrap { height: clamp(280px, 69vw, 460px); }
-}
 @media (max-width: 550px) {
   .commanders { font-size: .82rem; }
 }

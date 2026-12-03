@@ -91,10 +91,11 @@ export function createEffects(battle:Battle,record:RecordMoment){
       return;
     }
     const target=pick(targets,battle.runtime.effectRandom);
+    const {hp:healthLost,shield:shieldLost}=target;
     target.hp=0;
     target.shield=0;
     record('法术','火球术 · 消灭'+label(target)+'。',[target.id],{
-      spell:'fireball',source,target:target.id,value:'消灭',
+      spell:'fireball',source,target:target.id,value:'消灭',healthLost,shieldLost,
     });
     resolveDeaths(target);
   }
@@ -104,10 +105,11 @@ export function createEffects(battle:Battle,record:RecordMoment){
     if(unit.tag==='poisonBurst'){
       const target=targets.find(deployed);
       if(!target)return;
+      const {hp:healthLost,shield:shieldLost}=target;
       unit.hp=target.hp=0;
       unit.shield=target.shield=0;
       record('攻击','毒爆 · '+label(unit)+'与'+label(target)+'同时阵亡。',[unit.id,target.id],{
-        action:'attack',source:unit.id,target:target.id,attackId,
+        action:'attack',source:unit.id,target:target.id,attackId,healthLost,shieldLost,
       });
       resolveDeaths(unit,target);
       return;
