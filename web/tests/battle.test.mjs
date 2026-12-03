@@ -189,7 +189,7 @@ test('a demon creates half the stats of the strongest adjacent unit',()=>{
   assert.equal(unitStats(bear).attack,30);
   assert.equal(unitStats(wolf).attack,93);
   assert.ok(startBattle(run));
-  assert.equal(run.battle.units.find(unit=>unit.id===demon.id).hp,23);
+  assert.equal(run.battle.units.find(unit=>unit.id===demon.id).hp,69);
 });
 
 test('adjacent demons cannot use each other as a source of stats',()=>{
@@ -413,7 +413,7 @@ test('wheel buffs add permanently across rolls and battles, while a single roll 
   assert.equal(guard.startingArmor,3);
   assert.ok(startBattle(run));
   const fighter=run.battle.units.find(unit=>unit.id===guard.id);
-  assert.equal(fighter.hp,14);
+  assert.equal(fighter.hp,42);
   assert.equal(fighter.shield,3);
   assert.equal(fighter.bonus,1);
   run.phase='result';
@@ -457,7 +457,7 @@ test('greatsword copies keep permanent stats and join at checkout even after a r
   assert.deepEqual(loaded.pendingRecruits,[copy]);
   assert.ok(startBattle(loaded));
   const fighter=loaded.battle.units.find(unit=>unit.id===copy.id);
-  assert.deepEqual([fighter.side,fighter.bonus,fighter.hp,fighter.shield],[0,12,23,3]);
+  assert.deepEqual([fighter.side,fighter.bonus,fighter.hp,fighter.shield],[0,12,69,3]);
   assert.deepEqual(loaded.pendingRecruits,[]);
   loaded.phase='result';
   advance(loaded);
@@ -650,7 +650,7 @@ test('a fel knight consumes adjacent undead and returns copies at round end even
   assert.equal(run.gold,19);
   assert.ok(roll.settled.every(slot=>slot?.id!==king.id&&slot?.id!==archer.id));
   assert.equal(roll.events.length,1);
-  assert.match(roll.events[0].text,/邪能骑士 · 消灭.*永久 \+14\/\+31/);
+  assert.match(roll.events[0].text,/邪能骑士 · 消灭.*永久 \+14\/\+93/);
   assert.match(roll.events[0].text,/2 名复制在回合结束时入队/);
 
   const [kingCopy,archerCopy]=run.pendingRecruits;
@@ -671,7 +671,7 @@ test('a fel knight consumes adjacent undead and returns copies at round end even
   assert.deepEqual(loaded.pendingRecruits,[]);
   assert.deepEqual(loaded.roster.slice(-2),[{...king,id:kingCopy.id},{...archer,id:archerCopy.id}]);
   const fighter=loaded.battle.units.find(unit=>unit.id===kingCopy.id);
-  assert.deepEqual([fighter.side,fighter.bonus,fighter.hp,fighter.shield,fighter.tag],[0,5,19,11,'shield']);
+  assert.deepEqual([fighter.side,fighter.bonus,fighter.hp,fighter.shield,fighter.tag],[0,5,57,11,'shield']);
   assert.ok(loaded.battle.units.some(unit=>unit.id===archerCopy.id&&unit.side===0));
   assert.equal(startBattle(loaded),false);
 });
@@ -766,9 +766,9 @@ test('Orcs outside the wheel keep their form at departure even with high attack'
 });
 
 test('the wizard description shows the full spell-scaled bonus',()=>{
-  assert.match(unitEffectText('wizard'),/^【激活】.*获得 \+1\/\+1/);
-  assert.match(unitEffectText('wizard',{spellCasts:2}),/获得 \+3\/\+3。每施放 1 个法术，强化此效果/);
-  assert.match(unitEffectText('wizard',{spellCasts:9}),/获得 \+10\/\+10/);
+  assert.match(unitEffectText('wizard'),/^【激活】.*获得 \+1\/\+3/);
+  assert.match(unitEffectText('wizard',{spellCasts:2}),/获得 \+3\/\+9。每施放 1 个法术，强化此效果/);
+  assert.match(unitEffectText('wizard',{spellCasts:9}),/获得 \+10\/\+30/);
 });
 
 test('summoning circle places a boosted human who can trigger links in the same roll',()=>{

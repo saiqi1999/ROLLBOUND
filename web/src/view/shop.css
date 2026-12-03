@@ -122,13 +122,17 @@
 .cell:focus-visible { outline-offset: -3px; }
 .cell .sprite { width: 90%; height: 96%; min-height: 0; object-position: center bottom; }
 .cell.unit { grid-template-rows: minmax(0, 1fr) auto; }
-.cell.unit .sprite { filter: drop-shadow(0 0 2px #fcca8e52); }
+.wheel-portrait {
+  width: 100%; height: 100%; min-height: 0;
+  display: grid; place-items: center; overflow: hidden;
+}
+.wheel-portrait .sprite { scale: 1.5; filter: drop-shadow(0 0 2px #fcca8e52); }
+.cell.unit > .tag-badge { width: min(24px, 35cqi); height: min(24px, 35cqi); }
 .cell.spell { background: radial-gradient(ellipse, #8c587339, transparent 70%); }
 .cell.lit { border-color: #f4c977; box-shadow: inset 0 0 14px #f0bb6359; }
 .wheel-stats {
   z-index: 3;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 0 3px;
@@ -137,7 +141,7 @@
   background: #1f1a28eb;
   border-radius: 3px;
   color: #fff4dc;
-  font: 700 clamp(.56rem, 19cqi, .77rem)/1.13 system-ui, sans-serif;
+  font: 700 min(clamp(.84rem, 28.5cqi, 1.155rem), calc((100cqi - 7px) / var(--stat-width)))/1.13 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -147,7 +151,7 @@
 .wheel-health { color: #f9b7bd; }
 .wheel-health.increased { color: #b5ecae; }
 @container (max-width: 42px) {
-  .cell .tag-badge { top: 1px; right: 1px; width: 10px; height: 10px; }
+  .cell .tag-badge { top: 1px; right: 1px; }
   .wheel-stats { gap: 0 2px; padding-inline: 0; }
   .wheel-attack, .wheel-health { gap: 0; }
   .wheel-stat-icon { font-size: .76em; }

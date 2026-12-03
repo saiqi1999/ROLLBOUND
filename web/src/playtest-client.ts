@@ -1,7 +1,7 @@
 import type {Run} from './engine.ts';
 import {BATTLE_RULESET} from './battle/model.ts';
 import {lineupLogging} from './lineup-client.ts';
-import {isMirrorBundle} from './mirror-lineups.ts';
+import {isMirrorBundle,LEGACY_MIRROR_RULESET} from './mirror-lineups.ts';
 import {finishedPlaytestRun} from './playtest-run.ts';
 
 const endpoint=import.meta.env.VITE_PLAYTEST_RUNS_URL?.trim();
@@ -40,23 +40,30 @@ export async function approvePlaytestBatch(){
   };
   if(!Number.isSafeInteger(result.runs)||result.runs<(result.replaced?0:1)||
     !Number.isSafeInteger(result.lineups)||result.lineups<result.runs)throw Error('Invalid approval result.');
-  return {...result,rounds:result.manifest?.counts?.[BATTLE_RULESET]??{}};
+  return {...result,rounds:result.manifest?.counts?.[BATTLE_RULESET]??result.manifest?.counts?.[LEGACY_MIRROR_RULESET]??{}};
 }
 
-export async function loadMirrors(){
-  if(!playtestEnabled||!endpoint)return;
+async function loadMirrorVersion(address:string,ruleset:number){
   try{
-    const url=new URL('mirrors',new URL(endpoint,window.location.href));
-    url.searchParams.set('ruleset',String(BATTLE_RULESET));
+    const url=new URL('mirrors',new URL(address,window.location.href));
+    url.searchParams.set('ruleset',String(ruleset));
     const response=await fetch(url,{
       credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000),
     });
     if(!response.ok)return;
     const bundle:unknown=await response.json();
-    if(isMirrorBundle(bundle))return bundle;
+    if(isMirrorBundle(bundle)&&bundle.ruleset===ruleset)return bundle;
   }catch{
     // A run can continue with its built-in encounters while the mirror service is unavailable.
   }
+}
+
+export async function loadMirrors(){
+  if(!playtestEnabled||!endpoint)return;
+  const [current,legacy]=await Promise.all([
+    loadMirrorVersion(endpoint,BATTLE_RULESET),loadMirrorVersion(endpoint,LEGACY_MIRROR_RULESET),
+  ]);
+  if(current||legacy)return {ruleset:BATTLE_RULESET,rounds:{...legacy?.rounds,...current?.rounds}};
 }
 
 async function sendRun(endpoint:string,body:string,keepalive:boolean){

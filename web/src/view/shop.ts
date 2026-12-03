@@ -1,5 +1,6 @@
 import {encounters,REFRESH_COST,spells,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
+import {scaledHealth} from '../health.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
 import {unitStats,wheelFrame,type UnitInstance} from '../shop/model.ts';
@@ -9,9 +10,10 @@ import {renderReels} from './reels.ts';
 import './shop.css';
 
 function rosterButton(kind:Kind,attack:number,health:number,count:number,id?:string,armor=0,tag?:AppliedTag){
-  return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+health+
+  const shownHealth=scaledHealth(health);
+  return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
     '"'+(id?' data-unit-id="'+id+'"':'')+'>'+art(kind)+'<span>'+units[kind].name+
-    '<small>⚔ '+attack+'　'+heart+' '+health+(armor?' · 护甲 '+armor:'')+'</small></span>'+
+    '<small>⚔ '+attack+'　'+heart+' '+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
     (count>1?'<b>×'+count+'</b>':'')+(tag?tagBadge(tag):'')+'</button>';
 }
 
@@ -84,7 +86,7 @@ function paintHand(root:HTMLElement,run:Run,spinning:boolean){
       spells[offer.spell].grade+' 级法术',action,'data-spell="'+offer.spell+'"',disabled);
     const kind=offer.kinds[0],unit=units[kind];
     return handCard(offer.title,'unit',offer.price,art(kind),
-      '<span>⚔ '+unit.atk+'</span><span class="offer-health">'+heart+' '+unit.hp+'</span>',
+      '<span>⚔ '+unit.atk+'</span><span class="offer-health">'+heart+' '+scaledHealth(unit.hp)+'</span>',
       action,'data-kind="'+kind+'"',disabled);
   });
   hand.innerHTML=[...offers,...tags].join('')||'<p class="hand-empty">刷新可补充商品。</p>';

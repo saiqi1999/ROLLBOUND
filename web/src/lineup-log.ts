@@ -1,6 +1,6 @@
 import type {Run} from './engine.ts';
 import {FIELD_LIMIT,type Unit} from './battle/model.ts';
-import {currentAttack,maxHealth} from './battle/unit-state.ts';
+import {currentAttack,unscaledMaxHealth} from './battle/unit-state.ts';
 import {units,type Kind} from './data.ts';
 import {normalizeAppliedTag,type RecordedAppliedTag} from './magic-tags.ts';
 
@@ -45,7 +45,7 @@ function snapshot(unit:Unit,ruleset:number):LineupUnit{
   const oldBase=ruleset===1?ruleset1Attack[unit.kind]:undefined;
   const attack=oldBase===undefined?currentAttack(unit):oldBase+unit.bonus+(unit.battleAttackBonus??0);
   return {
-    id:unit.id,kind:unit.kind,atk:attack,hp:maxHealth(unit),armor:unit.shield,
+    id:unit.id,kind:unit.kind,atk:attack,hp:unscaledMaxHealth(unit),armor:unit.shield,
     ...(unit.tag?{tag:unit.tag}:{}),...(unit.cloneOf?{cloneOf:unit.cloneOf}:{}),
   };
 }

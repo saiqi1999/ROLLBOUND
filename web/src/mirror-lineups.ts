@@ -3,6 +3,7 @@ import {encounters} from './data.ts';
 import {isLineup,type Lineup} from './lineup-log.ts';
 
 export const mirrorRounds=[4,5,6,7] as const;
+export const LEGACY_MIRROR_RULESET=4;
 type MirrorRound=(typeof mirrorRounds)[number];
 export type MirrorBundle={ruleset:number;rounds:Partial<Record<MirrorRound,Lineup>>};
 
@@ -18,7 +19,7 @@ export function isMirrorLineup(value:unknown):value is Lineup{
 export function isMirrorBundle(value:unknown):value is MirrorBundle{
   if(!value||typeof value!=='object')return false;
   const {ruleset,rounds}=value as Partial<MirrorBundle>;
-  return ruleset===BATTLE_RULESET&&rounds!=null&&typeof rounds==='object'&&!Array.isArray(rounds)&&
+  return (ruleset===BATTLE_RULESET||ruleset===LEGACY_MIRROR_RULESET)&&rounds!=null&&typeof rounds==='object'&&!Array.isArray(rounds)&&
     Object.entries(rounds).every(([round,lineup])=>
       mirrorRounds.some(candidate=>String(candidate)===round)&&isMirrorLineup(lineup));
 }
@@ -27,7 +28,9 @@ type CurrentOpponent={stage:number;mirrors?:MirrorBundle};
 
 export function mirrorLineup(run:CurrentOpponent,stage=run.stage){
   const round=stage+1;
-  return run.mirrors?.ruleset===BATTLE_RULESET&&isMirrorRound(round)?run.mirrors.rounds[round]:undefined;
+  const bundle=run.mirrors;
+  return bundle&&(bundle.ruleset===BATTLE_RULESET||bundle.ruleset===LEGACY_MIRROR_RULESET)&&isMirrorRound(round)?
+    bundle.rounds[round]:undefined;
 }
 
 export function needsMirrorLineups(run:CurrentOpponent){
@@ -35,7 +38,7 @@ export function needsMirrorLineups(run:CurrentOpponent){
 }
 
 export function saveMissingMirrorLineups(run:CurrentOpponent,bundle:MirrorBundle,firstUpcomingRound:number){
-  const mirrors:MirrorBundle=run.mirrors?.ruleset===bundle.ruleset?run.mirrors:{ruleset:bundle.ruleset,rounds:{}};
+  const mirrors:MirrorBundle={ruleset:BATTLE_RULESET,rounds:{...run.mirrors?.rounds}};
   let changed=false;
   for(const round of mirrorRounds){
     const lineup=bundle.rounds[round];

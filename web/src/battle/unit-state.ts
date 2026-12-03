@@ -1,4 +1,5 @@
 import {units,type Kind} from '../data.ts';
+import {scaledHealth} from '../health.ts';
 import type {Side,Unit} from './model.ts';
 import {type Actor,type CombatRuntime,profile} from './model.ts';
 import {approachMotion,distance,findDetour,followDetour} from './movement.ts';
@@ -85,22 +86,27 @@ export function currentAttack(unit:Unit){
   return units[unit.kind].atk+unit.bonus+(unit.battleAttackBonus??0);
 }
 
-export function maxHealth(unit:Unit){
+export function unscaledMaxHealth(unit:Unit){
   return units[unit.kind].hp+unit.healthBonus+(unit.battleHealthBonus??0);
 }
 
-export function makeUnit(id:string,kind:Kind,side:Side,bonus=0,healthBonus=0):Unit{
-  return {id,kind,side,hp:units[kind].hp+healthBonus,shield:0,bonus,healthBonus,field:false};
+export function maxHealth(unit:Unit){
+  return scaledHealth(unscaledMaxHealth(unit),unit.healthScale??1);
+}
+
+export function makeUnit(id:string,kind:Kind,side:Side,bonus=0,healthBonus=0,healthScale=1):Unit{
+  return {id,kind,side,hp:scaledHealth(units[kind].hp+healthBonus,healthScale),shield:0,bonus,healthBonus,field:false,
+    ...(healthScale===1?{}:{healthScale})};
 }
 
 export function grantBattleStats(unit:Unit,attack:number,health:number){
   if(attack)unit.battleAttackBonus=(unit.battleAttackBonus??0)+attack;
   unit.battleHealthBonus=(unit.battleHealthBonus??0)+health;
-  unit.hp+=health;
+  unit.hp+=scaledHealth(health,unit.healthScale??1);
 }
 
 export function grantPermanentStats(unit:Unit,attack:number,health:number){
   unit.bonus+=attack;
   unit.healthBonus+=health;
-  unit.hp+=health;
+  unit.hp+=scaledHealth(health,unit.healthScale??1);
 }

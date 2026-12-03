@@ -1,4 +1,5 @@
 import {units} from '../data.ts';
+import {HEALTH_MULTIPLIER} from '../health.ts';
 import {normalizeAppliedTag} from '../magic-tags.ts';
 import {advanceCombatTick,deployUnit} from './combat.ts';
 import {createEffects} from './effects.ts';
@@ -32,8 +33,9 @@ function recordClones(clones:Unit[],record:RecordMoment){
 }
 
 export function createBattle(plan:BattlePlan):Battle{
+  const healthScale=plan.healthScale??HEALTH_MULTIPLIER;
   const allies=plan.allies.map(({id,kind,gainedAttack,gainedHealth,startingArmor,tag})=>{
-    const unit=makeUnit(id,kind,0,gainedAttack,gainedHealth);
+    const unit=makeUnit(id,kind,0,gainedAttack,gainedHealth,healthScale);
     unit.shield=startingArmor;
     if(tag)unit.tag=tag;
     return unit;
@@ -41,9 +43,9 @@ export function createBattle(plan:BattlePlan):Battle{
   const opposition=plan.enemies;
   const mirror=Array.isArray(opposition)?undefined:opposition;
   const enemies=Array.isArray(opposition)?
-    opposition.map(({kind,attack,health},index)=>makeUnit('1-'+index,kind,1,attack,health)):
+    opposition.map(({kind,attack,health},index)=>makeUnit('1-'+index,kind,1,attack,health,healthScale)):
     [...opposition.starters,...opposition.reserves].map(({kind,atk,hp,armor,tag},index)=>{
-      const unit=makeUnit('1-'+index,kind,1,atk-units[kind].atk,hp-units[kind].hp);
+      const unit=makeUnit('1-'+index,kind,1,atk-units[kind].atk,hp-units[kind].hp,healthScale);
       unit.shield=armor;
       const equippedTag=normalizeAppliedTag(tag);
       if(equippedTag)unit.tag=equippedTag;

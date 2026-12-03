@@ -17,7 +17,7 @@ function scenario(allies,enemies){
   const run=newRun(365);
   const recruits=allies.map(([kind])=>recruit(run,kind));
   run.battle=createBattle({
-    id:'test',seed:365,allies:recruits,enemies:enemies.map(([kind])=>({kind,attack:0,health:0})),
+    id:'test',seed:365,allies:recruits,healthScale:1,enemies:enemies.map(([kind])=>({kind,attack:0,health:0})),
     openingSpells:run.shop.openingSpells,
   });
   run.phase='battle';
@@ -443,7 +443,7 @@ test('clones deploy after the originals, retain their birth stats and do not con
   const clones=battle.units.filter(unit=>unit.cloneOf);
   assert.equal(live(battle,0).length,FIELD_LIMIT+2);
   assert.equal(clones.length,2);
-  assert.ok(clones.every(clone=>clone.temporary&&!clone.tag&&clone.shield===2&&currentAttack(clone)===6&&clone.hp===12));
+  assert.ok(clones.every(clone=>clone.temporary&&!clone.tag&&clone.shield===2&&currentAttack(clone)===6&&clone.hp===36));
   assert.ok(!clones.some(clone=>clone.cloneOf===reserve));
 
   const guard=battle.units.find(unit=>unit.side===1);
@@ -473,6 +473,30 @@ test('a team-tagged death applies max-health growth before the unit summons its 
   assert.equal(ally.bonus,0);
   assert.deepEqual(battle.units.filter(unit=>unit.temporary).map(currentAttack),[1,1,1]);
   assert.ok(events.findIndex(event=>event.value==='+4/+4')<events.findIndex(event=>event.phase==='召唤'));
+});
+
+test('new battles triple base health, death buffs and summons while keeping attack gains comparable',()=>{
+  const run=newRun(98);
+  recruit(run,'armoredSkeleton').tag='team';
+  const survivor=recruit(run,'guard',0,2);
+  assert.ok(startBattle(run));
+  const battle=run.battle;
+  const [skeleton,guard,...opponents]=battle.units;
+  assert.equal(maxHealth(skeleton),36);
+  assert.equal(maxHealth(guard),42);
+  assert.equal(guard.hp,42);
+  assert.equal(maxHealth(opponents[0]),24);
+  const enemy=opponents[0];
+  enemy.bonus=60;
+  const effects=createEffects(battle,()=>{});
+  effects.attack(enemy,[skeleton]);
+  assert.equal(guard.hp,45);
+  assert.equal(maxHealth(guard),45);
+  assert.equal(currentAttack(guard),3);
+  assert.equal(survivor.gainedHealth,2);
+  const summons=battle.units.filter(unit=>unit.temporary);
+  assert.equal(summons.length,3);
+  assert.ok(summons.every(unit=>unit.hp===9&&maxHealth(unit)===9));
 });
 
 test('simultaneous strikes and movement share one fixed playback beat',()=>{

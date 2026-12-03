@@ -212,3 +212,7 @@
   .battle .theatre { --battlefield-height: clamp(280px, 69vw, 460px); }
   .battle-stat-roster { height: clamp(146px, 24svh, 190px); }
 }
+
+@media (max-width: 620px) and (orientation: portrait) {
+  .battle .theatre { --battlefield-height: clamp(342px, 88vw, 492px); }
+}

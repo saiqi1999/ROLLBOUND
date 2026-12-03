@@ -3,7 +3,7 @@ import test from 'node:test';
 import {encounters} from '../src/data.ts';
 import {advance,currentAttack,maxHealth,newRun,settleVerdict,startBattle,VERDICT_BULLET_SLOT} from '../src/engine.ts';
 import {BATTLE_RULESET} from '../src/lineup-log.ts';
-import {isMirrorBundle,needsMirrorLineups,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
+import {isMirrorBundle,LEGACY_MIRROR_RULESET,needsMirrorLineups,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
 import {finishedPlaytestRun,recordPlaytestBattle} from '../src/playtest-run.ts';
 import {PlaytestArchive,receivePlaytestRun} from '../src/server/playtest-worker.ts';
 import {digestOf,legacyRunKey,playtestArchiveKey,playtestRunPrefix,runKey} from '../src/server/playtest-archive.ts';
@@ -269,8 +269,8 @@ test('manual approvals match each selected round and restore mirrored stats, tag
       continue;
     }
     const [starter,backup,clone]=enemies;
-    assert.deepEqual([currentAttack(starter),maxHealth(starter),starter.shield,starter.tag,starter.field],[25+round,47,9,'clone',true]);
-    assert.deepEqual([currentAttack(backup),maxHealth(backup),backup.shield,backup.tag,backup.field],[8,17,3,'poisonBurst',false]);
+    assert.deepEqual([currentAttack(starter),maxHealth(starter),starter.shield,starter.tag,starter.field],[25+round,141,9,'clone',true]);
+    assert.deepEqual([currentAttack(backup),maxHealth(backup),backup.shield,backup.tag,backup.field],[8,51,3,'poisonBurst',false]);
     assert.deepEqual(run.battle.reserves[1],[backup.id]);
     assert.equal(enemies.length,3);
     assert.equal(clone.cloneOf,starter.id);
@@ -316,6 +316,21 @@ test('empty and partial saved mirror lookups leave missing rounds eligible for a
   assert.deepEqual(pastFourth.mirrors.rounds,{5:fifth,6:sixth,7:seventh});
 });
 
+test('a saved legacy mirror can join a new battle with scaled health and merge fresh rounds',()=>{
+  const run=newRun(91);
+  const lineup={starters:[{id:'0-0',kind:'guard',atk:11,hp:19,armor:2}],reserves:[]};
+  const legacy={ruleset:LEGACY_MIRROR_RULESET,rounds:{4:lineup}};
+  assert.ok(isMirrorBundle(legacy));
+  run.mirrors=legacy;
+  assert.ok(saveMissingMirrorLineups(run,{ruleset:BATTLE_RULESET,rounds:{5:lineup}},4));
+  assert.deepEqual(run.mirrors.rounds,{4:lineup,5:lineup});
+  run.stage=3;
+  recruit(run,'guard');
+  assert.ok(startBattle(run));
+  const enemy=run.battle.units.find(unit=>unit.side===1);
+  assert.deepEqual([currentAttack(enemy),maxHealth(enemy),enemy.shield],[11,57,2]);
+});
+
 test('refresh numbers each round from one and a failed rebuild keeps the previous generation active',async t=>{
   const {env,rows,reads,rejectPut,restart}=storage();
   const base=finishedPlaytestRun(finishedRun());
@@ -332,8 +347,8 @@ test('refresh numbers each round from one and a failed rebuild keeps the previou
   const match=async()=>await (await receivePlaytestRun(mirrorRequest(),env)).json();
   assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
   const first=JSON.parse(rows.get(mirrorManifestKey));
-  const fourth='approvedkey_version1:4:4:'+first.generation+':';
-  assert.deepEqual(first.counts,{4:{4:2,7:1}});
+  const fourth='approvedkey_version1:'+BATTLE_RULESET+':4:'+first.generation+':';
+  assert.deepEqual(first.counts,{[BATTLE_RULESET]:{4:2,7:1}});
   assert.equal(JSON.parse(rows.get(fourth+'1')).runId,earlier.runId);
   assert.equal(JSON.parse(rows.get(fourth+'2')).runId,later.runId);
   rows.set(mirrorManifestKey,JSON.stringify({...first,counts:{}}));
@@ -356,7 +371,7 @@ test('refresh numbers each round from one and a failed rebuild keeps the previou
   assert.deepEqual(Object.keys((await match()).rounds),['4']);
   const second=JSON.parse(rows.get(mirrorManifestKey));
   assert.notEqual(first.generation,second.generation);
-  assert.deepEqual(second.counts,{4:{4:1}});
+  assert.deepEqual(second.counts,{[BATTLE_RULESET]:{4:1}});
 });
 
 test('the Pages button applies the configured batch once, preserving existing approvals',async()=>{

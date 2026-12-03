@@ -4,7 +4,7 @@ import {decodeArenaSprite} from './arena-art.ts';
 import {actorFeedback,type ActorFeedback,type ActorEffect,type PlaybackFrame} from './playback.ts';
 import {COMBAT,type Point} from './battle/model.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
-import {orcKinds,units,type Kind} from './data.ts';
+import {orcKinds,type Kind} from './data.ts';
 import {currentAttack,maxHealth,type Battle,type Unit} from './engine.ts';
 const actions=['idle','walk','attack','death'] as const;
 const effectStills={empower:1,fireball:0} as const;
@@ -15,6 +15,9 @@ const baseWidth=30;
 const baseHeight=12;
 const baseMargin=3;
 const baseTextureWidth=baseWidth+2*baseMargin;
+const UNIT_VISUAL_SCALE=1.5;
+const HEALTH_PIPS=6;
+const HEALTH_BAR_DEPTH=10000;
 const teamBases=[
   {
     texture:'ally-base',
@@ -57,8 +60,8 @@ type ActorView = {
   root:Phaser.GameObjects.Container;
   sprite:Phaser.GameObjects.Sprite;
   ground:Phaser.GameObjects.Image;
-  stats?:Phaser.GameObjects.Container;
-  statsKey?:string;
+  healthBar:Phaser.GameObjects.Graphics;
+  healthKey?:string;
   unit:Unit;
   goal:{x:number;y:number};
   walking:boolean;
@@ -143,15 +146,20 @@ class Stage extends Phaser.Scene {
     if(!this.ready)return;
     const {width,height}=this.scale;
     const animate=!playing.paused&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scale=Math.max(.75,Math.min(width/370,height/205,2.2));
-    const unitSpacing=(width-28)*COMBAT.separation/COMBAT.width;
+    const scale=UNIT_VISUAL_SCALE*Math.max(.75,Math.min(width/370,height/205,2.2));
+    const xInset=Math.round(14*UNIT_VISUAL_SCALE);
+    const topInset=Math.max(25,Math.round(22*scale));
+    const bottomInset=Math.max(28,Math.round(17*scale));
+    const unitSpacing=(width-xInset*2)*COMBAT.separation/COMBAT.width;
     const baseScaleX=Math.min(scale,Math.max(.65,unitSpacing/baseWidth));
-    const statsSpacing=Math.max(30,unitSpacing+12);
-    const statsY=10+Math.round(4*scale);
+    const pipGap=width<600?1:2;
+    const pipWidth=Math.max(2,Math.min(Math.round(3*scale),Math.floor((unitSpacing-3-(HEALTH_PIPS-1)*pipGap)/HEALTH_PIPS)));
+    const pipHeight=Math.max(4,Math.min(8,Math.round(4*scale)));
+    const barY=Math.round(9*scale)+4;
     const cues=actorFeedback(frame?.moments??[]);
     const project=(position:Point)=>({
-      x:14+(width-28)*position.x/COMBAT.width,
-      y:25+(height-53)*position.y/COMBAT.height,
+      x:xInset+(width-2*xInset)*position.x/COMBAT.width,
+      y:topInset+(height-topInset-bottomInset)*position.y/COMBAT.height,
     });
     if(showEffects){
       for(const effect of this.stillEffects)effect.destroy();
@@ -173,7 +181,7 @@ class Stage extends Phaser.Scene {
         view.sprite.stop().setTexture(...this.idleFrame(unit));
       }
       view.unit=unit;
-      const {sprite,ground,root}=view;
+      const {sprite,ground}=view;
       this.moveActor(view,x,y,animate&&!snap);
       sprite.setScale(scale).setFlipX(actor.facing===-1);
       const base=teamBases[unit.side];
@@ -181,16 +189,14 @@ class Stage extends Phaser.Scene {
       if(ground.texture.key!==groundTexture)ground.setTexture(groundTexture);
       ground.setScale(baseScaleX,scale);
 
-      const attack=currentAttack(unit);
-      const statsKey=[unit.hp,maxHealth(unit),attack,unit.shield,statsSpacing,statsY].join('/');
-      if(view.statsKey!==statsKey){
-        view.stats?.destroy();
-        view.stats=this.drawStats(unit,attack,statsSpacing,statsY);
-        root.add(view.stats);
-        view.statsKey=statsKey;
+      const health=maxHealth(unit);
+      const healthKey=[unit.hp,health,unit.shield,pipWidth,pipHeight,pipGap,barY].join('/');
+      if(view.healthKey!==healthKey){
+        this.drawHealthBar(view.healthBar,unit.hp,health,unit.shield,pipWidth,pipHeight,pipGap,barY);
+        view.healthKey=healthKey;
       }
       if(showEffects){
-        this.playActor(view,cue,animate,scale);
+        this.playActor(view,cue,animate,scale/UNIT_VISUAL_SCALE);
       }else if(!sprite.anims.currentAnim&&!view.pose){
         this.playLocomotion(view,animate);
       }
@@ -204,9 +210,16 @@ class Stage extends Phaser.Scene {
     const {root}=view;
     this.tweens.killTweensOf(root);
     view.goal={x,y};
+    const sync=()=>{
+      root.setDepth(root.y);
+      view.healthBar.setPosition(root.x,root.y).setDepth(HEALTH_BAR_DEPTH+root.y);
+    };
     if(view.walking){
-      this.tweens.add({targets:root,x,y,duration:COMBAT_TICK_MS,onUpdate:()=>{root.setDepth(root.y);}});
-    }else root.setPosition(x,y).setDepth(y);
+      this.tweens.add({targets:root,x,y,duration:COMBAT_TICK_MS,onUpdate:sync});
+    }else{
+      root.setPosition(x,y);
+      sync();
+    }
   }
 
   playActor(view:ActorView,cue:ActorFeedback|undefined,animate:boolean,scale:number){
@@ -237,12 +250,10 @@ class Stage extends Phaser.Scene {
     if(!cue)return;
     if(cue.hit&&animate)flashHit(sprite);
     for(const effect of cue.effects)this.playEffect(effect,0,3,scale,animate,root);
-    const values=cue.damage?['−'+cue.damage,...cue.values]:[...cue.values];
-    if(cue.shield)values.push('+'+cue.shield+' 盾');
-    if(cue.healing)values.push('+'+cue.healing+' 血');
+    const values=cue.values.filter(value=>!/[0-9]/.test(value));
     values.forEach((value,index)=>{
       const text=this.add.text(0,-18*scale-14*index,value,{
-        fontFamily:'sans-serif',fontSize:'13px',color:value.endsWith('盾')?'#acd5f0':value.endsWith('血')?'#b5ecae':'#fff4bd',
+        fontFamily:'sans-serif',fontSize:'13px',color:'#fff4bd',
         stroke:'#262b26',strokeThickness:3,
       }).setOrigin(.5);
       root.add(text);
@@ -282,13 +293,15 @@ class Stage extends Phaser.Scene {
     this.tweens.killTweensOf(view.root);
     this.views.delete(view.unit.id);
     view.root.destroy();
+    view.healthBar.destroy();
   }
 
   createActor(unit:Unit,x:number,y:number){
     const ground=this.add.image(0,1,teamBases[unit.side].texture);
     const sprite=this.add.sprite(0,3,...this.idleFrame(unit)).setOrigin(.5,54/64);
+    const healthBar=this.add.graphics().setPosition(x,y).setDepth(HEALTH_BAR_DEPTH+y);
     const root=this.add.container(x,y,[ground,sprite]).setDepth(y);
-    const view:ActorView={root,sprite,ground,unit,goal:{x,y},walking:false};
+    const view:ActorView={root,sprite,ground,healthBar,unit,goal:{x,y},walking:false};
     this.views.set(unit.id,view);
     sprite.setInteractive().on('pointerdown',()=>{
       const current=view.unit;
@@ -320,36 +333,24 @@ class Stage extends Phaser.Scene {
     }
   }
 
-  drawStats(unit:Unit,attack:number,spacing:number,y:number){
-    const boosted=attack>units[unit.kind].atk;
-    const hpColor=unit.hp<maxHealth(unit)?'#ff7077':'#ffffff';
-    const attackColor=boosted?'#ffd27d':'#f3ecd9';
-    const textStyle={fontFamily:'monospace',fontSize:'12px',stroke:'#24352b',strokeThickness:2};
-    const hp=this.add.text(0,0,String(unit.hp),{...textStyle,color:hpColor}).setOrigin(0,.5);
-    const atk=this.add.text(0,0,String(attack),{...textStyle,color:attackColor}).setOrigin(0,.5);
-
-    const hpWidth=11+hp.width;
-    const swordX=hpWidth+7;
-    const width=swordX+10+atk.width;
-    const left=-width/2;
-    hp.setX(left+11);
-    atk.setX(left+swordX+10);
-    const icons=this.add.graphics({x:left,y:0});
-    icons.fillStyle(0xe8a1a7);
-    icons.fillRect(1,-4,3,1);
-    icons.fillRect(5,-4,3,1);
-    icons.fillRect(0,-3,9,3);
-    icons.fillRect(1,0,7,1);
-    icons.fillRect(2,1,5,1);
-    icons.fillRect(3,2,3,1);
-    icons.fillRect(4,3,1,1);
-    icons.lineStyle(2,boosted?0xffd27d:0xe1d6bc).lineBetween(swordX-2,3,swordX+5,-4);
-    icons.lineStyle(1,0xe1d6bc).lineBetween(swordX-3,0,swordX+1,4);
-    if(unit.shield){
-      icons.fillStyle(0x91bfdf);
-      icons.fillRect(0,7,hpWidth*Math.min(1,unit.shield/12),2);
+  drawHealthBar(bar:Phaser.GameObjects.Graphics,hp:number,maximum:number,shield:number,w:number,h:number,gap:number,y:number){
+    bar.clear();
+    if(hp<=0)return;
+    const ratio=Math.min(1,hp/maximum);
+    const color=ratio<=1/3?0xee8277:ratio<=2/3?0xe8bd73:0xb2d78b;
+    const width=HEALTH_PIPS*(w+gap)-gap;
+    const left=-Math.floor(width/2);
+    bar.fillStyle(0x111716,.94).fillRect(left-1,y-1,width+2,h+2);
+    for(let index=0;index<HEALTH_PIPS;index++){
+      const x=left+index*(w+gap);
+      bar.fillStyle(0x3a4940).fillRect(x,y,w,h);
+      const fill=Math.min(1,ratio*HEALTH_PIPS-index);
+      if(fill>0)bar.fillStyle(color).fillRect(x,y,Math.ceil(w*fill),h);
     }
-    return this.add.container(0,y,[icons,hp,atk]).setScale(Math.min(1,(spacing-3)/width));
+    if(shield>0){
+      bar.fillStyle(0x152126).fillRect(left-1,y+h+1,width+2,4);
+      bar.fillStyle(0x8bd4ef).fillRect(left,y+h+2,Math.ceil(width*Math.min(1,shield/maximum)),2);
+    }
   }
 
 }

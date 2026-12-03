@@ -5,6 +5,7 @@ import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUI
 import {advance,beginVerdict,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle,VERDICT_BULLET_SLOT,type Run} from './engine.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
+import {scaledHealth,statGain} from './health.ts';
 import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
 import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups} from './mirror-lineups.ts';
 import {unitStats,wheelFrame} from './shop/model.ts';
@@ -150,10 +151,11 @@ const ruleText='<p>七店七战。战斗结束后可在战场上回看对局、�
 
 function showUnit(button:HTMLButtonElement,kind:Kind,back:string){
   const unit=run.roster.find(piece=>piece.id===button.dataset.unitId);
-  const stats=unit?unitStats(unit):{attack:Number(button.dataset.attack)||units[kind].atk,
-    health:Number(button.dataset.health)||units[kind].hp};
+  const stats=unit?unitStats(unit):undefined;
+  const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
+  const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
   const text=unitEffectText(kind,{spellCasts:run.spellCasts});
-  modal(units[kind].name,art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+stats.attack+'　生命 '+stats.health+'</p>'+
+  modal(units[kind].name,art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
     (text?'<p>'+text+'</p>':'')+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
     (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')+back);
 }
@@ -452,7 +454,7 @@ function buyFromHand(index:number,slot?:number){
   const placement=onWheel===recruits.length?'已上盘':onWheel===0?'轮盘已满，已加入阵容':
     onWheel+' 名上盘，'+(recruits.length-onWheel)+' 名加入阵容';
   const growingWolves=run.roster.slice(0,priorCount).filter(unit=>unit.kind==='werewolf').length;
-  const growth=growingWolves?' · '+growingWolves+' 名狼人永久 +'+WEREWOLF_RECRUIT_GAIN+'/+'+WEREWOLF_RECRUIT_GAIN:'';
+  const growth=growingWolves?' · '+growingWolves+' 名狼人永久 '+statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN):'';
   const extras=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
     kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
     rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'')+

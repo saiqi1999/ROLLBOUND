@@ -1,4 +1,5 @@
 import {spells,units,type Kind} from '../data.ts';
+import {scaledHealth} from '../health.ts';
 import {magicTags} from '../magic-tags.ts';
 import type {ShopEvent,ShopFrame,ShopSlot,ShopSpinResult,WheelStats} from '../shop/model.ts';
 import {WHEEL_WIDTH} from '../shop/wheel.ts';
@@ -10,7 +11,7 @@ const columns=Array.from({length:WHEEL_WIDTH},(_,column)=>
 const empowerSheet=new Image();
 empowerSheet.src=import.meta.env.BASE_URL+'art/fx-empower.png';
 
-const unitLabel=(kind:Kind,stats:WheelStats)=>units[kind].name+'，攻击 '+stats.attack+'，生命 '+stats.health+
+const unitLabel=(kind:Kind,stats:WheelStats)=>units[kind].name+'，攻击 '+stats.attack+'，生命 '+scaledHealth(stats.health)+
   (stats.tag?'，'+magicTags[stats.tag].name+'标签':'');
 
 const compactStat=new Intl.NumberFormat('en',{notation:'compact',maximumSignificantDigits:2});
@@ -20,21 +21,23 @@ function displayStat(value:number){
   return value.toExponential(0).replace('e+','e');
 }
 
-function statNumbers(kind:Kind,stats:WheelStats){
+function statStrip(kind:Kind,stats:WheelStats){
   const unit=units[kind];
-  return '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'">'+
-    '<span class="wheel-stat-icon">⚔︎</span><b>'+displayStat(stats.attack)+'</b></span>'+
+  const attack=displayStat(stats.attack),health=displayStat(scaledHealth(stats.health));
+  const width=(attack.length+health.length)*.66+1.9;
+  return '<span class="wheel-stats" aria-hidden="true" style="--stat-width:'+width+'">'+
+    '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'">'+
+    '<span class="wheel-stat-icon">⚔︎</span><b>'+attack+'</b></span>'+
     '<span class="wheel-health'+(stats.health>unit.hp?' increased':'')+'">'+
-    '<span class="wheel-stat-icon">'+heart+'</span><b>'+displayStat(stats.health)+'</b></span>';
+    '<span class="wheel-stat-icon">'+heart+'</span><b>'+health+'</b></span></span>';
 }
 
 function symbol(slot:ShopSlot,stats:ShopFrame['stats'],interactive:boolean){
   if(!slot)return '<span class="cell empty" aria-label="空格"></span>';
   const unit=slot.type==='unit'?units[slot.kind]:undefined;
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
-  const content=slot.type==='unit'?art(slot.kind,'',interactive)+(values?.tag?tagBadge(values.tag):'')+
-    '<span class="wheel-stats" aria-hidden="true">'+
-    statNumbers(slot.kind,values!)+'</span>':spellArt(slot.kind);
+  const content=slot.type==='unit'?'<span class="wheel-portrait">'+art(slot.kind,'',interactive)+'</span>'+
+    (values?.tag?tagBadge(values.tag):'')+statStrip(slot.kind,values!):spellArt(slot.kind);
   if(!interactive)return '<span class="cell '+slot.type+'">'+content+'</span>';
   const detail=slot.type==='unit'?' data-kind="'+slot.kind+'" data-unit-id="'+slot.id+'"':' data-spell="'+slot.kind+'"';
   const label=slot.type==='unit'?unitLabel(slot.kind,values!):spells[slot.kind].name;
@@ -80,9 +83,10 @@ async function playReels(host:HTMLElement,previous:ShopFrame,drawn:ShopFrame,sig
 
 function playBuff(tile:HTMLElement,stats:WheelStats){
   const kind=tile.dataset.kind as Kind;
-  const label=tile.querySelector<HTMLElement>('.wheel-stats');
-  if(!label||!kind)return [];
-  label.innerHTML=statNumbers(kind,stats);
+  const oldLabel=tile.querySelector<HTMLElement>('.wheel-stats');
+  if(!oldLabel||!kind)return [];
+  oldLabel.outerHTML=statStrip(kind,stats);
+  const label=tile.querySelector<HTMLElement>('.wheel-stats')!;
   tile.setAttribute('aria-label',unitLabel(kind,stats));
   const animations=[label.animate([
     {transform:'scale(1)',filter:'brightness(1)'},

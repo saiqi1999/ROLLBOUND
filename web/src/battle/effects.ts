@@ -1,10 +1,11 @@
 import {BONE_ATTACK_GAIN,hasRace,units,type Kind} from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
+import {statGain} from '../health.ts';
 import {magicTags,tagIds} from '../magic-tags.ts';
 import {deployUnit,interruptActor} from './combat.ts';
 import type {Battle,RecordMoment,Unit} from './model.ts';
 import {pick} from './random.ts';
-import {currentAttack,deployed,grantBattleStats,grantPermanentStats,makeUnit,maxHealth} from './unit-state.ts';
+import {currentAttack,deployed,grantBattleStats,grantPermanentStats,makeUnit,maxHealth,unscaledMaxHealth} from './unit-state.ts';
 
 const label=(unit:Unit)=>(unit.side?'敌方':'我方')+units[unit.kind].name;
 
@@ -35,7 +36,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
     const summoned:string[]=[];
     for(let count=0;count<quantity;count++){
       const id=source.side+'-'+battle.units.length+'-temporary';
-      const unit=makeUnit(id,kind,source.side);
+      const unit=makeUnit(id,kind,source.side,0,0,source.healthScale);
       unit.temporary=true;
       battle.units.push(unit);
       deployUnit(battle,unit);
@@ -57,12 +58,12 @@ export function createEffects(battle:Battle,record:RecordMoment){
 
   function triggerDeathEffects(unit:Unit){
     const summons:{kind:Kind;count:number}[]=[];
-    activateDeathEffects(unit,maxHealth(unit),battle.runtime.effectRandom,{
+    activateDeathEffects(unit,unscaledMaxHealth(unit),battle.runtime.effectRandom,{
       growAllies(amount,scope){
         const allies=scope==='humans'?humanAllies(unit):battle.units.filter(other=>
           other.side===unit.side&&(scope==='roster'?other.hp>0:deployed(other)));
         for(const ally of allies)grantBattleStats(ally,amount,amount);
-        const gain='+'+amount+'/+'+amount;
+        const gain=statGain(amount,amount,unit.healthScale??1);
         const description=scope==='humans'?'使其他在场友方人类':scope==='roster'?'使存活友方':'的团队标签使其他在场友方';
         buff('阵亡',unit,allies,description+'本场 '+gain+'。',gain,'empower');
       },
@@ -135,7 +136,8 @@ export function createEffects(battle:Battle,record:RecordMoment){
       if(unit.kind==='orcRider'){
         if(unit.temporary)grantBattleStats(unit,1,1);
         else grantPermanentStats(unit,1,1);
-        buff('攻击',unit,[unit],'击杀敌人，'+(unit.temporary?'本场':'永久')+' +1/+1。','+1/+1','empower');
+        const gain=statGain(1,1,unit.healthScale??1);
+        buff('攻击',unit,[unit],'击杀敌人，'+(unit.temporary?'本场':'永久')+' '+gain+'。',gain,'empower');
       }
     }
   }

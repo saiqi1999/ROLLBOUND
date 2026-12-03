@@ -8,7 +8,7 @@ export type Side = 0|1;
 export type Outcome = '胜利'|'落败'|'平局';
 export type Unit = {
   id:string;kind:Kind;side:Side;hp:number;shield:number;bonus:number;healthBonus:number;field:boolean;
-  battleAttackBonus?:number;battleHealthBonus?:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;
+  battleAttackBonus?:number;battleHealthBonus?:number;healthScale?:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;
 };
 
 export type Actor = {
@@ -33,6 +33,7 @@ export type BattlePlan = {
   allies:UnitInstance[];
   enemies:{kind:Kind;attack:number;health:number}[]|Lineup;
   openingSpells:OpeningSpell[];
+  healthScale?:number;
 };
 export type Battle = {
   id:string;
@@ -63,7 +64,7 @@ export type BattleWindow = {
   startTick:number;startedAfterOpening:boolean;next:Battle;events:Moment[];ticks:CombatTick[];outcome?:Outcome;
 };
 
-export const BATTLE_RULESET=4;
+export const BATTLE_RULESET=5;
 export const FIELD_LIMIT=16;
 export const DEATHS_PER_REINFORCEMENT=2;
 export const COMBAT = {

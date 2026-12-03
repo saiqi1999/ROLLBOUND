@@ -1,3 +1,4 @@
+import {scaledHealth,statGain} from '../health.ts';
 import {
   BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
@@ -276,7 +277,7 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
         grantGrowth(unit,{attack:2,health:2});
         buffed.push(unit.id);
       }
-      description=targets.length?'使 '+targets.length+' 名相邻友方永久 +2/+2。':'本次没有相邻友方。';
+      description=targets.length?'使 '+targets.length+' 名相邻友方永久 '+statGain(2,2)+'。':'本次没有相邻友方。';
       break;
     }
     case 'fireball':
@@ -285,7 +286,7 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
       break;
     case 'recruit':{
       const unit=addSpinUnit(spin,pick(humanKinds,random),RECRUIT_GAIN,RECRUIT_GAIN);
-      description=name(unit)+'入盘，永久 +'+RECRUIT_GAIN+'/+'+RECRUIT_GAIN+'。';
+      description=name(unit)+'入盘，永久 '+statGain(RECRUIT_GAIN,RECRUIT_GAIN)+'。';
       buffed.push(unit.id);
       break;
     }
@@ -316,7 +317,7 @@ function triggerShopDeath(spin:Spin,source:UnitInstance){
       for(const ally of allies)grantGrowth(ally,{attack:amount,health:amount});
       buffed.push(...allies.map(unit=>unit.id));
       const recipients=scope==='humans'?'其他人类':scope==='roster'?'友方全队':'其他同盘友方';
-      descriptions.push(allies.length?recipients+'永久 +'+amount+'/+'+amount:'没有其他棋子受益');
+      descriptions.push(allies.length?recipients+'永久 '+statGain(amount,amount):'没有其他棋子受益');
     },
     summon(kind,count){
       let placed=0;
@@ -390,8 +391,8 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
         grantGrowth(copy,{attack:GREATSWORD_COPY_GAIN,health:GREATSWORD_COPY_GAIN});
         run.pendingRecruits.push(copy);
       }
-      rewards.push((copies>1?'角落 · ':'')+name(victim)+'的 '+copies+' 个复制各永久 +'+
-        GREATSWORD_COPY_GAIN+'/+'+GREATSWORD_COPY_GAIN+'，下次摇盘或开战前入队');
+      rewards.push((copies>1?'角落 · ':'')+name(victim)+'的 '+copies+' 个复制各永久 '+
+        statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)+'，下次摇盘或开战前入队');
     }
     const death=resolveShopDeath(spin,victim,position);
     if(death){
@@ -411,7 +412,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
   if(!removed.length)return;
   const survivingBuffs=buffed.filter(id=>spin.units.has(id));
   const details=[
-    '消灭'+names.join('、'),'永久 +'+attackGain+'/+'+healthGain,
+    '消灭'+names.join('、'),'永久 '+statGain(attackGain,healthGain),
     necromancer?'金币 +'+removed.length*NECROMANCER_GOLD:removed.length+' 名复制在回合结束时入队',
     ...rewards,
     ...(archerTriggers?['骷髅弓箭手触发 '+archerTriggers+' 次，各次自身永久 +'+BONE_ATTACK_GAIN+' 攻击']:[]),
@@ -464,7 +465,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       const attack=Math.ceil(strongest.attack*DEMON_STAT_PERCENT/100);
       const health=Math.ceil(strongest.health*DEMON_STAT_PERCENT/100);
       if(grantLinkGrowth(spin,source,'demon',{attack,health},extra)){
-        announce('永久获得 +'+attack+'/+'+health+'（参考'+name(strongest.unit)+'）。',[strongest.unit],[source]);
+        announce('永久获得 '+statGain(attack,health)+'（参考'+name(strongest.unit)+'）。',[strongest.unit],[source]);
       }
       break;
     }
@@ -472,7 +473,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       resolvePriest(spin,source,neighbors,prefix,extra);
       break;
     case 'soldier':
-      buff({health:1},onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit)),'同盘友方人类永久 +1 生命。');
+      buff({health:1},onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit)),'同盘友方人类永久 +'+scaledHealth(1)+' 生命。');
       break;
     case 'swordsman':{
       const humans=onBoard(spin).filter(human);
@@ -482,13 +483,13 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       break;
     }
     case 'lancer':
-      if(positions.some(slot=>!board[slot]))buff({attack:2,health:1},[source],'相邻有空格，永久 +2/+1。');
+      if(positions.some(slot=>!board[slot]))buff({attack:2,health:1},[source],'相邻有空格，永久 '+statGain(2,1)+'。');
       break;
     case 'wizard':{
       if(!neighbors.length)break;
       const gain=wizardEntryGain(run.spellCasts);
       for(const unit of neighbors)grantGrowth(unit,{attack:gain,health:gain});
-      announce('相邻友方永久 +'+gain+'/+'+gain+'。',neighbors,neighbors);
+      announce('相邻友方永久 '+statGain(gain,gain)+'。',neighbors,neighbors);
       break;
     }
   }
