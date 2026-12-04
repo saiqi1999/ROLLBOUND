@@ -479,6 +479,35 @@ test('rebuilding the approved pool keeps a backup and publishes exactly the sele
   assert.deepEqual((await match()).rounds,{});
 });
 
+test('compatible archived lineups can populate one current pool for all seven rounds',async()=>{
+  const {env,rows,restart}=storage();
+  const report=finishedPlaytestRun(finishedRun());
+  const rounds=[1,2,3,4,5,6,7];
+  const complete={...report,battles:rounds.map(round=>({
+    ...report.battles[0],round,battleId:String(round).padStart(32,'0'),result:'win',
+  }))};
+  const current=withRunId(complete,'b'.repeat(32));
+  const legacy=withRunId({...complete,finishedAt:complete.finishedAt+1,battles:complete.battles.map(battle=>({
+    ...battle,ruleset:LEGACY_MIRROR_RULESET,
+  }))},'c'.repeat(32));
+  for(const run of [current,legacy])rows.set(runKey(run),JSON.stringify(run));
+  const item=async(run,ruleset,rounds)=>({finishedAt:run.finishedAt,keyDigest:await digestOf(runKey(run)),ruleset,rounds});
+  env.PLAYTEST_APPROVAL_BATCH={mode:'replace',batchId:'match-current',matchRuleset:BATTLE_RULESET,entries:[
+    await item(legacy,LEGACY_MIRROR_RULESET,rounds),await item(current,BATTLE_RULESET,[5]),
+  ]};
+  restart();
+  const response=await receivePlaytestRun(new Request('https://playtest.example/api/approve-playtests',{
+    method:'POST',headers:{origin},
+  }),env);
+  assert.equal(response.status,200);
+  const receipt=await response.json();
+  assert.equal(receipt.lineups,8);
+  assert.deepEqual(receipt.manifest.counts,{[BATTLE_RULESET]:{1:1,2:1,3:1,4:1,5:2,6:1,7:1}});
+  assert.deepEqual(Object.keys((await (await receivePlaytestRun(mirrorRequest(),env)).json()).rounds),rounds.map(String));
+  assert.deepEqual((await (await receivePlaytestRun(mirrorRequest(LEGACY_MIRROR_RULESET),env)).json()).rounds,{});
+  assert.equal(JSON.parse(rows.get(approvedMirrorsKey)).opponents[0].ruleset,LEGACY_MIRROR_RULESET);
+});
+
 test('the Worker rejects foreign origins, read requests, and payloads with unrelated fields',async()=>{
   const {env,rows}=storage();
   const report=finishedPlaytestRun(finishedRun());
