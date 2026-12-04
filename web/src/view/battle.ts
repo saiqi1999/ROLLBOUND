@@ -3,29 +3,31 @@ import {VERDICT_BULLET_SLOT,type Run} from '../engine.ts';
 import {opponentName} from '../mirror-lineups.ts';
 import {deployed} from '../battle/unit-state.ts';
 import type {Battle} from '../battle/model.ts';
-import {scenery} from '../landscape.ts';
 import {frameMessage,type PlaybackFrame} from '../playback.ts';
 import {COMBAT_TICK_MS} from '../timing.ts';
 import {art,header,lineupExport} from './common.ts';
 import {battleRewards} from './battle-settlement.ts';
+import arenaArt from './pixel/arena.png';
+import wideArenaArt from './pixel/arena-wide.png';
+import './battle.css';
 
 function seconds(battle:Battle){
   return (battle.runtime.tick*COMBAT_TICK_MS/1000).toFixed(1)+' 秒';
 }
 
 export function renderBattle(root:HTMLElement,run:Run,replay:boolean){
-  root.innerHTML=header(run)+'<section class="battle"><div class="battle-title"><div><small class="kicker">第 '+(run.stage+1)+
-    ' 战 / '+encounters.length+'</small><h1>'+opponentName(run)+'</h1></div><span class="round" id="battle-time"></span></div>'+
+  root.innerHTML=header(run)+'<section class="battle"><div class="battle-title"><h1>'+opponentName(run)+'</h1>'+
+    '<span class="round" id="battle-time"></span></div>'+
     '<div class="commanders"><span id="team0"></span><b>VS</b><span id="team1"></span></div>'+
-    '<div class="theatre"><div class="arena-wrap"><canvas id="scenery" aria-hidden="true"></canvas>'+
+    '<div class="theatre"><div class="arena-wrap"><picture class="arena-backdrop" aria-hidden="true">'+
+    '<source media="(min-width: 761px)" srcset="'+wideArenaArt+'"><img src="'+arenaArt+'" alt=""></picture>'+
     '<div id="arena" aria-label="自动战斗场面"></div>'+
     '<p id="arena-notice" role="status">正在载入战斗画面…</p></div>'+
     '<section id="battle-settlement" class="battle-settlement" aria-labelledby="battle-settlement-title" hidden></section></div>'+
     '<aside class="feed" id="battle-feed" aria-live="polite"><b id="phase"></b><span id="message"></span></aside>'+
-    '<div class="controls" id="battle-controls"><button data-act="pause" id="pause"></button><button data-act="step">单步</button>'+
+    '<div class="controls" id="battle-controls"><button class="primary" data-act="pause" id="pause"></button><button data-act="step">单步</button>'+
     '<button data-act="speed" id="speed"></button><button data-act="log">战报</button>'+
     '<button data-act="skip">'+(replay?'结束回看':'快速结算')+'</button></div></section>';
-  scenery(root.querySelector('#scenery')!,'guard');
   return root.querySelector<HTMLElement>('#arena')!;
 }
 

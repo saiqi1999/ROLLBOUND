@@ -3,7 +3,7 @@ import {scaledHealth} from '../health.ts';
 import {magicTags} from '../magic-tags.ts';
 import type {ShopEvent,ShopFrame,ShopSlot,ShopSpinResult,WheelStats} from '../shop/model.ts';
 import {WHEEL_WIDTH} from '../shop/wheel.ts';
-import {art,heart,spellArt,tagBadge} from './common.ts';
+import {art,heart,spellArt,sword,tagBadge} from './common.ts';
 
 const stopTimes=[600,710,820,930];
 const columns=Array.from({length:WHEEL_WIDTH},(_,column)=>
@@ -27,9 +27,9 @@ function statStrip(kind:Kind,stats:WheelStats){
   const width=(attack.length+health.length)*.66+1.9;
   return '<span class="wheel-stats" aria-hidden="true" style="--stat-width:'+width+'">'+
     '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'">'+
-    '<span class="wheel-stat-icon">⚔︎</span><b>'+attack+'</b></span>'+
+    sword+'<b>'+attack+'</b></span>'+
     '<span class="wheel-health'+(stats.health>unit.hp?' increased':'')+'">'+
-    '<span class="wheel-stat-icon">'+heart+'</span><b>'+health+'</b></span></span>';
+    heart+'<b>'+health+'</b></span></span>';
 }
 
 function unitPortrait(kind:Kind,animate:boolean){

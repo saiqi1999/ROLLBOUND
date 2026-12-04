@@ -2,10 +2,12 @@ import {encounters,races,unitRaces,type Kind,type SpellKind} from '../data.ts';
 import type {Run} from '../engine.ts';
 import {magicTags,type TagId} from '../magic-tags.ts';
 import {lineupLogging} from '../lineup-client.ts';
+import wordmark from './pixel/wordmark.png';
 
 const base=import.meta.env.BASE_URL;
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-export const heart='♥';
+export const sword='<i class="stat-icon sword-icon" aria-hidden="true"></i>';
+export const heart='<i class="stat-icon heart-icon" aria-hidden="true"></i>';
 export const coin='<i class="coin" aria-hidden="true"></i>';
 export function art(kind:Kind,cls='',animate=true){
   const portrait=animate&&!reducedMotion.matches?kind+'-portrait':kind;
@@ -33,20 +35,15 @@ export function unitTags(kind:Kind,temporary=false){
 }
 
 export function header(run:Run,view:'route'|'shop'='route'){
-  const brand='<div class="brand"><span class="brandmark" aria-hidden="true">◆</span><div><strong>ROLLBOUND</strong>'+
-    '<small>轮盘战记</small></div></div>';
-  const rules='<button class="quiet iconbtn" data-act="rules" aria-label="玩法说明">?</button>';
+  const brand='<img class="wordmark" src="'+wordmark+'" alt="ROLLBOUND">';
+  const round='第 '+(run.stage+1)+' / '+encounters.length;
+  const rules='<button type="button" class="iconbtn" data-act="rules" aria-label="玩法说明">?</button>';
   if(view==='shop'){
-    return '<header class="shop-header"><button type="button" class="shop-roster-button quiet" data-act="roster"'+
+    return '<header class="screen-header"><button type="button" class="shop-roster-button" data-act="roster"'+
       ' aria-haspopup="dialog">阵容 <span id="roster-count">'+run.roster.length+'</span></button>'+
-      '<div class="shop-title"><strong>ROLLBOUND</strong><small>第 '+(run.stage+1)+' / '+encounters.length+' 轮</small></div>'+
+      '<div class="shop-title">'+brand+'<small>'+round+' 轮</small></div>'+
       '<div class="shop-hud"><span class="purse">'+coin+'<strong id="shop-gold">'+run.gold+
       '</strong><span class="sr-only">金币</span></span>'+rules+'</div></header>';
   }
-  const route=encounters.map((encounter,index)=>
-    '<span class="'+(index===run.stage?'now':index<run.stage?'past':'')+'" title="'+encounter.name+
-    '"'+(run.stage===index?' aria-current="step"':'')+'><b data-total="'+encounters.length+'">0'+(index+1)+
-    '</b><em>'+encounter.camp+'</em></span>',
-  ).join('');
-  return '<header>'+brand+'<nav aria-label="旅程">'+route+'</nav>'+rules+'</header>';
+  return '<header class="screen-header"><span class="battle-round-index">'+round+' 战</span>'+brand+rules+'</header>';
 }

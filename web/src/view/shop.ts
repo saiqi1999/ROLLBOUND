@@ -5,7 +5,7 @@ import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
 import {unitStats,wheelFrame,type UnitInstance} from '../shop/model.ts';
 import {canSpin,spinCost} from '../shop/rules.ts';
-import {art,coin,header,heart,lineupExport,spellArt,tagArt,tagBadge} from './common.ts';
+import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from './common.ts';
 import {renderReels} from './reels.ts';
 import './shop.css';
 
@@ -13,7 +13,8 @@ function rosterButton(kind:Kind,attack:number,health:number,count:number,id?:str
   const shownHealth=scaledHealth(health);
   return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
     '"'+(id?' data-unit-id="'+id+'"':'')+'>'+art(kind)+'<span>'+units[kind].name+
-    '<small>⚔ '+attack+'　'+heart+' '+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
+    '<small><span class="sr-only">攻击 </span>'+sword+attack+'　<span class="sr-only">生命 </span>'+
+    heart+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
     (count>1?'<b>×'+count+'</b>':'')+(tag?tagBadge(tag):'')+'</button>';
 }
 
@@ -58,13 +59,13 @@ function spellInventory(run:Run){
 function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
   details:string,disabled:boolean,count=0){
   const description=title+'，'+price+' 金币'+(count?'，持有 '+count+' 枚':'');
-  return '<article class="hand-card'+(disabled?'':' offer-ready')+'" data-card-type="'+kind+'">'+
+  return '<article class="hand-card" data-card-type="'+kind+'">'+
     '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
     '" aria-describedby="hand-help"'+(disabled?' disabled':'')+'>'+
     '<span class="hand-price offer-cost">'+coin+price+'</span>'+
     '<span class="hand-portrait">'+portrait+'</span><strong class="hand-name">'+title+'</strong>'+
     '<span class="hand-caption">'+caption+'</span></button>'+
-    '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情">ⓘ</button></article>';
+    '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"><span aria-hidden="true">i</span></button></article>';
 }
 
 function paintHand(root:HTMLElement,run:Run,spinning:boolean){
@@ -86,7 +87,7 @@ function paintHand(root:HTMLElement,run:Run,spinning:boolean){
       spells[offer.spell].grade+' 级法术',action,'data-spell="'+offer.spell+'"',disabled);
     const kind=offer.kinds[0],unit=units[kind];
     return handCard(offer.title,'unit',offer.price,art(kind),
-      '<span>⚔ '+unit.atk+'</span><span class="offer-health">'+heart+' '+scaledHealth(unit.hp)+'</span>',
+      '<span>'+sword+unit.atk+'</span><span class="offer-health">'+heart+scaledHealth(unit.hp)+'</span>',
       action,'data-kind="'+kind+'"',disabled);
   });
   hand.innerHTML=[...offers,...tags].join('')||'<p class="hand-empty">刷新可补充商品。</p>';

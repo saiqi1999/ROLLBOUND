@@ -54,11 +54,12 @@ export function paintBattleSettlement(root:HTMLElement,run:Run){
   const settlement=root.querySelector<HTMLElement>('#battle-settlement')!;
   const title=run.results.at(-1)!;
   const action=run.phase==='verdict'?'battle-verdict':'advance';
-  settlement.innerHTML='<h2 class="battle-settlement-title" id="battle-settlement-title" tabindex="-1">'+title+'</h2>'+
+  settlement.innerHTML='<div class="battle-result-card">'+
+    '<h2 class="battle-settlement-title" id="battle-settlement-title" tabindex="-1">'+title+'</h2>'+
     '<div class="battle-settlement-actions"><button type="button" data-act="replay"'+(run.history.length?'':' disabled')+'>回看对局</button>'+
     '<button type="button" class="gold" data-act="'+action+'">继续</button></div>'+
     '<button type="button" class="battle-stat-toggle" aria-expanded="false" aria-controls="battle-statistics">'+
-    '<span>战斗统计</span><i aria-hidden="true"></i></button>'+battleRewards(run)+
+    '<span>战斗统计</span><i aria-hidden="true"></i></button>'+battleRewards(run)+'</div>'+
     '<section class="battle-statistics" id="battle-statistics" aria-label="战斗统计" hidden>'+
     '<div class="battle-stat-tabs" role="tablist" aria-label="统计指标">'+metrics.map(({key,label},index)=>
       '<button type="button" role="tab" id="battle-stat-'+key+'" aria-controls="battle-stat-comparison"'+
