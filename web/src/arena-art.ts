@@ -1,4 +1,5 @@
 import {arenaSprites} from '../.generated/arena-sprites.ts';
+export {arenaHeadRows} from '../.generated/arena-sprites.ts';
 
 function copyToCanvas(source:ImageBitmap|HTMLImageElement){
   const canvas=document.createElement('canvas');

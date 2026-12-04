@@ -87,9 +87,24 @@ function animatedPortrait(frames,restMs){
 
 const manifest={};
 const battleSheets={};
+const arenaHeadRows={};
 async function writeBattleSheet(key,bytes){
   battleSheets[key]=bytes.toString('base64');
   await writeFile(path.join(dest,key+'.png'),bytes);
+}
+
+function headRow(sheet,frameWidth){
+  const margin=Math.floor(frameWidth/3);
+  for(let y=0;y<sheet.height;y++){
+    for(let start=0;start<sheet.width;start+=frameWidth){
+      let opaque=0;
+      for(let x=start+margin;x<start+frameWidth-margin;x++){
+        opaque=sheet.data[(y*sheet.width+x)*4+3]>127?opaque+1:0;
+        if(opaque>=4)return y;
+      }
+    }
+  }
+  return 32;
 }
 
 for(const [order,[id,name]] of Object.entries(names).entries()){
@@ -106,6 +121,8 @@ for(const [order,[id,name]] of Object.entries(names).entries()){
     for(let i=0;i<count;i++)PNG.bitblt(src,sheet,100*i+10,6,80,64,i*frame,0);
     await writeBattleSheet(id+'-'+move,PNG.sync.write(sheet));
     manifest[id][move]=count;
+    // Use one head position across the idle and walking frames.
+    if(move==='idle'||move==='walk')arenaHeadRows[id]=Math.min(arenaHeadRows[id]??sheet.height,headRow(sheet,frame));
     if(move==='idle'){
       const height=id==='lancer'||id==='felSquire'?44:36;
       const left=id==='felKnight'||id==='tauren'?35:id==='greatswordSkeleton'?24:30;
@@ -166,4 +183,6 @@ for(let y=0;y<7;y++){
 }
 await writeFile(path.join(dest,'spell-recruit.png'),PNG.sync.write(recruitBadge));
 await writeFile(path.join(dest,'frames.json'),JSON.stringify(manifest));
-await writeFile(path.join(bundled,'arena-sprites.ts'),'export const arenaSprites: Record<string,string> = '+JSON.stringify(battleSheets)+';\n');
+await writeFile(path.join(bundled,'arena-sprites.ts'),
+  'export const arenaSprites: Record<string,string> = '+JSON.stringify(battleSheets)+';\n'+
+  'export const arenaHeadRows: Record<string,number> = '+JSON.stringify(arenaHeadRows)+';\n');

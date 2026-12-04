@@ -499,7 +499,9 @@ app.addEventListener('click',event=>{
       if(refreshShop(run)){
         const keepFocus=document.activeElement===button;
         save();
-        render();
+        clearShopHand();
+        paintShopControls(app,run);
+        paintSpinSummary(app,run);
         if(keepFocus)app.querySelector<HTMLElement>('[data-act="refresh"]:enabled,.hand-face:enabled')?.focus({preventScroll:true});
       }
       break;

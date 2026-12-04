@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {ATTACK_MS,COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from './timing.ts';
-import {decodeArenaSprite} from './arena-art.ts';
+import {arenaHeadRows,decodeArenaSprite} from './arena-art.ts';
 import {actorFeedback,type ActorFeedback,type ActorEffect,type PlaybackFrame} from './playback.ts';
 import {COMBAT,type Point} from './battle/model.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
@@ -10,6 +10,9 @@ const actions=['idle','walk','attack','death'] as const;
 const effectStills={empower:1,fireball:0} as const;
 const missingSprite=['ally-marker','enemy-marker'] as const;
 const spriteFrame={frameWidth:80,frameHeight:64};
+const footRow=54;
+const spriteOffset=3;
+const fallbackHeadRow=32;
 
 const baseWidth=30;
 const baseHeight=12;
@@ -18,6 +21,7 @@ const baseTextureWidth=baseWidth+2*baseMargin;
 const UNIT_VISUAL_SCALE=1.5;
 const HEALTH_PIPS=6;
 const HEALTH_BAR_DEPTH=10000;
+const SHIELD_BAR_SPACE=5;
 const teamBases=[
   {
     texture:'ally-base',
@@ -77,6 +81,7 @@ class Stage extends Phaser.Scene {
   views=new Map<string,ActorView>();
   stillEffects:Phaser.GameObjects.GameObject[]=[];
   private readonly kinds:Set<Kind>;
+  private readonly highestHeadRow:number;
 
   onReady:()=>void;
 
@@ -85,6 +90,7 @@ class Stage extends Phaser.Scene {
     this.kinds=new Set(battle.units.map(unit=>unit.kind));
     if(this.kinds.has('armoredSkeleton'))this.kinds.add('page');
     if(this.kinds.has('tauren'))for(const kind of orcKinds)this.kinds.add(kind);
+    this.highestHeadRow=Math.min(fallbackHeadRow,...Array.from(this.kinds,kind=>arenaHeadRows[kind]??fallbackHeadRow));
     this.onReady=onReady;
   }
 
@@ -148,14 +154,15 @@ class Stage extends Phaser.Scene {
     const animate=!playing.paused&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scale=UNIT_VISUAL_SCALE*Math.max(.75,Math.min(width/370,height/205,2.2));
     const xInset=Math.round(14*UNIT_VISUAL_SCALE);
-    const topInset=Math.max(25,Math.round(22*scale));
-    const bottomInset=Math.max(28,Math.round(17*scale));
     const unitSpacing=(width-xInset*2)*COMBAT.separation/COMBAT.width;
     const baseScaleX=Math.min(scale,Math.max(.65,unitSpacing/baseWidth));
     const pipGap=width<600?1:2;
     const pipWidth=Math.max(2,Math.min(Math.round(3*scale),Math.floor((unitSpacing-3-(HEALTH_PIPS-1)*pipGap)/HEALTH_PIPS)));
     const pipHeight=Math.max(4,Math.min(8,Math.round(4*scale)));
-    const barY=Math.round(9*scale)+4;
+    const barPadding=pipHeight+SHIELD_BAR_SPACE+Math.max(3,Math.round(2*scale));
+    const barOffset=(head:number)=>spriteOffset+Math.floor((head-footRow)*scale)-barPadding;
+    const topInset=Math.max(25,2-barOffset(this.highestHeadRow));
+    const bottomInset=Math.max(22,Math.round(8*scale));
     const cues=actorFeedback(frame?.moments??[]);
     const project=(position:Point)=>({
       x:xInset+(width-2*xInset)*position.x/COMBAT.width,
@@ -190,6 +197,7 @@ class Stage extends Phaser.Scene {
       ground.setScale(baseScaleX,scale);
 
       const health=maxHealth(unit);
+      const barY=barOffset(arenaHeadRows[unit.kind]??fallbackHeadRow);
       const healthKey=[unit.hp,health,unit.shield,pipWidth,pipHeight,pipGap,barY].join('/');
       if(view.healthKey!==healthKey){
         this.drawHealthBar(view.healthBar,unit.hp,health,unit.shield,pipWidth,pipHeight,pipGap,barY);
@@ -298,7 +306,7 @@ class Stage extends Phaser.Scene {
 
   createActor(unit:Unit,x:number,y:number){
     const ground=this.add.image(0,1,teamBases[unit.side].texture);
-    const sprite=this.add.sprite(0,3,...this.idleFrame(unit)).setOrigin(.5,54/64);
+    const sprite=this.add.sprite(0,spriteOffset,...this.idleFrame(unit)).setOrigin(.5,footRow/spriteFrame.frameHeight);
     const healthBar=this.add.graphics().setPosition(x,y).setDepth(HEALTH_BAR_DEPTH+y);
     const root=this.add.container(x,y,[ground,sprite]).setDepth(y);
     const view:ActorView={root,sprite,ground,healthBar,unit,goal:{x,y},walking:false};
