@@ -9,7 +9,7 @@ import {
 import {activateDeathEffects} from '../death-effects.ts';
 import type {Run} from '../engine.ts';
 import {pick,rng,type RandomState} from '../battle/random.ts';
-import {addTag,cornerSlots,magicTags,tagIds} from '../magic-tags.ts';
+import {addTag,cornerSlots,magicTags,tagCount,tagIds,type TagId} from '../magic-tags.ts';
 import {
   grantGrowth,unitStats,wheelFrame,type ShopEvent,type ShopSlot,type ShopState,
   type PendingRecruit,type SpellInstance,type UnitGrowth,type UnitInstance,
@@ -26,6 +26,7 @@ function previewRandom(seed:number,stage:number,salt=0){
 
 const grades=[1,2,3,4] as const;
 const kindsByGrade=grades.map(grade=>shopKinds.filter(kind=>unitGrade(kind)===grade));
+const lowestUnitPrices=kindsByGrade.map(kinds=>Math.min(...kinds.map(kind=>unitOffer(kind).price)));
 const mixedByGrade=grades.map(grade=>({
   spells:spellKinds.filter(kind=>spells[kind].grade===grade),
   tags:tagIds.filter(tag=>magicTags[tag].grade===grade),
@@ -33,13 +34,14 @@ const mixedByGrade=grades.map(grade=>({
 const higherGradeOrcs=orcKinds.filter(kind=>unitGrade(kind)>=ORC_SUMMON_MIN_GRADE);
 const gradeOdds=[
   [75,25,0,0],
-  [60,30,10,0],
-  [45,35,18,2],
+  [65,35,0,0],
+  [55,45,0,0],
   [35,35,24,6],
   [33,31,24,12],
   [30,27,25,18],
   [25,25,25,25],
 ] as const;
+const shopGradeOdds=(stage:number)=>gradeOdds[stage]??gradeOdds[gradeOdds.length-1];
 
 function drawGradeIndex(odds:readonly number[],random:RandomState){
   let roll=rng(random)*100;
@@ -50,20 +52,40 @@ function drawGradeIndex(odds:readonly number[],random:RandomState){
   return odds.length-1;
 }
 
-export function shopOffers(seed:number,stage:number,refreshes=0){
+export function shopOffers(seed:number,stage:number,refreshes=0,keptOffers:readonly (Offer|undefined)[]=[]){
   const random=shelfRandom(seed,stage,refreshes);
-  const odds=gradeOdds[stage]??gradeOdds[gradeOdds.length-1];
-  const pools=kindsByGrade.map(kinds=>[...kinds]);
+  const odds=shopGradeOdds(stage);
+  const keptKinds=new Set(keptOffers.flatMap(offer=>offer?.type==='unit'?[offer.kinds[0]]:[]));
+  const pools=kindsByGrade.map(kinds=>kinds.filter(kind=>!keptKinds.has(kind)));
   const offers:Offer[]=[];
   for(let slot=0;slot<3;slot++){
+    const kept=keptOffers[slot];
+    if(kept){
+      offers.push(kept);
+      continue;
+    }
     const pool=pools[drawGradeIndex(odds,random)];
     const [kind]=pool.splice(Math.floor(rng(random)*pool.length),1);
     offers.push(unitOffer(kind));
   }
   const mixed=mixedByGrade[drawGradeIndex(odds,random)];
   const drawSpell=mixed.spells.length>0&&(mixed.tags.length===0||rng(random)<.5);
-  offers.push(drawSpell?spellOffer(pick(mixed.spells,random)):tagOffer(pick(mixed.tags,random)));
+  offers.push(keptOffers[3]??(drawSpell?spellOffer(pick(mixed.spells,random)):tagOffer(pick(mixed.tags,random))));
   return offers;
+}
+
+function offerGrade(offer:Offer){
+  if(offer.type==='unit')return unitGrade(offer.kinds[0]);
+  if(offer.type==='spell')return spells[offer.spell].grade;
+  return magicTags[offer.tag].grade;
+}
+
+export function updateSavedShopOffers(run:Run){
+  if(run.phase!=='shop')return;
+  const {offers,refreshes}=run.shop;
+  const odds=shopGradeOdds(run.stage);
+  const keptOffers=offers.map(offer=>offer.sold||odds[offerGrade(offer)-1]>0?offer:undefined);
+  if(keptOffers.includes(undefined))run.shop.offers=shopOffers(run.seed,run.stage,refreshes,keptOffers);
 }
 
 export function createShop(seed:number,stage:number,roster:UnitInstance[]=[]):ShopState{
@@ -139,6 +161,19 @@ export function detachShopUnit(run:Run,id:string){
 export const spinCost=(paidSpins:number)=>1+Math.floor(paidSpins/2);
 export const canSpin=(run:Run)=>run.phase==='shop'&&run.gold>=spinCost(run.shop.paidSpins)&&
   (run.roster.length+run.spells.length>0||run.pendingRecruits.some(unit=>!unit.atRoundEnd));
+
+export function hasShopAction(run:Run){
+  if(run.phase!=='shop')return false;
+  const goldAfterRefresh=run.gold-REFRESH_COST;
+  if(canSpin(run)||shopGradeOdds(run.stage).some((weight,grade)=>
+    weight>0&&goldAfterRefresh>=lowestUnitPrices[grade]))return true;
+
+  const boardUnits=run.roster.filter(unit=>run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===unit.id));
+  const canTag=(tag:TagId)=>boardUnits.some(unit=>unit.tag!==tag);
+  return run.shop.offers.some(offer=>!offer.sold&&run.gold>=offer.price&&
+    (offer.type!=='tag'||canTag(offer.tag)))||
+    tagIds.some(tag=>tagCount(run.tagInventory,tag)>0&&canTag(tag));
+}
 
 export function joinPendingRecruits(run:Run,timing:'spin'|'roundEnd'='spin'){
   const joined:UnitInstance[]=[];

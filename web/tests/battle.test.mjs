@@ -5,7 +5,7 @@ import {advance,beginVerdict,canStartBattle,commitBattleWindow,newRun,settleVerd
 import {addTag,magicTags,tagCount,tagIds} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
-import {buy,recruit,refreshShop,resolveSpin,shopOffers,spinCost} from '../src/shop/rules.ts';
+import {buy,hasShopAction,recruit,refreshShop,resolveSpin,shopOffers,spinCost} from '../src/shop/rules.ts';
 import {applyMagicTag} from '../src/shop/tags.ts';
 import {drawShopBoard,neighborSlots} from '../src/shop/wheel.ts';
 
@@ -55,7 +55,7 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
 
 test('each shop slot draws a grade with the odds for the current round',()=>{
   const expectedOdds=[
-    [75,25,0,0],[60,30,10,0],[45,35,18,2],[35,35,24,6],
+    [75,25,0,0],[65,35,0,0],[55,45,0,0],[35,35,24,6],
     [33,31,24,12],[30,27,25,18],[25,25,25,25],
   ];
   const samples=2048,seen=new Set();
@@ -86,6 +86,37 @@ test('each shop slot draws a grade with the odds for the current round',()=>{
     }
   }
   assert.deepEqual([...seen].sort(),[...shopKinds].sort());
+});
+
+test('the fight cue waits for affordable shop actions and usable tags',()=>{
+  const run=newRun(78);
+  run.shop.offers=[unitOffer('soldier')];
+  assert.ok(buy(run,0));
+  run.shop.offers=[unitOffer('lancer'),tagOffer('growth')];
+  run.shop.paidSpins=4;
+  run.gold=1;
+  assert.equal(hasShopAction(run),false);
+
+  run.shop.offers.push(unitOffer('page'));
+  assert.ok(hasShopAction(run));
+  run.shop.offers.pop();
+  run.gold=2;
+  assert.ok(hasShopAction(run));
+
+  run.gold=1;
+  run.shop.paidSpins=0;
+  assert.ok(hasShopAction(run));
+
+  run.gold=0;
+  addTag(run.tagInventory,'corner');
+  assert.ok(hasShopAction(run));
+  assert.ok(applyMagicTag(run,run.roster[0].id,'corner').ok);
+  addTag(run.tagInventory,'corner');
+  assert.equal(hasShopAction(run),false);
+  addTag(run.tagInventory,'center');
+  assert.ok(hasShopAction(run));
+  run.shop.board.fill(null);
+  assert.equal(hasShopAction(run),false);
 });
 
 test('the undead Orc forms can be purchased one grade above their living forms',()=>{
@@ -959,10 +990,31 @@ test('v6 saves merge retired corner tags and refresh tag offers and displayed sn
 test('an unbought rider offer in an existing save uses the updated price',t=>{
   mockStorage(t);
   const run=newRun(69);
+  run.stage=3;
   run.shop.offers=[{...unitOffer('orcRider'),price:6}];
   assert.ok(saveRun(run));
   const loaded=loadRun();
   assert.equal(loaded.shop.offers[0].price,9);
   assert.ok(buy(loaded,0));
   assert.equal(loaded.gold,11);
+});
+
+test('an early saved shop replaces only unbought cards with newly unavailable grades',t=>{
+  mockStorage(t);
+  const run=newRun(69);
+  run.stage=2;
+  run.shop.refreshes=2;
+  run.shop.offers=[unitOffer('guard'),unitOffer('soldier'),unitOffer('wizard'),spellOffer('summonOrc')];
+  assert.ok(buy(run,0));
+  assert.ok(saveRun(run));
+
+  const loaded=loadRun();
+  const {offers}=loaded.shop;
+  assert.deepEqual(offers.slice(0,2),run.shop.offers.slice(0,2));
+  assert.ok(unitGrade(offers[2].kinds[0])<=2);
+  assert.equal(new Set(offers.slice(0,3).map(offer=>offer.kinds[0])).size,3);
+  assert.ok((offers[3].type==='spell'?spells[offers[3].spell].grade:magicTags[offers[3].tag].grade)<=2);
+  assert.equal(loaded.gold,run.gold);
+  assert.equal(loaded.shop.refreshes,run.shop.refreshes);
+  assert.deepEqual(loaded.roster,run.roster);
 });

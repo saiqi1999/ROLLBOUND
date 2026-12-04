@@ -4,7 +4,7 @@ import {scaledHealth} from '../health.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
 import {unitStats,wheelFrame,type UnitInstance} from '../shop/model.ts';
-import {canSpin,spinCost} from '../shop/rules.ts';
+import {canSpin,hasShopAction,spinCost} from '../shop/rules.ts';
 import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from './common.ts';
 import {renderReels} from './reels.ts';
 import './shop.css';
@@ -118,7 +118,7 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   const fight=root.querySelector<HTMLButtonElement>('[data-act="fight"]')!;
   fight.disabled=spinning||!ready;
   fight.hidden=stranded;
-  fight.classList.toggle('fight-cued',run.gold===0&&!fight.disabled);
+  fight.classList.toggle('fight-cued',!fight.disabled&&!hasShopAction(run));
   fight.innerHTML='<span>开战</span><small>'+(ready?'第 '+(run.stage+1)+' 战':'先招募单位')+'</small>';
   const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
   reset.hidden=!stranded;

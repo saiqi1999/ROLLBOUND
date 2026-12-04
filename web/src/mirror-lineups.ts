@@ -2,7 +2,7 @@ import {BATTLE_RULESET,FIELD_LIMIT} from './battle/model.ts';
 import {encounters} from './data.ts';
 import {isLineup,type Lineup} from './lineup-log.ts';
 
-export const mirrorRounds=[4,5,6,7] as const;
+export const mirrorRounds=[1,2,3,4,5,6,7] as const;
 export const LEGACY_MIRROR_RULESET=4;
 type MirrorRound=(typeof mirrorRounds)[number];
 export type MirrorBundle={ruleset:number;rounds:Partial<Record<MirrorRound,Lineup>>};
