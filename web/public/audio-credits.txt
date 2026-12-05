@@ -1,6 +1,6 @@
 ROLLBOUND audio
 
-All source files below were released under CC0 1.0.
+Third-party source files below were released under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
 
 Music
@@ -20,10 +20,13 @@ Effects
   https://opengameart.org/content/mechanical-sounds
 - S09 confirmation_001.ogg, Kenney
   https://opengameart.org/content/interface-sounds
-- S11 sfx_damage_hit3.wav and S13 sfx_sounds_powerup13.wav, Juhani Junkala (SubspaceAudio)
+- S13 sfx_sounds_powerup13.wav, Juhani Junkala (SubspaceAudio)
   https://opengameart.org/content/512-sound-effects-8-bit-style
-- S14 jingles_NES00.ogg and S15 jingles_NES11.ogg, Kenney
+- S15 jingles_NES11.ogg, Kenney
   https://opengameart.org/content/85-short-music-jingles
+
+The victory fanfare and the blade, heavy, arrow, magic, and armor impact
+variants were synthesized for ROLLBOUND.
 
 Music uses the complete tracks with playback gain and MP3 encoding adjusted.
 Effect clips were trimmed and gathered into a single PCM file.

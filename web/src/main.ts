@@ -1,6 +1,6 @@
 import './style.css';
-import {playBattleSounds} from './audio/battle-sounds.ts';
-import {bindGameAudio,playSound,stopEffects} from './audio/mixer.ts';
+import {battleSoundCues} from './audio/battle-sounds.ts';
+import {bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
@@ -312,7 +312,7 @@ function tick(){
       const before=currentState();
       frameIndex++;
       paint();
-      playBattleSounds(before,currentFrame()!);
+      for(const {sound,gain} of battleSoundCues(before,currentFrame()!,effectVoiceLimit))playSound(sound,{gain});
       schedule(true);
       return;
     }

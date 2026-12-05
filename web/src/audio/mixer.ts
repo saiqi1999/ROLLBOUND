@@ -1,5 +1,5 @@
 import effects from './assets/effects.wav?url';
-import {effectSampleRate,effectSlices} from './effect-slices.ts';
+import {effectSampleRate,effectSlices,type EffectSound} from './effect-slices.ts';
 import {createMusicPlayer} from './music.ts';
 
 export const volumeGroups={
@@ -11,14 +11,14 @@ export const volumeGroups={
 
 type VolumeGroup=keyof typeof volumeGroups;
 type EffectGroup=Exclude<VolumeGroup,'music'>;
-type Sound=keyof typeof effectSlices;
 type SoundOptions={gain?:number;rate?:number;signal?:AbortSignal};
 type Voice={source:AudioBufferSourceNode;group:EffectGroup;priority:number};
 type SoundMix={group:EffectGroup;level:number;priority?:number};
+type VariantHistory={remaining:number[];last?:number};
 
 const volumesKey='rollbound.audio.volumes.v1';
 const groups=Object.keys(volumeGroups) as VolumeGroup[];
-const soundMix:Record<Sound,SoundMix>={
+const soundMix:Record<EffectSound,SoundMix>={
   confirm:{group:'actions',level:.38},
   pickup:{group:'actions',level:.55},
   place:{group:'actions',level:.88,priority:1},
@@ -29,7 +29,11 @@ const soundMix:Record<Sound,SoundMix>={
   stop:{group:'reels',level:.80,priority:1},
   link:{group:'reels',level:.87,priority:1},
   fight:{group:'battle',level:.78,priority:2},
-  hit:{group:'battle',level:.55,priority:1},
+  hitBlade:{group:'battle',level:.56,priority:1},
+  hitHeavy:{group:'battle',level:.61,priority:1},
+  hitArrow:{group:'battle',level:.50,priority:1},
+  hitMagic:{group:'battle',level:.55,priority:1},
+  hitArmor:{group:'battle',level:.54,priority:1},
   shield:{group:'battle',level:.82,priority:2},
   summon:{group:'battle',level:.85,priority:2},
   win:{group:'battle',level:.88,priority:3},
@@ -39,6 +43,7 @@ const soundMix:Record<Sound,SoundMix>={
 
 export const effectVoiceLimit=3;
 const voices=new Set<Voice>();
+const variants=new Map<EffectSound,VariantHistory>();
 
 function clampVolume(value:number){return Math.max(0,Math.min(100,Math.round(value)));}
 
@@ -168,7 +173,24 @@ export function stopEffects(group?:EffectGroup){
   }
 }
 
-export function playSound(sound:Sound,options:SoundOptions={}){
+function effectSlice(sound:EffectSound){
+  const clips=effectSlices[sound];
+  if(clips.length===1)return clips[0];
+  let history=variants.get(sound);
+  if(!history){
+    history={remaining:[]};
+    variants.set(sound,history);
+  }
+  if(history.remaining.length===0)history.remaining=clips.map((_,index)=>index);
+  // Use every variant once per shuffle and avoid repeats across shuffles.
+  const previous=history.remaining.indexOf(history.last??-1);
+  const choice=Math.floor(Math.random()*(history.remaining.length-Number(previous>=0)));
+  const [index]=history.remaining.splice(previous>=0&&choice>=previous?choice+1:choice,1);
+  history.last=index;
+  return clips[index];
+}
+
+export function playSound(sound:EffectSound,options:SoundOptions={}){
   const {group,level,priority=0}=soundMix[sound];
   if(!context||!buses||!effectBuffer||!isAudioReady()||!volumes[group]||
     document.hidden||options.signal?.aborted)return;
@@ -194,7 +216,7 @@ export function playSound(sound:Sound,options:SoundOptions={}){
     source.disconnect();
     gain.disconnect();
   };
-  const [offset,length]=effectSlices[sound];
+  const [offset,length]=effectSlice(sound);
   source.start(0,offset/effectSampleRate,length/effectSampleRate);
   voices.add(voice);
 }
