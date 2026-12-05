@@ -68,7 +68,28 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
     '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"><span aria-hidden="true">i</span></button></article>';
 }
 
-function paintHand(root:HTMLElement,run:Run){
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function dealOffers(hand:HTMLElement){
+  if(reducedMotion.matches||typeof hand.animate!=='function')return;
+  const bounds=hand.getBoundingClientRect();
+  const center=bounds.left+bounds.width/2;
+  const cards=[...hand.querySelectorAll<HTMLElement>('.hand-card:not([data-card-type="held-tag"])')];
+  const offsets=cards.map(card=>{
+    const rect=card.getBoundingClientRect();
+    return center-rect.left-rect.width/2;
+  });
+  cards.forEach((card,index)=>{
+    const offset=offsets[index];
+    card.animate([
+      {transform:'translateX('+offset+'px) scale(.90)',opacity:.24},
+      {transform:'translateX('+(-offset*.06)+'px) scale(1.02)',opacity:1,offset:.83},
+      {transform:'translateX(0) scale(1)',opacity:1},
+    ],{duration:185,easing:'cubic-bezier(.23,.74,.31,1)'});
+  });
+}
+
+function paintHand(root:HTMLElement,run:Run,deal:boolean){
   const hand=root.querySelector<HTMLElement>('#shop-hand')!;
   const tags=tagIds.flatMap(tag=>{
     const count=tagCount(run.tagInventory,tag);
@@ -93,6 +114,7 @@ function paintHand(root:HTMLElement,run:Run){
   hand.toggleAttribute('data-stacked',cards.length>4);
   hand.style.setProperty('--hand-steps',String(cards.length-1));
   hand.innerHTML=cards.join('')||'<p class="hand-empty">刷新可补充商品。</p>';
+  if(deal)dealOffers(hand);
   const hasTags=tags.length>0||run.shop.offers.some(offer=>offer.type==='tag'&&!offer.sold);
   root.querySelector('#hand-help')!.textContent=hasTags?'标签拖向棋子 · 其余拖进轮盘':'拖商品到轮盘购买';
 }
@@ -105,12 +127,13 @@ export function shopRoster(run:Run){
     (roundEnd?'<p class="muted">'+roundEnd+' 名复制将在回合结束时入队。</p>':'')+spellInventory(run)+lineupExport;
 }
 
-export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
+export function paintShopControls(root:HTMLElement,run:Run,mode:'normal'|'spinning'|'deal'='normal'){
+  const spinning=mode==='spinning';
   root.querySelector('#shop-gold')!.textContent=String(run.gold);
   root.querySelector<HTMLButtonElement>('[data-act="refresh"]')!.disabled=spinning||run.gold<REFRESH_COST;
   if(spinning){
     for(const face of root.querySelectorAll<HTMLButtonElement>('.hand-face'))face.disabled=true;
-  }else paintHand(root,run);
+  }else paintHand(root,run,mode==='deal');
 
   const count=run.roster.length;
   const ready=canStartBattle(run);
@@ -187,6 +210,6 @@ export function renderShop(root:HTMLElement,run:Run){
     '<details id="spin-summary" hidden><summary>停盘记录</summary><ol></ol></details></div></section>';
   paintShopBoard(root,run);
   paintShopOpponent(root,run);
-  paintShopControls(root,run);
+  paintShopControls(root,run,'deal');
   paintSpinSummary(root,run);
 }

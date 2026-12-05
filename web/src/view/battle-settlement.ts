@@ -1,6 +1,7 @@
 import {unitRaces,units,type Kind} from '../data.ts';
 import {playSound} from '../audio/mixer.ts';
 import {earnedRemovalMarker,type Run} from '../engine.ts';
+import {expeditionProgress} from '../expedition.ts';
 import {computeSettlement} from '../battle/settlement-client.ts';
 import type {Battle} from '../battle/model.ts';
 import {rebuildBattleStatistics,type summarizeBattleStatistics,type UnitBattleStats} from '../battle/statistics.ts';
@@ -8,6 +9,7 @@ import {currentAttack,maxHealth} from '../battle/unit-state.ts';
 import {magicTags,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {afterNextPaint,yieldToBrowser} from '../timing.ts';
 import {art,heart,sword,tagBadge} from './common.ts';
+import {renderExpeditionProgress} from './expedition-progress.ts';
 import './battle-settlement.css';
 
 const views=[
@@ -87,11 +89,14 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
   const history=run.history;
   const settlement=root.querySelector<HTMLElement>('#battle-settlement')!;
   const title=run.results.at(-1)!;
-  const action=run.phase==='verdict'?'battle-verdict':'advance';
-  settlement.innerHTML='<div class="battle-result-card">'+
-    '<h2 class="battle-settlement-title" id="battle-settlement-title" tabindex="-1">'+title+'</h2>'+
+  const {finished,cleared}=expeditionProgress(run.results);
+  const ending=finished?(cleared?'远征通关':'生命耗尽 · 远征结束'):'';
+  settlement.innerHTML='<div class="battle-result-card" data-outcome="'+title+'">'+renderExpeditionProgress(run.results)+
+    '<h2 class="battle-settlement-title" id="battle-settlement-title" tabindex="-1" aria-describedby="expedition-progress'+
+    (ending?' expedition-outcome':'')+'">'+title+'</h2>'+
+    (ending?'<p class="expedition-outcome" id="expedition-outcome">'+ending+'</p>':'')+
     '<div class="battle-settlement-actions"><button type="button" data-act="replay"'+(run.history.length?'':' disabled')+'>回看对局</button>'+
-    '<button type="button" class="gold" data-act="'+action+'">继续</button></div>'+
+    '<button type="button" class="gold" data-act="advance">'+(finished?(cleared?'查看通关阵容':'查看总结'):'继续')+'</button></div>'+
     '<button type="button" class="battle-stat-toggle" aria-expanded="false" aria-controls="battle-statistics">'+
     '<span>战斗统计</span><i aria-hidden="true"></i></button>'+battleRewards(run)+'</div>'+
     '<section class="battle-statistics" id="battle-statistics" aria-label="战斗统计" hidden>'+

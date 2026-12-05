@@ -1,0 +1,77 @@
+.expedition-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.expedition-track {
+  padding: 5px;
+  border: 1px solid #c2ad89;
+  background: #f8e9cb;
+}
+.expedition-hearts {
+  border-color: #c2a393;
+  background: #f3e3d9;
+}
+.expedition-track-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px;
+  margin-bottom: 4px;
+  color: #695038;
+  font-size: .67rem;
+  line-height: 1.15;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.expedition-track-label b {
+  color: #634011;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+.expedition-hearts .expedition-track-label b { color: var(--health); }
+.expedition-track-label b span { color: var(--muted); font-size: .65rem; }
+.expedition-slots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.expedition-hearts .expedition-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.expedition-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  border: 1px solid #cdbda5;
+  background: #eee0c8;
+}
+.expedition-slot::before {
+  content: '';
+  width: 100%;
+  height: 100%;
+  background: url('./pixel/trophy.png') center / calc(100% - 2px) no-repeat;
+  image-rendering: pixelated;
+  filter: grayscale(1);
+  opacity: .27;
+}
+.expedition-hearts .expedition-slot::before { background-image: url('./pixel/expedition-heart.png'); }
+.expedition-slot.filled { border-color: #b79a6e; background: #fff3cf; }
+.expedition-hearts .expedition-slot.filled { border-color: #bd8790; background: #fff0ea; }
+.expedition-slot.filled::before { opacity: 1; filter: none; }
+.expedition-slot[data-change='gain'] { border-color: #975626; background: #ffdc85; }
+.expedition-slot[data-change='loss'] { border-color: #9a5961; background: #e9c9c5; }
+.expedition-slot[data-change='loss']::after {
+  position: absolute;
+  content: '';
+  width: 78%;
+  height: 2px;
+  background: #953a4d;
+  rotate: -45deg;
+}
+.battle-result-card[data-outcome='胜利'] .battle-settlement-title { color: #235e73; }
+.battle-result-card[data-outcome='落败'] .battle-settlement-title { color: #903e43; }
+.expedition-outcome {
+  margin: 0 0 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 800;
+}

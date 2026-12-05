@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {encounters} from '../src/data.ts';
-import {advance,currentAttack,maxHealth,newRun,settleVerdict,startBattle,VERDICT_BULLET_SLOT} from '../src/engine.ts';
+import {advance,currentAttack,maxHealth,newRun,startBattle} from '../src/engine.ts';
+import {EXPEDITION_TROPHIES} from '../src/expedition.ts';
 import {BATTLE_RULESET} from '../src/lineup-log.ts';
 import {isMirrorBundle,LEGACY_MIRROR_RULESET,needsMirrorLineups,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
 import {finishedPlaytestRun,recordPlaytestBattle} from '../src/playtest-run.ts';
@@ -108,46 +109,44 @@ test('playtest capture survives an in-progress save and prepares one report at t
   assert.equal(finishedPlaytestRun(run),undefined);
 });
 
-test('the final victory is eligible before the player clicks through to the run summary',()=>{
-  const run=newRun(12);
-  run.stage=encounters.length-1;
-  recruit(run,'soldier');
-  finishBattle(run,'胜利');
-  assert.equal(run.phase,'result');
-  assert.equal(finishedPlaytestRun(run).battles[0].round,encounters.length);
+test('the seventh trophy records completion on every possible final round',async()=>{
+  const {env}=storage();
+  for(let round=EXPEDITION_TROPHIES;round<=encounters.length;round++){
+    const run=newRun(12);
+    run.stage=round-1;
+    run.results=[...Array(EXPEDITION_TROPHIES-1).fill('胜利'),...Array(round-EXPEDITION_TROPHIES).fill('落败')];
+    recruit(run,'soldier');
+    finishBattle(run,'胜利');
+    assert.equal(run.phase,'result');
+    const report=finishedPlaytestRun(run);
+    assert.equal(report.battles[0].round,round);
+    assert.equal((await receivePlaytestRun(request(withRunId(report,String(round).repeat(32))),env)).status,201);
+  }
 });
 
-test('verdict survivors keep prior losses in the archive and upload only after the run ends',async()=>{
+test('all defeats and draws are preserved when the final heart is spent',async()=>{
   const {env,rows}=storage();
   const run=newRun(32);
   recruit(run,'soldier');
-  finishBattle(run,'落败','verdict');
-  assert.equal(finishedPlaytestRun(run),undefined);
-  run.verdictSlot=0;
-  assert.ok(settleVerdict(run));
-  recordPlaytestBattle(run,timestamp+40);
+  finishBattle(run,'落败','result');
   assert.equal(finishedPlaytestRun(run),undefined);
   advance(run);
-  finishBattle(run,'平局','verdict');
+  finishBattle(run,'平局','result');
   assert.equal(finishedPlaytestRun(run),undefined);
-  run.verdictSlot=VERDICT_BULLET_SLOT;
-  assert.ok(settleVerdict(run));
-  recordPlaytestBattle(run,timestamp+80);
+  advance(run);
+  finishBattle(run,'落败','result');
   const report=finishedPlaytestRun(run);
-  assert.deepEqual(report.battles.map(battle=>[battle.round,battle.result]),[[1,'loss'],[2,'draw']]);
+  assert.deepEqual(report.battles.map(battle=>[battle.round,battle.result]),[[1,'loss'],[2,'draw'],[3,'loss']]);
   assert.equal((await receivePlaytestRun(request(report),env)).status,201);
   assert.deepEqual(JSON.parse(rows.get(runKey(report))),report);
 });
 
-test('a final-round defeat is recorded but waits for the verdict to finish',()=>{
+test('a ninth-round defeat is complete as soon as the result is recorded',()=>{
   const run=newRun(32);
   run.stage=encounters.length-1;
+  run.results=[...Array(EXPEDITION_TROPHIES-1).fill('胜利'),'落败','落败'];
   recruit(run,'soldier');
-  finishBattle(run,'落败','verdict');
-  assert.equal(finishedPlaytestRun(run),undefined);
-  run.verdictSlot=0;
-  assert.ok(settleVerdict(run));
-  recordPlaytestBattle(run,timestamp+100);
+  finishBattle(run,'落败','result');
   assert.equal(finishedPlaytestRun(run).battles[0].result,'loss');
   advance(run);
   assert.equal(run.phase,'end');
@@ -309,11 +308,13 @@ test('empty and partial saved mirror lookups leave missing rounds eligible for a
   assert.equal(needsMirrorLineups(resumed),true);
   assert.equal(saveMissingMirrorLineups(resumed,{...empty,rounds:{2:third,3:third}},3),true);
   assert.deepEqual(resumed.mirrors.rounds,{3:third,4:fourth,5:fifth,6:sixth,7:seventh});
+  assert.equal(needsMirrorLineups(resumed),true);
+  assert.equal(saveMissingMirrorLineups(resumed,{...empty,rounds:{8:sixth,9:seventh}},8),true);
   assert.equal(needsMirrorLineups(resumed),false);
 
   const pastFourth={stage:4,mirrors:structuredClone(empty)};
   saveMissingMirrorLineups(pastFourth,resumed.mirrors,5);
-  assert.deepEqual(pastFourth.mirrors.rounds,{5:fifth,6:sixth,7:seventh});
+  assert.deepEqual(pastFourth.mirrors.rounds,{5:fifth,6:sixth,7:seventh,8:sixth,9:seventh});
 });
 
 test('a saved legacy mirror can join a new battle with scaled health and merge fresh rounds',()=>{

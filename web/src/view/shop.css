@@ -91,9 +91,10 @@
 .wheel-portrait .sprite { scale: 1.5; }
 .reel-strip .cell.unit { grid-template-rows: minmax(0, 1fr); padding-bottom: 18%; }
 .cell.unit > .tag-badge { width: min(24px, 35cqi); height: min(24px, 35cqi); }
-.cell.lit {
-  background: #ffebae;
-  outline: 2px solid #d49728;
+.wheel-board .cell.lit {
+  background: #ffdf87;
+  box-shadow: inset 0 0 0 4px #f6bd48;
+  outline: 2px solid #9a5e20;
   outline-offset: -2px;
 }
 .wheel-stats {

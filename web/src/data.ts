@@ -178,6 +178,16 @@ export const encounters: {name:string; camp:string; units:Kind[]; health:number;
     units:['king','king','armoredSkeleton','armoredSkeleton','orcRider','orcRider','armoredOrc','page','page',
       'orc','orc','bone','bone','bone','bone','bone','orc','orc'],
   },
+  {
+    name:'熔火卫队',camp:'熔火',health:15,attack:6,gold:20,
+    units:['felGuard','felGuard','felKnight','felSquire','felSquire','warlock','flameGolem','flameGolem','tauren',
+      'orcRider','armoredOrc','orc','orc','bone','bone','bone','felGuard','felSquire'],
+  },
+  {
+    name:'古神禁卫',camp:'禁卫',health:18,attack:7,gold:22,
+    units:['flameGolem','flameGolem','felKnight','felKnight','felGuard','felGuard','warlock','warlock','tauren',
+      'templar','lancer','wizard','wizard','medic','bone','bone','archer','archer','felSquire','orcRider'],
+  },
 ];
 export const REFRESH_COST = 1;
 export function unitOffer(kind:Kind):UnitOffer {

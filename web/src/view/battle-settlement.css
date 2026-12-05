@@ -28,10 +28,11 @@
 }
 .battle-result-card {
   flex: none;
-  width: min(100%, clamp(265px, 25vw, 312px));
+  width: min(100%, clamp(278px, 25vw, 312px));
   padding: 10px 13px 7px;
   border: 3px solid var(--ink);
   background: var(--panel);
+  box-shadow: 3px 4px var(--ink);
   pointer-events: auto;
 }
 .battle-settlement-title {

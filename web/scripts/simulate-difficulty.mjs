@@ -1,7 +1,8 @@
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {encounters,REFRESH_COST} from '../src/data.ts';
-import {advance,beginVerdict,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle} from '../src/engine.ts';
+import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle} from '../src/engine.ts';
+import {expeditionProgress} from '../src/expedition.ts';
 import {buy,refreshShop,resolveSpin,spinCost} from '../src/shop/rules.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {applyMagicTag} from '../src/shop/tags.ts';
@@ -53,7 +54,7 @@ function equipBoughtTags(run){
 
 export function spendShopGold(run,{spins=2,maxRefreshes=1,buySpells=true,buyUnits=true,buyTags=false}={}){
   const random={rng:mixSeed(run.seed^Math.imul(run.stage+1,0x7f4a7c15))};
-  const spinCount=Array.isArray(spins)?spins[run.stage]:spins;
+  const spinCount=Array.isArray(spins)?spins[run.stage]??spins.at(-1)??0:spins;
   const reserve=Array.from({length:spinCount},(_,index)=>spinCost(index)).reduce((total,cost)=>total+cost,0);
   while(run.phase==='shop'&&run.gold>reserve){
     const budget=run.gold-reserve;
@@ -74,7 +75,7 @@ export function spendShopGold(run,{spins=2,maxRefreshes=1,buySpells=true,buyUnit
 }
 
 export function simulateDifficulty(count,offset=100000,{removeSlimes=false,skipRecruitRound,buyTags=false,...shopPolicy}={}){
-  const stages=encounters.map(()=>({reached:0,wins:0,losses:0,draws:0,survived:0,unspent:0,roster:0,spins:0,full:0,reserves:0}));
+  const stages=encounters.map(()=>({reached:0,wins:0,losses:0,draws:0,survived:0,clears:0,unspent:0,roster:0,spins:0,full:0,reserves:0}));
   const tags={
     applied:{},positioned:0,fallbackDraws:0,clones:0,attacks:0,hits:0,damage:0,actualLoss:0,
     healing:0,shield:0,overkillHealing:0,overkillShield:0,
@@ -129,16 +130,13 @@ export function simulateDifficulty(count,offset=100000,{removeSlimes=false,skipR
       if(result==='胜利')stage.wins++;
       else if(result==='落败')stage.losses++;
       else stage.draws++;
-      if(run.phase==='verdict'){
-        beginVerdict(run);
-        settleVerdict(run);
-        if(run.phase==='result')stage.survived++;
-      }
+      const progress=expeditionProgress(run.results);
+      if(progress.cleared)stage.clears++;
+      if(result!=='胜利'&&!progress.finished)stage.survived++;
       advance(run);
     }
   }
-  const finale=stages.at(-1);
-  return {count,clears:finale.wins+finale.survived,stages,...(buyTags?{tags}:{})};
+  return {count,clears:stages.reduce((total,stage)=>total+stage.clears,0),stages,...(buyTags?{tags}:{})};
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
@@ -149,7 +147,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(!Number.isSafeInteger(count)||count<1||!Number.isSafeInteger(offset)||offset<0||
     flags.some(flag=>flag!==skipFlag&&!['--remove-slimes','--recruit','--spin','--grow','--tags'].includes(flag))||
     (skipFlag!==undefined&&(!Number.isSafeInteger(skipRecruitRound)||skipRecruitRound<2||skipRecruitRound>encounters.length))){
-    throw Error('Usage: node scripts/simulate-difficulty.mjs [count] [seed offset] [--remove-slimes] [--tags] [--recruit|--spin|--grow] [--skip-recruit=2–7]');
+    throw Error('Usage: node scripts/simulate-difficulty.mjs [count] [seed offset] [--remove-slimes] [--tags] [--recruit|--spin|--grow] [--skip-recruit=2–'+encounters.length+']');
   }
   const shopPolicy=flags.includes('--recruit')?{spins:0,maxRefreshes:Infinity,buySpells:false}:
     flags.includes('--spin')?{spins:4}:flags.includes('--grow')?{spins:[2,2,2,3,3,4,4]}:{};
@@ -159,11 +157,11 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const percent=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
   const mean=(n,d)=>d?(n/d).toFixed(2):'—';
   console.table(report.stages.map((row,index)=>({
-    '战斗':index+1,'金币':encounters[index].gold,'进入':row.reached,'胜':row.wins,'负':row.losses,'平':row.draws,'裁决幸存':row.survived,
+    '战斗':index+1,'金币':encounters[index].gold,'进入':row.reached,'胜':row.wins,'负':row.losses,'平':row.draws,'续战':row.survived,'通关':row.clears,
     '胜率':percent(row.wins,row.reached),'平均队员':mean(row.roster,row.reached),
     '满编':percent(row.full,row.reached),'候补':percent(row.reserves,row.reached),
     '平均摇盘':mean(row.spins,row.reached),'平均余款':mean(row.unspent,row.reached),
   })));
-  console.log('七战通关 '+report.clears+'/'+count+' · '+percent(report.clears,count));
+  console.log('远征通关 '+report.clears+'/'+count+' · '+percent(report.clears,count));
   if(report.tags)console.log(JSON.stringify(report.tags));
 }

@@ -3,6 +3,7 @@ import curiousMusic from './assets/m2-curious-theme.mp3?url';
 
 const tracks=[bossMusic,curiousMusic];
 const fadeSeconds=5;
+const trackSecondsBeforeShopSwitch=210;
 
 type Track={index:number;source:AudioBufferSourceNode;gain:GainNode;started:number;fade:number};
 
@@ -68,6 +69,7 @@ export function createMusicPlayer(context:AudioContext,output:GainNode){
       outgoing.source.stop(end);
     }).catch(()=>{
       // A failed download leaves the current track looping.
+      if(outgoing)requestedIndex=outgoing.index;
       retryAfter=performance.now()+5000;
     }).finally(()=>{
       loading=false;
@@ -76,8 +78,10 @@ export function createMusicPlayer(context:AudioContext,output:GainNode){
   }
 
   function advanceTrack(){
-    requestedIndex=(requestedIndex+1)%tracks.length;
-    if(active)ensurePlaying();
+    if(!active||context.state!=='running'||loading||transitioning||performance.now()<retryAfter||
+      context.currentTime-active.started<trackSecondsBeforeShopSwitch)return;
+    requestedIndex=(active.index+1)%tracks.length;
+    ensurePlaying();
   }
 
   return {ensurePlaying,advanceTrack};

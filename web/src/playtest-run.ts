@@ -1,5 +1,5 @@
-import {encounters} from './data.ts';
 import type {Run} from './engine.ts';
+import {expeditionProgress} from './expedition.ts';
 import {captureLineup,type LineupRecord} from './lineup-log.ts';
 
 type CompletedLineup=LineupRecord & {result:NonNullable<LineupRecord['result']>;ticks:number};
@@ -28,7 +28,7 @@ export function recordPlaytestBattle(run:Run,now=Date.now()){
   if(progress.battles.at(-1)?.round!==record.round){
     progress.battles.push({...record,result:record.result,ticks:record.ticks});
   }
-  if(run.phase==='end'||(run.phase==='result'&&run.stage===encounters.length-1)){
+  if(run.phase==='end'||expeditionProgress(run.results).finished){
     progress.finishedAt??=Math.max(now,record.startedAt);
   }
 }

@@ -1,5 +1,6 @@
 import {encounters} from '../data.ts';
-import {VERDICT_BULLET_SLOT,type Run} from '../engine.ts';
+import type {Run} from '../engine.ts';
+import {expeditionProgress} from '../expedition.ts';
 import {HEALTH_MULTIPLIER,scaledHealth} from '../health.ts';
 import {opponentName} from '../mirror-lineups.ts';
 import {deployed} from '../battle/unit-state.ts';
@@ -62,12 +63,11 @@ function expeditionClear(run:Run,report:string){
 }
 
 export function renderResult(root:HTMLElement,run:Run){
-  const end=run.phase==='end',wins=run.results.filter(result=>result==='胜利').length;
+  const end=run.phase==='end';
+  const {trophies,cleared,finished}=expeditionProgress(run.results);
   const lastStage=run.results.length-1,result=run.results.at(-1);
-  const nextShop=!end&&run.stage<encounters.length-1;
+  const nextShop=!end&&!finished&&run.stage<encounters.length-1;
   const battle=run.battle;
-  const survived=run.verdictSlot!==undefined&&run.verdictSlot!==VERDICT_BULLET_SLOT;
-  const cleared=lastStage===encounters.length-1&&(result==='胜利'||survived);
   const review=battle&&run.history.length?
     '<p>本场阵亡 '+battle.units.filter(unit=>unit.side===0&&unit.hp<=0).length+' 名</p>'+
     '<div class="review"><button data-act="log">查看战报</button><label>从 <select id="review-window">'+run.history.map((frame,index)=>
@@ -79,8 +79,8 @@ export function renderResult(root:HTMLElement,run:Run){
     root.querySelector('h1')!.focus({preventScroll:true});
     return;
   }
-  const title=end?result+' · 远征结束':result;
-  const summary=end?run.results.length+' 战 '+wins+' 胜':seconds(battle!)+'结束 · 我方剩余 '+
+  const title=end?'远征结束':result;
+  const summary=end?run.results.length+' 战 '+trophies+' 胜':seconds(battle!)+'结束 · 我方剩余 '+
     battle!.units.filter(unit=>unit.side===0&&deployed(unit)).length+' 名在场单位';
   const roster=[...new Set(run.roster.map(unit=>unit.kind))].map(kind=>art(kind)).join('');
   root.innerHTML=header(run)+'<section class="results"><div class="kicker">第 '+(lastStage+1)+' 战 · '+opponentName(run,lastStage)+

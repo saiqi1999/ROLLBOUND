@@ -35,8 +35,8 @@ const higherGradeOrcs=orcKinds.filter(kind=>unitGrade(kind)>=ORC_SUMMON_MIN_GRAD
 const gradeOdds=[
   [75,25,0,0],
   [65,35,0,0],
-  [55,45,0,0],
-  [35,35,24,6],
+  [50,38,12,0],
+  [37,37,26,0],
   [33,31,24,12],
   [30,27,25,18],
   [25,25,25,25],
@@ -475,7 +475,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
   };
   const buff=(amount:UnitGrowth,targets:UnitInstance[],text:string)=>{
     const changed=targets.filter(unit=>grantLinkGrowth(spin,unit,source.kind,amount,extra));
-    if(changed.length)announce(text,changed,changed);
+    if(changed.length)announce(text,targets,changed);
   };
   switch(source.kind){
     case 'king':

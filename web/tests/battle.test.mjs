@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {encounters,hasRace,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
-import {advance,beginVerdict,canStartBattle,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle,VERDICT_BULLET_SLOT} from '../src/engine.ts';
+import {advance,canStartBattle,commitBattleWindow,newRun,RUN_SAVE_VERSION,simulateBattleWindow,startBattle} from '../src/engine.ts';
+import {EXPEDITION_MAX_ROUNDS,expeditionProgress} from '../src/expedition.ts';
 import {addTag,magicTags,tagCount,tagIds} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
@@ -25,7 +26,8 @@ function sampleSpin(kinds,spellKinds,condition,prepare=()=>{}){
 }
 
 test('every shop has three distinct unit cards, one spell or tag, and the round income',()=>{
-  assert.deepEqual(encounters.map(stage=>stage.gold),[20,8,10,12,14,16,18]);
+  assert.equal(encounters.length,EXPEDITION_MAX_ROUNDS);
+  assert.deepEqual(encounters.map(stage=>stage.gold),[20,8,10,12,14,16,18,20,22]);
   const run=newRun(78);
   assert.equal(run.gold,20);
   for(let stage=0;stage<encounters.length;stage++){
@@ -55,8 +57,8 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
 
 test('each shop slot draws a grade with the odds for the current round',()=>{
   const expectedOdds=[
-    [75,25,0,0],[65,35,0,0],[55,45,0,0],[35,35,24,6],
-    [33,31,24,12],[30,27,25,18],[25,25,25,25],
+    [75,25,0,0],[65,35,0,0],[50,38,12,0],[37,37,26,0],[33,31,24,12],[30,27,25,18],
+    [25,25,25,25],[25,25,25,25],[25,25,25,25],
   ];
   const samples=2048,seen=new Set();
   assert.equal(expectedOdds.length,encounters.length);
@@ -430,12 +432,25 @@ test('swordsmen count ten humans on the wheel, including themselves, before earn
   const humans=['swordsman',...Array(9).fill('guard')];
   const exact=sampleSpin(humans,[],()=>true);
   assert.equal(exact.run.gold,encounters[0].gold);
-  assert.equal(exact.roll.events.filter(event=>event.text.includes('金币 +1')).length,1);
+  const effects=exact.roll.events.filter(event=>event.text.includes('金币 +1'));
+  assert.equal(effects.length,1);
+  assert.deepEqual(new Set(effects[0].focus),new Set(exact.roster.map(unit=>unit.id)));
+  assert.equal(effects[0].buffed,undefined);
 
   const offWheel=sampleSpin([...humans,...Array(8).fill('page')],[],(_, [swordsman],__, roll)=>
     roll.drawn.some(slot=>slot?.id===swordsman.id)&&roll.drawn.filter(slot=>slot&&hasRace(slot.kind,'human')).length<10);
   assert.equal(offWheel.run.gold,encounters[0].gold-1);
   assert.equal(offWheel.roll.events.some(event=>event.text.includes('金币 +1')),false);
+});
+
+test('both soldiers highlight all on-board humans while keeping stat gains deduplicated',()=>{
+  const {roster,roll}=sampleSpin(['soldier','soldier','guard','medic','page'],[],()=>true);
+  const humans=roster.filter(unit=>hasRace(unit.kind,'human'));
+  const effects=roll.events.filter(event=>event.text.includes('士兵 ·'));
+  assert.equal(effects.length,2);
+  assert.equal(effects[0].buffed.length,humans.length-1);
+  assert.equal(effects[1].buffed.length,1);
+  for(const effect of effects)assert.deepEqual(new Set(effect.focus),new Set(humans.map(unit=>unit.id)));
 });
 
 test('wheel buffs add permanently across rolls and battles, while a single roll deduplicates the same ability',()=>{
@@ -935,61 +950,64 @@ function loseBattle(run){
   assert.ok(startBattle(run));
   while(run.phase==='battle')assert.ok(commitBattleWindow(run,simulateBattleWindow(run.battle,{captureEvents:false})));
   assert.equal(run.results.at(-1),'落败');
-  assert.equal(run.phase,'verdict');
+  assert.equal(run.phase,'result');
 }
 
-test('the first verdict after a win draws an empty slot and survives a reload',t=>{
+test('the first two defeats spend one heart each and the third ends the run',t=>{
   mockStorage(t);
-  const run=newRun(0);
-  run.results.push('胜利');
-  run.phase='result';
-  advance(run);
+  let run=newRun(0);
   recruit(run,'page');
-  loseBattle(run);
-  const gold=run.gold;
-  advance(run);
-  assert.equal(run.stage,1);
-  assert.equal(settleVerdict(run),false);
-
-  const slot=beginVerdict(run);
-  assert.equal(slot,2);
-  assert.equal(beginVerdict(run),undefined);
-  assert.ok(saveRun(run));
-  const resumed=loadRun();
-  assert.equal(resumed.verdictSlot,slot);
-  assert.equal(beginVerdict(resumed),undefined);
-  assert.ok(settleVerdict(resumed));
-  assert.equal(settleVerdict(resumed),false);
-  assert.equal(resumed.phase,'result');
-  advance(resumed);
-  advance(resumed);
-  assert.equal(resumed.phase,'shop');
-  assert.equal(resumed.stage,2);
-  assert.equal(resumed.gold,gold+encounters[2].gold);
-  assert.deepEqual(resumed.results,['胜利','落败']);
-  assert.equal(resumed.verdictSlot,undefined);
+  for(let stage=0;stage<3;stage++){
+    loseBattle(run);
+    assert.equal(expeditionProgress(run.results).hearts,2-stage);
+    assert.ok(saveRun(run));
+    run=loadRun();
+    assert.equal(run.results.length,stage+1);
+    const gold=run.gold;
+    advance(run);
+    if(stage<2){
+      assert.equal(run.phase,'shop');
+      assert.equal(run.stage,stage+1);
+      assert.equal(run.gold,gold+encounters[stage+1].gold);
+    }else{
+      assert.equal(run.phase,'end');
+      assert.equal(run.stage,stage);
+      assert.equal(run.gold,gold);
+    }
+  }
 });
 
-test('a bullet on the second verdict persists after reload and ends the run',t=>{
-  mockStorage(t);
+test('a legacy verdict reloads at battle settlement with one heart spent',t=>{
+  const storage=mockStorage(t);
   const run=newRun(0);
   recruit(run,'page');
   loseBattle(run);
-  assert.equal(beginVerdict(run),1);
-  assert.ok(settleVerdict(run));
-  advance(run);
-  loseBattle(run);
-  assert.deepEqual(run.results,['落败','落败']);
-  assert.equal(beginVerdict(run),VERDICT_BULLET_SLOT);
-  assert.ok(settleVerdict(run));
-  assert.ok(saveRun(run));
+  storage.set('rollbound.shop-wheel.v'+RUN_SAVE_VERSION,JSON.stringify({...run,phase:'verdict',verdictSlot:3}));
   const resumed=loadRun();
-  assert.equal(resumed.phase,'end');
-  assert.equal(resumed.verdictSlot,VERDICT_BULLET_SLOT);
-  assert.equal(beginVerdict(resumed),undefined);
+  assert.equal(resumed.phase,'result');
+  assert.equal(resumed.verdictSlot,undefined);
+  assert.equal(expeditionProgress(resumed.results).hearts,2);
   advance(resumed);
-  assert.equal(resumed.phase,'end');
+  assert.equal(resumed.phase,'shop');
   assert.equal(resumed.stage,1);
+});
+
+test('all reachable scores stop at seven trophies or zero hearts and enter round nine at six-two',()=>{
+  const walk=(results)=>{
+    const progress=expeditionProgress(results);
+    const stage=results.length-1;
+    if(stage>=0){
+      const run={...newRun(1),stage,results,phase:'result'};
+      advance(run);
+      assert.equal(run.phase,progress.finished?'end':'shop');
+      assert.equal(run.stage,progress.finished?stage:stage+1);
+    }
+    assert.ok(results.length<=EXPEDITION_MAX_ROUNDS);
+    if(progress.finished)return;
+    if(results.length===8)assert.deepEqual([progress.trophies,progress.hearts],[6,1]);
+    for(const result of ['胜利','落败','平局'])walk([...results,result]);
+  };
+  walk([]);
 });
 
 test('an older save opens a new game while v6 restores the inventory and equipped tags',t=>{
@@ -1041,18 +1059,18 @@ test('an unbought rider offer in an existing save uses the updated price',t=>{
 test('an early saved shop replaces only unbought cards with newly unavailable grades',t=>{
   mockStorage(t);
   const run=newRun(69);
-  run.stage=2;
+  run.stage=3;
   run.shop.refreshes=2;
-  run.shop.offers=[unitOffer('guard'),unitOffer('soldier'),unitOffer('wizard'),spellOffer('summonOrc')];
+  run.shop.offers=[unitOffer('guard'),unitOffer('soldier'),unitOffer('flameGolem'),tagOffer('triple')];
   assert.ok(buy(run,0));
   assert.ok(saveRun(run));
 
   const loaded=loadRun();
   const {offers}=loaded.shop;
   assert.deepEqual(offers.slice(0,2),run.shop.offers.slice(0,2));
-  assert.ok(unitGrade(offers[2].kinds[0])<=2);
+  assert.ok(unitGrade(offers[2].kinds[0])<=3);
   assert.equal(new Set(offers.slice(0,3).map(offer=>offer.kinds[0])).size,3);
-  assert.ok((offers[3].type==='spell'?spells[offers[3].spell].grade:magicTags[offers[3].tag].grade)<=2);
+  assert.ok((offers[3].type==='spell'?spells[offers[3].spell].grade:magicTags[offers[3].tag].grade)<=3);
   assert.equal(loaded.gold,run.gold);
   assert.equal(loaded.shop.refreshes,run.shop.refreshes);
   assert.deepEqual(loaded.roster,run.roster);

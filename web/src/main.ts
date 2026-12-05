@@ -4,7 +4,8 @@ import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} f
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
-import {advance,beginVerdict,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle,VERDICT_BULLET_SLOT,type Run} from './engine.ts';
+import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
+import {EXPEDITION_HEARTS,EXPEDITION_MAX_ROUNDS,EXPEDITION_TROPHIES} from './expedition.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
 import {computeSettlement} from './battle/settlement-client.ts';
@@ -27,7 +28,6 @@ import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
 import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
 import {paintBattleSettlement} from './view/battle-settlement.ts';
-import {playVerdict,renderVerdict} from './view/verdict.ts';
 import type * as Arena from './arena.ts';
 
 const app=document.querySelector<HTMLElement>('#app')!;
@@ -160,8 +160,9 @@ dialog.addEventListener('close',()=>{
   resumeAfterDialog=false;
 });
 
-const ruleText='<p>七店七战。战斗结束后可在战场上回看对局、查看统计或继续。落败或平局时，点击继续进入裁决。每局首次裁决必定停在空位，之后从三个空位和一个子弹格中等概率抽取。停在空位可继续，停在子弹格则结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
-  '<p>货架提供三枚棋子，第四格提供法术或魔法标签。每一格先按轮次抽等级，再从该等级选一张牌。前三轮只出售 1、2 级牌。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
+const ruleText='<p>每次远征从 '+EXPEDITION_HEARTS+' 颗心开始，最多打 '+EXPEDITION_MAX_ROUNDS+' 战。胜利获得 1 座奖杯，集齐 '+EXPEDITION_TROPHIES+' 座即通关。落败或平局消耗 1 颗心，心耗尽时远征结束。每间商店发放金币，余额结转。'+
+  '偶数场战斗获胜时获得 1 枚移除标签。战斗结算可回看对局或查看统计。</p>'+
+  '<p>货架提供三枚棋子，第四格提供法术或魔法标签。每一格先按轮次抽等级，再从该等级选一张牌。第三间商店解锁 3 级牌，第五间解锁 4 级牌。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
   '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。奖励标签显示为 0 金币手牌，也可拖到棋子使用。也可以先点卡再点目标。鼠标悬停或在手机上长按手牌，可查看完整效果。</p>'+
   '<p>每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
@@ -226,7 +227,7 @@ async function spinShop(){
   const message=app.querySelector('#spin-event')!;
   clearShopHand();
   host.setAttribute('aria-busy','true');
-  paintShopControls(app,run,true);
+  paintShopControls(app,run,'spinning');
   app.querySelector('#shop-gold')!.textContent=String(run.gold-spinCost(run.shop.paidSpins));
   message.textContent='转动中…';
   try{
@@ -361,7 +362,7 @@ function leaveBattle(){
 }
 
 function hasBattleSettlement(run:Run){
-  return run.battle!==null&&run.verdictSlot===undefined&&(run.phase==='result'||run.phase==='verdict');
+  return run.battle!==null&&run.phase==='result';
 }
 
 function finishPlayback(snap=false,announce=false){
@@ -467,29 +468,8 @@ function render(){
     paused=true;
     mountBattle();
     finishPlayback();
-  }else if(run.phase==='verdict'||(run.phase==='result'&&run.verdictSlot!==undefined)||
-      (run.phase==='end'&&run.verdictSlot===VERDICT_BULLET_SLOT)){
-    renderVerdict(app,run);
   }else renderResult(app,run);
   paintMirrorStatus();
-}
-
-async function judgeDefeat(){
-  const screen=app.querySelector<HTMLElement>('#verdict-screen');
-  if(!screen)return;
-  const current=run;
-  const slot=beginVerdict(current);
-  if(slot===undefined)return;
-  save();
-  try{
-    await playVerdict(screen,slot);
-  }catch(error){
-    console.error('Unable to animate the verdict',error);
-  }
-  if(run!==current||!settleVerdict(current))return;
-  save();
-  render();
-  playSound('verdict');
 }
 
 function shopNotice(message:string){
@@ -590,7 +570,7 @@ app.addEventListener('click',event=>{
         const keepFocus=document.activeElement===button;
         save();
         clearShopHand();
-        paintShopControls(app,run);
+        paintShopControls(app,run,'deal');
         paintSpinSummary(app,run);
         playSound('refresh');
         playSound('spend',{gain:.73});
@@ -621,13 +601,10 @@ app.addEventListener('click',event=>{
     case 'step':paused=true;stopTimer();tick();break;
     case 'speed':stopTimer();speed=speed===1?2:speed===2?4:1;paintControls();schedule();break;
     case 'skip':void fastFinish();break;
-    case 'battle-verdict':leaveBattle();renderVerdict(app,run);break;
-    case 'judge-defeat':void judgeDefeat();break;
     case 'advance':{
-      const won=run.results[run.stage]==='胜利';
       leaveBattle();
       advance(run);
-      if(won&&run.phase==='shop')advanceShopMusic();
+      if(run.phase==='shop')advanceShopMusic();
       save();
       render();
       void prepareMirrors();
@@ -673,7 +650,6 @@ window.addEventListener('online',()=>{
   flushPlaytestRun();
   void prepareMirrors();
 });
-if(settleVerdict(run))save();
 render();
 bindGameAudio(()=>paintAudioButtons(app));
 void prepareMirrors();

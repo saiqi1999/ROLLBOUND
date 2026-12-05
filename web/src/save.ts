@@ -1,11 +1,13 @@
 import {encounters,tagOffer,unitOffer,units} from './data.ts';
-import {isVerdictSlot,RUN_SAVE_VERSION,type Run} from './engine.ts';
+import {RUN_SAVE_VERSION,type Run} from './engine.ts';
+import {expeditionProgress} from './expedition.ts';
 import {normalizeAppliedTag,normalizeTag,type AppliedTag,type TagInventory} from './magic-tags.ts';
 import {isMirrorBundle} from './mirror-lineups.ts';
 import {limitFelKnightReturns,updateSavedShopOffers} from './shop/rules.ts';
 import {WHEEL_SIZE} from './shop/wheel.ts';
 
 const key='rollbound.shop-wheel.v'+RUN_SAVE_VERSION;
+type StoredRun=Omit<Run,'phase'>&{phase:Run['phase']|'verdict';verdictSlot?:number};
 
 function migrateAppliedTags(units:Iterable<{tag?:AppliedTag}>){
   for(const unit of units){
@@ -42,11 +44,11 @@ function migrateSavedTags(run:Run){
 
 export function loadRun():Run|undefined{
   try{
-    const saved:Run|null=JSON.parse(localStorage.getItem(key)??'null');
+    const saved:StoredRun|null=JSON.parse(localStorage.getItem(key)??'null');
     if(saved?.version===RUN_SAVE_VERSION&&encounters[saved.stage]&&Array.isArray(saved.roster)&&Array.isArray(saved.pendingRecruits)&&
       [...saved.roster,...saved.pendingRecruits].every(unit=>unit&&Object.hasOwn(units,unit.kind)&&
         (unit.tag===undefined||normalizeAppliedTag(unit.tag)!==undefined))&&
-      Array.isArray(saved.spells)&&Array.isArray(saved.history)&&saved.shop?.board?.length===WHEEL_SIZE&&
+      Array.isArray(saved.spells)&&Array.isArray(saved.history)&&Array.isArray(saved.results)&&saved.shop?.board?.length===WHEEL_SIZE&&
       saved.tagInventory&&Object.entries(saved.tagInventory).every(([tag,count])=>
         normalizeTag(tag)!==undefined&&Number.isSafeInteger(count)&&count>0)&&
       (saved.phase!=='battle'||saved.battle?.runtime)){
@@ -61,12 +63,14 @@ export function loadRun():Run|undefined{
           Object.assign(offer,tagOffer(tag),{sold:offer.sold});
         }
       }
-      migrateSavedTags(saved);
-      limitFelKnightReturns(saved);
-      updateSavedShopOffers(saved);
-      if(saved.mirrors&&!isMirrorBundle(saved.mirrors))delete saved.mirrors;
-      if(!isVerdictSlot(saved.verdictSlot))delete saved.verdictSlot;
-      return saved;
+      delete saved.verdictSlot;
+      const run:Run={...saved,phase:saved.phase==='verdict'?'result':saved.phase};
+      if((run.phase==='shop'||run.phase==='battle')&&expeditionProgress(run.results).finished)run.phase='end';
+      migrateSavedTags(run);
+      limitFelKnightReturns(run);
+      updateSavedShopOffers(run);
+      if(run.mirrors&&!isMirrorBundle(run.mirrors))delete run.mirrors;
+      return run;
     }
   }catch{
     return;
