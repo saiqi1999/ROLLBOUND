@@ -70,6 +70,13 @@ small { font-size: .86rem; }
   padding: 0;
   font: 800 16px/1 "DejaVu Sans Mono", monospace;
 }
+.header-actions { display: flex; gap: 5px; justify-self: end; }
+.screen-header .sound-button {
+  font: 750 .68rem/1 system-ui, sans-serif;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.shop-header { grid-template-columns: minmax(0, 1fr) auto minmax(104px, 1fr); }
 .battle-round-index { justify-self: start; font-size: .75rem; font-weight: 750; }
 
 .coin, .stat-icon {
@@ -148,6 +155,17 @@ small { font-size: .86rem; }
 #detail .sprite { width: 65px; }
 #detail ol { padding-inline-start: 24px; }
 #detail #close { width: 100%; margin-top: 10px; }
+.audio-settings { display: grid; gap: 4px; margin-top: 10px; }
+.audio-setting {
+  display: grid;
+  grid-template-columns: minmax(100px, auto) minmax(0, 1fr) 4ch;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: .85rem;
+}
+.audio-setting input { width: 100%; min-height: 36px; margin: 0; accent-color: var(--action); }
+.audio-setting output { text-align: right; font-variant-numeric: tabular-nums; }
 
 .tag-reward { color: var(--gold); }
 .lineup-export { display: table; margin-bottom: 10px; color: var(--gold); font-size: .9rem; }

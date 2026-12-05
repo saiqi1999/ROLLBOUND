@@ -1,3 +1,4 @@
+import {playSound} from '../audio/mixer.ts';
 import {spells,units,type Kind} from '../data.ts';
 import {scaledHealth} from '../health.ts';
 import {magicTags} from '../magic-tags.ts';
@@ -82,6 +83,12 @@ async function playReels(host:HTMLElement,previous:ShopFrame,drawn:ShopFrame,sig
     {transform:'translateY(-'+(travel*.09)+'%)',offset:.79,easing:'cubic-bezier(.14, .38, .32, 1)'},
     {transform:'translateY(0)',offset:1},
   ],{duration:stopTimes[column],fill:'both'}));
+  playSound('roll',{signal});
+  for(const [column,animation] of animations.entries()){
+    void animation.finished.then(()=>{
+      if(!signal.aborted)playSound('stop',{signal,gain:column===WHEEL_WIDTH-1 ? 1 : .72});
+    },()=>{});
+  }
   await waitForAnimations(animations,signal);
 }
 
@@ -138,7 +145,7 @@ function clearLinkEffects(host:HTMLElement){
   for(const effect of host.querySelectorAll('.wheel-buff-fx'))effect.remove();
 }
 
-async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal:AbortSignal){
+async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal:AbortSignal,chain:number){
   const {after}=event;
   const focus=new Set(event.focus),buffed=new Set(event.buffed);
   const nextSlots=new Map(after.board.flatMap(slot=>slot?[[slot.id,slot] as const]:[]));
@@ -155,6 +162,7 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
     })),{duration:270,fill:'both'}));
     if(buffed.has(id)&&next?.type==='unit'&&after.stats[id])animations.push(...playBuff(tile,after.stats[id]));
   }
+  if(buffed.size)playSound('link',{signal,rate:2**(Math.min(chain,3)/12)});
   await waitForAnimations(animations,signal);
   if(signal.aborted)return;
   for(const animation of animations)animation.cancel();
@@ -183,12 +191,14 @@ export async function playShopSpin(
   const settled={board:result.settled,stats:result.settledStats};
   if(!signal.aborted&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof host.animate==='function'){
     let frame={board:result.drawn,stats:result.drawnStats};
+    let chain=0;
     await playReels(host,previous,frame,signal);
     if(!signal.aborted)renderReels(host,frame);
     for(const event of result.events){
       if(signal.aborted)break;
       onEvent(event);
-      await playLink(host,frame,event,signal);
+      await playLink(host,frame,event,signal,chain);
+      if(event.buffed?.length)chain++;
       frame=event.after;
     }
     if(!signal.aborted){
@@ -197,4 +207,8 @@ export async function playShopSpin(
     }
   }
   renderReels(host,settled);
+  if(!signal.aborted){
+    playSound('stop',{signal});
+    if(result.events.some(event=>event.buffed?.length))playSound('link',{signal});
+  }
 }

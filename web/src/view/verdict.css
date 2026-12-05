@@ -1,5 +1,15 @@
 html:has(.verdict-screen[open]) { overflow: hidden; }
 
+.verdict-screen .sound-button {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  min-height: 34px;
+  padding: 4px 8px;
+  z-index: 3;
+  font-size: .75rem;
+}
+
 .verdict-screen {
   --scene-width: min(177.68dvh, calc(265vw - 48px));
   --scene-height: calc(var(--scene-width) * .5628);
