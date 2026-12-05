@@ -198,8 +198,8 @@ test('a corner Orc can apply its new form’s evolution skill during the extra a
   assert.ok(roll.events.some(event=>event.text.startsWith('角落')&&event.focus.includes(orc.id)));
 });
 
-test('a demon creates half the stats of the strongest adjacent unit',()=>{
-  const {run,roster:[demon,guard,bear,wolf],roll}=sampleSpin(['demon','guard','werebear','werewolf'],[],
+test('a Flame Golem creates half the stats of the strongest adjacent unit',()=>{
+  const {run,roster:[golem,guard,bear,wolf],roll}=sampleSpin(['flameGolem','guard','werebear','werewolf'],[],
     (near,[source,highest,attacker,distant],_,result)=>{
       const slot=unit=>result.drawn.findIndex(entry=>entry?.id===unit.id);
       const diagonal=Math.abs(slot(source)%4-slot(highest)%4)===1&&
@@ -211,20 +211,22 @@ test('a demon creates half the stats of the strongest adjacent unit',()=>{
       bear.gainedAttack=27;
       Object.assign(wolf,{gainedAttack:90,gainedHealth:90});
     });
-  assert.ok(hasRace(demon.kind,'demon'));
-  assert.equal(unitOffer(demon.kind).price,3);
-  assert.deepEqual(roll.events.map(event=>event.focus),[[demon.id,guard.id]]);
-  assert.deepEqual(unitStats(demon),{attack:12,health:23});
-  assert.equal(demon.startingArmor,0);
+  assert.ok(hasRace(golem.kind,'demon'));
+  assert.equal(unitGrade(golem.kind),4);
+  assert.equal(unitOffer(golem.kind).price,3);
+  assert.equal(unitOffer(golem.kind).title,'熔岩傀儡');
+  assert.deepEqual(roll.events.map(event=>event.focus),[[golem.id,guard.id]]);
+  assert.deepEqual(unitStats(golem),{attack:12,health:23});
+  assert.equal(golem.startingArmor,0);
   assert.deepEqual(unitStats(guard),{attack:17,health:32,tag:'shield'});
   assert.equal(unitStats(bear).attack,30);
   assert.equal(unitStats(wolf).attack,93);
   assert.ok(startBattle(run));
-  assert.equal(run.battle.units.find(unit=>unit.id===demon.id).hp,69);
+  assert.equal(run.battle.units.find(unit=>unit.id===golem.id).hp,69);
 });
 
-test('adjacent demons cannot use each other as a source of stats',()=>{
-  const {roster:[first,second,guard],roll}=sampleSpin(['demon','demon','guard'],[],
+test('adjacent Flame Golems cannot use each other as a source of stats',()=>{
+  const {roster:[first,second,guard],roll}=sampleSpin(['flameGolem','flameGolem','guard'],[],
     (near,[first,second,guard])=>near(first,second)&&near(first,guard)&&!near(second,guard),
     ([,second])=>Object.assign(second,{gainedAttack:90,gainedHealth:90}));
   assert.deepEqual(unitStats(first),{attack:4,health:13});
@@ -232,16 +234,16 @@ test('adjacent demons cannot use each other as a source of stats',()=>{
   assert.deepEqual(roll.events.map(event=>event.focus),[[first.id,guard.id]]);
 });
 
-test('a wheel change can recheck a demon without granting stats twice in the same spin',()=>{
-  const {roster:[demon,guard,king,page],roll}=sampleSpin(['demon','guard','king','page'],[],
+test('a wheel change can recheck a Flame Golem without granting stats twice in the same spin',()=>{
+  const {roster:[golem,guard,king,page],roll}=sampleSpin(['flameGolem','guard','king','page'],[],
     (near,[source,ally,necromancer,skeleton],_,result)=>
       near(source,ally)&&near(source,skeleton)&&near(necromancer,skeleton)&&
       result.drawn.findIndex(slot=>slot?.id===source.id)<result.drawn.findIndex(slot=>slot?.id===necromancer.id));
   assert.equal(roll.settled.some(slot=>slot?.id===page.id),false);
-  assert.equal(roll.events.filter(event=>event.buffed?.includes(demon.id)).length,1);
-  assert.deepEqual(roll.events[0].focus,[demon.id,guard.id]);
+  assert.equal(roll.events.filter(event=>event.buffed?.includes(golem.id)).length,1);
+  assert.deepEqual(roll.events[0].focus,[golem.id,guard.id]);
   assert.ok(roll.events.some(event=>event.focus.includes(king.id)));
-  assert.deepEqual(unitStats(demon),{attack:4,health:13});
+  assert.deepEqual(unitStats(golem),{attack:4,health:13});
 });
 
 test('paid spins cost 1, 1, 2, 2, 3, 3 with no counter change on refresh or rejection',()=>{
@@ -402,7 +404,7 @@ test('a shop save restores the current preview and the prior stop without rollin
   run.shop.offers[1].title='见习弓手';
   const store=mockStorage(t);
   assert.ok(saveRun(run));
-  assert.ok(store.has('rollbound.shop-wheel.v6'));
+  assert.ok(store.has('rollbound.shop-wheel.v7'));
   const saved=loadRun();
   assert.equal(saved.shop.offers[1].title,'弓箭手');
   assert.equal(saved.shop.paidSpins,1);

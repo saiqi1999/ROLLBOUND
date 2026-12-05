@@ -1,11 +1,11 @@
 import {encounters,tagOffer,unitOffer,units} from './data.ts';
-import {isVerdictSlot,type Run} from './engine.ts';
+import {isVerdictSlot,RUN_SAVE_VERSION,type Run} from './engine.ts';
 import {normalizeAppliedTag,normalizeTag,type AppliedTag,type TagInventory} from './magic-tags.ts';
 import {isMirrorBundle} from './mirror-lineups.ts';
 import {updateSavedShopOffers} from './shop/rules.ts';
 import {WHEEL_SIZE} from './shop/wheel.ts';
 
-const key='rollbound.shop-wheel.v6';
+const key='rollbound.shop-wheel.v'+RUN_SAVE_VERSION;
 
 function migrateAppliedTags(units:Iterable<{tag?:AppliedTag}>){
   for(const unit of units){
@@ -43,7 +43,7 @@ function migrateSavedTags(run:Run){
 export function loadRun():Run|undefined{
   try{
     const saved:Run|null=JSON.parse(localStorage.getItem(key)??'null');
-    if(saved?.version===6&&encounters[saved.stage]&&Array.isArray(saved.roster)&&Array.isArray(saved.pendingRecruits)&&
+    if(saved?.version===RUN_SAVE_VERSION&&encounters[saved.stage]&&Array.isArray(saved.roster)&&Array.isArray(saved.pendingRecruits)&&
       [...saved.roster,...saved.pendingRecruits].every(unit=>unit&&Object.hasOwn(units,unit.kind)&&
         (unit.tag===undefined||normalizeAppliedTag(unit.tag)!==undefined))&&
       Array.isArray(saved.spells)&&Array.isArray(saved.history)&&saved.shop?.board?.length===WHEEL_SIZE&&
