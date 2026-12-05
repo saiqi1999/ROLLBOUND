@@ -35,7 +35,7 @@ export function unitTags(kind:Kind,temporary=false){
     (temporary?' · 临时':'')+'</span>';
 }
 
-export function header(run:Run,view:'route'|'shop'='route'){
+export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
   const brand='<img class="wordmark" src="'+wordmark+'" alt="ROLLBOUND">';
   const round='第 '+(run.stage+1)+' / '+encounters.length;
   const rules='<button type="button" class="iconbtn" data-act="rules" aria-label="玩法说明">?</button>';
@@ -46,6 +46,7 @@ export function header(run:Run,view:'route'|'shop'='route'){
       '<div class="shop-hud"><span class="purse">'+coin+'<strong id="shop-gold">'+run.gold+
       '</strong><span class="sr-only">金币</span></span>'+audioSettingsButton()+rules+'</div></header>';
   }
-  return '<header class="screen-header"><span class="battle-round-index">'+round+' 战</span>'+brand+
+  const record=view==='expedition'?run.results.length+' 战 '+run.results.filter(result=>result==='胜利').length+' 胜':round+' 战';
+  return '<header class="screen-header'+(view==='expedition'?' expedition-header':'')+'"><span class="battle-round-index">'+record+'</span>'+brand+
     '<div class="header-actions">'+audioSettingsButton()+rules+'</div></header>';
 }
