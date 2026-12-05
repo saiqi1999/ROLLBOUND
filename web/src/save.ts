@@ -2,7 +2,7 @@ import {encounters,tagOffer,unitOffer,units} from './data.ts';
 import {isVerdictSlot,RUN_SAVE_VERSION,type Run} from './engine.ts';
 import {normalizeAppliedTag,normalizeTag,type AppliedTag,type TagInventory} from './magic-tags.ts';
 import {isMirrorBundle} from './mirror-lineups.ts';
-import {updateSavedShopOffers} from './shop/rules.ts';
+import {limitFelKnightReturns,updateSavedShopOffers} from './shop/rules.ts';
 import {WHEEL_SIZE} from './shop/wheel.ts';
 
 const key='rollbound.shop-wheel.v'+RUN_SAVE_VERSION;
@@ -62,6 +62,7 @@ export function loadRun():Run|undefined{
         }
       }
       migrateSavedTags(saved);
+      limitFelKnightReturns(saved);
       updateSavedShopOffers(saved);
       if(saved.mirrors&&!isMirrorBundle(saved.mirrors))delete saved.mirrors;
       if(!isVerdictSlot(saved.verdictSlot))delete saved.verdictSlot;

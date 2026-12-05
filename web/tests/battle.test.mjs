@@ -723,6 +723,43 @@ test('a fel knight and a greatsword skeleton copy the same victim on different t
   assert.ok(run.pendingRecruits.includes(roundEndCopy));
 });
 
+test('fel knights return the three highest-health victims across multiple spins',t=>{
+  const {run,roster:[knight,...firstVictims],roll}=sampleSpin(['felKnight','page','page','page','page'],[],
+    (near,[source,...victims])=>victims.every(unit=>near(source,unit)),
+    ([,...victims])=>victims.forEach((unit,index)=>{
+      unit.gainedHealth=index*10;
+      unit.gainedAttack=(3-index)*10;
+    }));
+  const returningHealth=run=>run.pendingRecruits.filter(unit=>unit.atRoundEnd)
+    .map(unit=>unit.gainedHealth).sort((a,b)=>b-a);
+  assert.deepEqual(run.roster,[knight]);
+  assert.deepEqual(returningHealth(run),[30,20,10]);
+  assert.match(roll.events[0].text,/3 名复制在回合结束时入队/);
+
+  const nextVictims=Array.from({length:12},(_,index)=>{
+    const unit=recruit(run,'page');
+    unit.gainedHealth=100+index;
+    return unit;
+  });
+  assert.ok(resolveSpin(run));
+  const destroyed=nextVictims.filter(unit=>!run.roster.includes(unit));
+  assert.ok(destroyed.length>0);
+  const expected=[...firstVictims,...destroyed].map(unit=>unit.gainedHealth).sort((a,b)=>b-a).slice(0,3);
+  assert.deepEqual(returningHealth(run),expected);
+
+  // A save from before the cap can contain additional round-end copies.
+  run.pendingRecruits.push({...firstVictims[0],atRoundEnd:true});
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  assert.deepEqual(returningHealth(loaded),expected);
+  const returned=loaded.pendingRecruits.map(unit=>unit.id);
+  assert.ok(startBattle(loaded));
+  assert.deepEqual(loaded.roster.filter(unit=>returned.includes(unit.id))
+    .map(unit=>unit.gainedHealth).sort((a,b)=>b-a),expected);
+  assert.deepEqual(loaded.pendingRecruits,[]);
+});
+
 test('a shared target is destroyed by the first necromancer in display order exactly once',()=>{
   const {run,roster,roll}=sampleSpin(['king','king','page'],[],(near,[left,right,page])=>near(left,page)&&near(right,page));
   const first=roll.drawn.find(slot=>slot?.kind==='king');

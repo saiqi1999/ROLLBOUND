@@ -1,6 +1,6 @@
 import './style.css';
 import {battleSoundCues} from './audio/battle-sounds.ts';
-import {bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
+import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
@@ -623,7 +623,16 @@ app.addEventListener('click',event=>{
     case 'skip':void fastFinish();break;
     case 'battle-verdict':leaveBattle();renderVerdict(app,run);break;
     case 'judge-defeat':void judgeDefeat();break;
-    case 'advance':leaveBattle();advance(run);save();render();void prepareMirrors();break;
+    case 'advance':{
+      const won=run.results[run.stage]==='胜利';
+      leaveBattle();
+      advance(run);
+      if(won&&run.phase==='shop')advanceShopMusic();
+      save();
+      render();
+      void prepareMirrors();
+      break;
+    }
     case 'reset':run=newRun(getSeed());save();render();void prepareMirrors();break;
     case 'log':{
       const current=pending&&replayIndex===undefined?
