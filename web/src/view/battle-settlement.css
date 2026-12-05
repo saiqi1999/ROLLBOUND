@@ -10,6 +10,11 @@
   height: var(--battlefield-height);
 }
 .battle-settlement {
+  --settlement-top: max(8px, env(safe-area-inset-top));
+  --settlement-bottom: max(8px, env(safe-area-inset-bottom));
+  --settlement-inset: var(--settlement-top) max(8px, env(safe-area-inset-right))
+    var(--settlement-bottom) max(8px, env(safe-area-inset-left));
+  --settlement-height: calc(100dvh - var(--settlement-top) - var(--settlement-bottom));
   grid-area: battlefield;
   align-self: start;
   z-index: 1;
@@ -22,6 +27,7 @@
   pointer-events: none;
 }
 .battle-result-card {
+  flex: none;
   width: min(100%, clamp(265px, 25vw, 312px));
   padding: 10px 13px 7px;
   border: 3px solid var(--ink);
@@ -77,16 +83,20 @@
   overflow-wrap: anywhere;
 }
 .battle-statistics {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 625px);
   min-width: 0;
+  min-height: 0;
   padding: 5px;
   border: 3px solid var(--ink);
   background: var(--panel);
   pointer-events: auto;
 }
 .battle-stat-tabs {
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border: 1px solid var(--ink);
 }
 .battle-stat-tabs button {
@@ -106,14 +116,62 @@
   font-weight: 800;
 }
 .battle-stat-tabs button:focus-visible { position: relative; outline-offset: -3px; }
-.battle-stat-comparison {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.battle-stat-panel {
+  min-height: 0;
   margin-top: 4px;
   border: 1px solid var(--edge);
   overflow: hidden;
 }
-.battle-stat-team { min-width: 0; }
+.battle-stat-lineup {
+  max-height: clamp(150px, 36svh, 290px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.battle-stat-lineup:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; }
+.battle-lineup-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.battle-lineup-unit {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 3px 2px 5px;
+  border: 1px solid var(--edge);
+  background: var(--panel-soft);
+}
+.battle-lineup-unit .sprite { width: 100%; height: clamp(28px, 9vw, 43px); }
+.battle-lineup-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--enemy);
+  font-size: .69rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.battle-lineup-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 4px;
+  font: 800 .66rem/1 "DejaVu Sans Mono", monospace;
+}
+.battle-lineup-stats > span { display: inline-flex; align-items: center; gap: 2px; }
+.battle-lineup-stats .stat-icon { width: 8px; height: 8px; flex-shrink: 0; }
+.battle-lineup-stats > span:last-child { color: var(--health); }
+.battle-stat-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+.battle-stat-team { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .battle-stat-allies { --stat-color: var(--ally); --stat-fill: #36798f; --stat-heading: #e5e9e5; }
 .battle-stat-enemies {
   --stat-color: var(--enemy);
@@ -122,6 +180,7 @@
   border-left: 1px solid var(--edge);
 }
 .battle-stat-team-heading {
+  flex: none;
   min-height: 26px;
   display: flex;
   align-items: center;
@@ -149,6 +208,7 @@
 .battle-stat-team-heading small { font-size: .69rem; color: var(--muted); }
 .battle-stat-roster {
   height: clamp(146px, 25svh, 224px);
+  min-height: 0;
   margin: 0;
   padding: 0 4px;
   list-style: none;
@@ -185,4 +245,24 @@
 }
 @media (max-width: 620px) and (orientation: portrait) {
   .battle .theatre { --battlefield-height: clamp(342px, 88vw, 492px); }
+}
+@media (max-width: 760px), (max-height: 480px) {
+  .battle-settlement:has(.battle-statistics:not([hidden])) {
+    position: fixed;
+    inset: var(--settlement-inset);
+    height: var(--settlement-height);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+}
+@media (max-height: 480px) {
+  .battle-settlement {
+    position: fixed;
+    inset: var(--settlement-inset);
+    height: var(--settlement-height);
+    grid-template-rows: minmax(0, 1fr);
+  }
 }

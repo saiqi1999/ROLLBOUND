@@ -258,7 +258,18 @@
   user-select: none;
 }
 .hand-face > * { pointer-events: none; }
-.hand-face:disabled { pointer-events: none; }
+.hand-face:disabled {
+  pointer-events: none;
+  opacity: 1;
+  overflow: hidden;
+}
+.hand-face:disabled::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(33 30 40 / 27%);
+  pointer-events: none;
+}
 .hand-card:has(:focus-visible) { z-index: 1; }
 .hand-face:focus-visible, .hand-face[aria-pressed="true"] { outline-offset: -3px; }
 .hand-face[aria-pressed="true"] { outline: 2px solid var(--action); }
