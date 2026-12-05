@@ -1,7 +1,9 @@
 import {units} from '../data.ts';
 import {earnedRemovalMarker,type Run} from '../engine.ts';
-import {battleStatistics,type UnitBattleStats} from '../battle/statistics.ts';
+import {computeSettlement} from '../battle/settlement-client.ts';
+import {rebuildBattleStatistics,type summarizeBattleStatistics,type UnitBattleStats} from '../battle/statistics.ts';
 import {magicTags,tagCount,type TagId} from '../magic-tags.ts';
+import {afterNextPaint,yieldToBrowser} from '../timing.ts';
 import {art} from './common.ts';
 import './battle-settlement.css';
 
@@ -49,8 +51,9 @@ function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,r
       '<p class="battle-stat-empty">无单位</p>')+'</section>';
 }
 
-export function paintBattleSettlement(root:HTMLElement,run:Run){
+export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnType<typeof summarizeBattleStatistics>){
   const battle=run.battle!;
+  const history=run.history;
   const settlement=root.querySelector<HTMLElement>('#battle-settlement')!;
   const title=run.results.at(-1)!;
   const action=run.phase==='verdict'?'battle-verdict':'advance';
@@ -75,8 +78,16 @@ export function paintBattleSettlement(root:HTMLElement,run:Run){
   const tablist=statistics.querySelector<HTMLElement>('[role="tablist"]')!;
   const tabs=[...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   const comparison=statistics.querySelector<HTMLElement>('#battle-stat-comparison')!;
-  let teams:ReturnType<typeof battleStatistics>|undefined;
+  let teams=prepared;
   let selected=0;
+  let calculating=false;
+
+  function paintMetric(){
+    if(!teams)return;
+    const {key}=metrics[selected];
+    const max=teams.reduce((maximum,rows)=>rows.reduce((value,row)=>Math.max(value,row[key]),maximum),1);
+    comparison.innerHTML=teams.map((rows,side)=>teamChart(rows,side,key,max,battle.reserves[side])).join('');
+  }
 
   function select(index:number){
     tabs[selected].setAttribute('aria-selected','false');
@@ -86,10 +97,33 @@ export function paintBattleSettlement(root:HTMLElement,run:Run){
     tab.setAttribute('aria-selected','true');
     tab.tabIndex=0;
     comparison.setAttribute('aria-labelledby',tab.id);
-    teams??=battleStatistics(run.history,battle);
-    const {key}=metrics[selected];
-    const max=teams.reduce((maximum,rows)=>rows.reduce((value,row)=>Math.max(value,row[key]),maximum),1);
-    comparison.innerHTML=teams.map((rows,side)=>teamChart(rows,side,key,max,battle.reserves[side])).join('');
+    paintMetric();
+  }
+
+  async function calculateStatistics(){
+    calculating=true;
+    comparison.textContent='正在计算战斗统计…';
+    await afterNextPaint();
+    if(!comparison.isConnected)return;
+    const result=await computeSettlement({type:'statistics',history,battle}).catch(()=>undefined);
+    if(!comparison.isConnected)return;
+    if(result?.type==='statistics')teams=result.teams;
+    else{
+      const steps=rebuildBattleStatistics(history,battle);
+      let deadline=performance.now()+12;
+      let step=steps.next();
+      while(!step.done){
+        if(!comparison.isConnected)return;
+        if(performance.now()>=deadline){
+          await yieldToBrowser();
+          deadline=performance.now()+12;
+        }
+        step=steps.next();
+      }
+      teams=step.value;
+    }
+    calculating=false;
+    paintMetric();
   }
 
   toggle.addEventListener('click',()=>{
@@ -97,7 +131,9 @@ export function paintBattleSettlement(root:HTMLElement,run:Run){
     statistics.hidden=!open;
     toggle.setAttribute('aria-expanded',String(open));
     toggle.querySelector('span')!.textContent=open?'收起统计':'战斗统计';
-    if(open&&!teams)select(selected);
+    if(!open||comparison.querySelector('.battle-stat-team'))return;
+    if(teams)paintMetric();
+    else if(!calculating)void calculateStatistics();
   });
   tablist.addEventListener('click',event=>{
     const tab=(event.target as Element).closest<HTMLButtonElement>('[role="tab"]');
