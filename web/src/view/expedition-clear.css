@@ -1,0 +1,134 @@
+#app:has(.expedition-clear) { padding-bottom: 0; }
+
+.expedition-clear {
+  display: grid;
+  grid-template-rows: 47px auto minmax(0, 1fr) 48px;
+  gap: 12px;
+  width: min(100%, 620px);
+  height: 100svh;
+  min-height: 280px;
+  margin-inline: auto;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.expedition-header {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  width: 100%;
+  height: 100%;
+}
+.expedition-header .wordmark { grid-column: 1; grid-row: 1; }
+.expedition-header .battle-round-index { grid-column: 2; grid-row: 1; white-space: nowrap; }
+.expedition-header .header-actions { grid-column: 3; grid-row: 1; }
+.expedition-clear h1 { align-self: end; padding: 8px 0 2px; font-weight: 900; }
+
+.expedition-roster {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  box-shadow: 3px 4px var(--ink);
+}
+.expedition-roster-heading, .expedition-roster-heading > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.expedition-roster-heading {
+  align-items: center;
+  justify-content: space-between;
+  min-height: 55px;
+  padding: 8px 10px;
+  border-bottom: 2px solid var(--ink);
+}
+.expedition-roster-heading h2 { font-size: clamp(1rem, 5.1vw, 1.25rem); line-height: 1.15; }
+.expedition-roster-heading small { font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.expedition-sort { padding: 4px 6px; border: 1px solid var(--edge); background: #fff9ec; }
+
+.expedition-roster-list {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.expedition-roster-list:focus-visible, .expedition-report summary:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: -2px;
+}
+.expedition-roster .battle-lineup-grid {
+  align-content: start;
+  grid-auto-rows: minmax(105px, 144px);
+  height: 100%;
+  gap: 7px;
+  padding: 9px;
+}
+.expedition-roster .battle-lineup-unit {
+  --portrait-bg: #efe0c4;
+  grid-template-rows: minmax(0, 1fr) 22px auto;
+  gap: 0;
+  padding: 0 0 5px;
+  background: #fff9ec;
+}
+.expedition-roster .battle-lineup-unit[data-race="orc"] { --portrait-bg: #e7e6c7; }
+.expedition-roster .battle-lineup-unit[data-race="undead"] { --portrait-bg: #e5e1d5; }
+.expedition-roster .battle-lineup-unit[data-race="monster"] { --portrait-bg: #f2dccc; }
+.expedition-roster .battle-lineup-unit[data-race="demon"] { --portrait-bg: #f0d3bd; }
+.expedition-roster .battle-lineup-unit:first-child { border-color: #985527; }
+.expedition-roster .battle-lineup-portrait { min-height: 0; background: var(--portrait-bg); }
+.expedition-roster .battle-lineup-portrait .sprite { width: min(100%, 80px); height: min(100%, 80px); }
+.expedition-roster .battle-lineup-portrait .tag-badge { top: 3px; right: 3px; }
+.expedition-roster .battle-lineup-name { align-self: center; padding: 0 2px; color: var(--ink); }
+.expedition-roster .battle-lineup-stats {
+  align-items: center;
+  min-height: 19px;
+  width: calc(100% - 8px);
+  padding-top: 3px;
+  border-top: 1px solid var(--edge);
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.expedition-actions {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(82px, 1fr) minmax(0, 2.3fr);
+  gap: 9px;
+}
+.expedition-actions .primary { padding-block: 4px; box-shadow: 2px 3px var(--ink); }
+.expedition-report summary {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.expedition-report summary::-webkit-details-marker { display: none; }
+.expedition-report summary:hover, .expedition-report[open] summary { background: var(--panel-soft); }
+.expedition-report-body {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 calc(100% + 8px);
+  max-height: min(58svh, 370px);
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  box-shadow: 3px 4px var(--ink);
+}
+.expedition-report-body .score { margin: 0 0 10px; }
+.expedition-report-body .review { margin: 10px 0 0; }
+
+@media (max-width: 355px) {
+  .expedition-roster .battle-lineup-grid { gap: 5px; padding: 5px; }
+  .expedition-roster .battle-lineup-stats { width: calc(100% - 4px); }
+}
+
+@media (max-height: 480px) {
+  .expedition-clear { gap: 8px; grid-template-rows: 40px auto minmax(0, 1fr) 44px; }
+  .expedition-clear h1 { padding-block: 0; }
+  .expedition-roster-heading { min-height: 40px; }
+}

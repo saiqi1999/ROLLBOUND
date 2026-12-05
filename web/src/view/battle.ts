@@ -1,15 +1,18 @@
 import {encounters} from '../data.ts';
 import {VERDICT_BULLET_SLOT,type Run} from '../engine.ts';
+import {HEALTH_MULTIPLIER,scaledHealth} from '../health.ts';
 import {opponentName} from '../mirror-lineups.ts';
 import {deployed} from '../battle/unit-state.ts';
 import type {Battle} from '../battle/model.ts';
 import {frameMessage,type PlaybackFrame} from '../playback.ts';
+import {unitStats} from '../shop/model.ts';
 import {COMBAT_TICK_MS} from '../timing.ts';
 import {art,header,lineupExport} from './common.ts';
-import {battleRewards} from './battle-settlement.ts';
+import {battleRewards,lineupGrid} from './battle-settlement.ts';
 import arenaArt from './pixel/arena.png';
 import wideArenaArt from './pixel/arena-wide.png';
 import './battle.css';
+import './expedition-clear.css';
 
 function seconds(battle:Battle){
   return (battle.runtime.tick*COMBAT_TICK_MS/1000).toFixed(1)+' 秒';
@@ -42,6 +45,22 @@ export function paintBattle(root:HTMLElement,battle:Battle,frame:PlaybackFrame|u
   if(message.textContent!==status.text)message.textContent=status.text;
 }
 
+function expeditionClear(run:Run,report:string){
+  const roster=run.roster.map(unit=>{
+    const {attack,health:baseHealth,tag}=unitStats(unit);
+    const health=scaledHealth(baseHealth);
+    return {kind:unit.kind,attack,health,tag,size:attack*HEALTH_MULTIPLIER+health};
+  }).sort((a,b)=>b.size-a.size||b.attack-a.attack);
+  return '<section class="expedition-clear">'+header(run,'expedition')+'<h1 tabindex="-1">远征通关</h1>'+
+    '<section class="expedition-roster" aria-labelledby="expedition-roster-title"><header class="expedition-roster-heading">'+
+    '<div><h2 id="expedition-roster-title">最终阵容</h2><small>'+roster.length+' 枚</small></div>'+
+    '<small class="expedition-sort" title="攻击 × '+HEALTH_MULTIPLIER+' ＋ 生命">身材从大到小</small></header>'+
+    '<div class="expedition-roster-list" tabindex="0" aria-labelledby="expedition-roster-title">'+
+    lineupGrid(roster,'最终阵容','无棋子')+'</div></section>'+
+    '<footer class="expedition-actions"><details class="expedition-report"><summary>战报</summary><div class="expedition-report-body" tabindex="0">'+
+    report+'</div></details><button type="button" class="primary" data-act="reset">再来一局</button></footer></section>';
+}
+
 export function renderResult(root:HTMLElement,run:Run){
   const end=run.phase==='end',wins=run.results.filter(result=>result==='胜利').length;
   const lastStage=run.results.length-1,result=run.results.at(-1);
@@ -49,17 +68,23 @@ export function renderResult(root:HTMLElement,run:Run){
   const battle=run.battle;
   const survived=run.verdictSlot!==undefined&&run.verdictSlot!==VERDICT_BULLET_SLOT;
   const cleared=lastStage===encounters.length-1&&(result==='胜利'||survived);
-  const title=end?(cleared?'远征通关':result+' · 远征结束'):result;
-  const summary=end?run.results.length+' 战 '+wins+' 胜':seconds(battle!)+'结束 · 我方剩余 '+
-    battle!.units.filter(unit=>unit.side===0&&deployed(unit)).length+' 名在场单位';
   const review=battle&&run.history.length?
     '<p>本场阵亡 '+battle.units.filter(unit=>unit.side===0&&unit.hp<=0).length+' 名</p>'+
     '<div class="review"><button data-act="log">查看战报</button><label>从 <select id="review-window">'+run.history.map((frame,index)=>
       '<option value="'+index+'">'+seconds(frame)+'</option>').join('')+'</select> 回看</label><button data-act="replay">播放</button></div>':'';
-  const roster=[...new Set(run.roster.map(unit=>unit.kind))].map(kind=>art(kind)).join('');
   const score=run.results.map((value,index)=>'<div><small>'+opponentName(run,index)+'</small><b>'+value+'</b></div>').join('');
+  const report='<div class="score">'+score+'</div>'+battleRewards(run)+review+lineupExport;
+  if(end&&cleared){
+    root.innerHTML=expeditionClear(run,report);
+    root.querySelector('h1')!.focus({preventScroll:true});
+    return;
+  }
+  const title=end?result+' · 远征结束':result;
+  const summary=end?run.results.length+' 战 '+wins+' 胜':seconds(battle!)+'结束 · 我方剩余 '+
+    battle!.units.filter(unit=>unit.side===0&&deployed(unit)).length+' 名在场单位';
+  const roster=[...new Set(run.roster.map(unit=>unit.kind))].map(kind=>art(kind)).join('');
   root.innerHTML=header(run)+'<section class="results"><div class="kicker">第 '+(lastStage+1)+' 战 · '+opponentName(run,lastStage)+
-    '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-team">'+roster+'</div><div class="score">'+score+'</div>'+
-    battleRewards(run)+review+lineupExport+'<button class="primary" data-act="'+(end?'reset':'advance')+'">'+
+    '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-team">'+roster+'</div>'+report+
+    '<button class="primary" data-act="'+(end?'reset':'advance')+'">'+
     (end?'再来一局':nextShop?'进入下一间商店 · +'+encounters[run.stage+1].gold+' 金币':'查看本局总结')+'</button></section>';
 }

@@ -1,13 +1,13 @@
-import {units} from '../data.ts';
+import {unitRaces,units,type Kind} from '../data.ts';
 import {playSound} from '../audio/mixer.ts';
 import {earnedRemovalMarker,type Run} from '../engine.ts';
 import {computeSettlement} from '../battle/settlement-client.ts';
 import type {Battle} from '../battle/model.ts';
 import {rebuildBattleStatistics,type summarizeBattleStatistics,type UnitBattleStats} from '../battle/statistics.ts';
 import {currentAttack,maxHealth} from '../battle/unit-state.ts';
-import {magicTags,tagCount,type TagId} from '../magic-tags.ts';
+import {magicTags,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {afterNextPaint,yieldToBrowser} from '../timing.ts';
-import {art,heart,sword} from './common.ts';
+import {art,heart,sword,tagBadge} from './common.ts';
 import './battle-settlement.css';
 
 const views=[
@@ -29,23 +29,31 @@ export function battleRewards(run:Run){
     magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）').join(' · ')+'</p>':'';
 }
 
+type LineupPiece={kind:Kind;attack:number;health:number;tag?:AppliedTag;note?:string};
+
+export function lineupGrid(roster:LineupPiece[],label:string,empty:string){
+  if(!roster.length)return '<p class="battle-stat-empty">'+empty+'</p>';
+  return '<ul class="battle-lineup-grid" aria-label="'+label+'">'+roster.map(({kind,attack,health,tag,note})=>{
+    const name=units[kind].name;
+    return '<li class="battle-lineup-unit" data-race="'+unitRaces(kind)[0]+'" title="'+name+(note??'')+'">'+
+      '<div class="battle-lineup-portrait">'+art(kind,'',false)+(tag?tagBadge(tag):'')+'</div>'+
+      '<span class="battle-lineup-name">'+name+(note?'<span class="sr-only">'+note+'</span>':'')+'</span>'+
+      '<div class="battle-lineup-stats"><span title="攻击 '+attack+'">'+sword+
+      '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span title="生命 '+health+'">'+heart+
+      '<b aria-label="生命 '+health+'">'+shownStat(health)+'</b></span></div></li>';
+  }).join('')+'</ul>';
+}
+
 function opponentLineup(opening:Battle){
   const opponents=opening.units.filter(unit=>unit.side===1);
   const byId=new Map(opponents.map(unit=>[unit.id,unit]));
   const reserves=new Set(opening.reserves[1]);
   const roster=[...opponents.filter(unit=>!reserves.has(unit.id)),
     ...opening.reserves[1].flatMap(id=>byId.get(id)??[])];
-  if(!roster.length)return '<p class="battle-stat-empty">无对方棋子</p>';
-  return '<ul class="battle-lineup-grid" aria-label="开战时的对方阵容">'+roster.map(unit=>{
-    const name=units[unit.kind].name;
-    const note=reserves.has(unit.id)?' · 候补':unit.cloneOf?' · 分身':'';
-    const attack=currentAttack(unit),health=maxHealth(unit);
-    return '<li class="battle-lineup-unit" title="'+name+note+'">'+art(unit.kind,'',false)+
-      '<span class="battle-lineup-name">'+name+(note?'<span class="sr-only">'+note+'</span>':'')+'</span>'+
-      '<div class="battle-lineup-stats"><span title="攻击 '+attack+'">'+sword+
-      '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span title="生命 '+health+'">'+heart+
-      '<b aria-label="生命 '+health+'">'+shownStat(health)+'</b></span></div></li>';
-  }).join('')+'</ul>';
+  return lineupGrid(roster.map(unit=>({
+    kind:unit.kind,attack:currentAttack(unit),health:maxHealth(unit),tag:unit.tag,
+    note:reserves.has(unit.id)?' · 候补':unit.cloneOf?' · 分身':'',
+  })),'开战时的对方阵容','无对方棋子');
 }
 
 function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,reserves:string[]){
