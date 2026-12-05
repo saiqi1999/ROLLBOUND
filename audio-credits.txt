@@ -20,13 +20,14 @@ Effects
   https://opengameart.org/content/mechanical-sounds
 - S09 confirmation_001.ogg, Kenney
   https://opengameart.org/content/interface-sounds
+- Common attack impact (audition E), JoeDinesSound, Arrow Wood Impact Single Archery 01
+  https://freesound.org/people/JoeDinesSound/sounds/534956/
 - S13 sfx_sounds_powerup13.wav, Juhani Junkala (SubspaceAudio)
   https://opengameart.org/content/512-sound-effects-8-bit-style
 - S15 jingles_NES11.ogg, Kenney
   https://opengameart.org/content/85-short-music-jingles
 
-The victory fanfare and the blade, heavy, arrow, magic, and armor impact
-variants were synthesized for ROLLBOUND.
+The victory fanfare and fireball impact variants were synthesized for ROLLBOUND.
 
 Music uses the complete tracks with playback gain and MP3 encoding adjusted.
 Effect clips were trimmed and gathered into a single PCM file.
