@@ -1,6 +1,6 @@
 {
   "name": "rollbound",
-  "main": "web/src/server/playtest-worker.ts",
+  "main": "migrate-flame-golem.ts",
   "compatibility_date": "2026-04-15",
   "workers_dev": true,
   "preview_urls": false,
