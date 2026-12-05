@@ -21,7 +21,7 @@ export function renderVerdict(root:HTMLElement,run:Run){
     offset(run.verdictSlot??0)+'">'+belts+'</div></div>'+
     '<p id="verdict-status" class="sr-only" role="status">'+status+'</p>'+
     '<button type="button" class="verdict-action" data-act="'+action+'" autofocus>'+label+'</button></div>'+
-    '<img class="verdict-shatter" src="'+shatteredGlass+'" alt="">'+audioSettingsButton+
+    '<img class="verdict-shatter" src="'+shatteredGlass+'" alt="">'+audioSettingsButton()+
     '</dialog>';
   const screen=root.querySelector<HTMLDialogElement>('#verdict-screen')!;
   const art=screen.querySelector<HTMLImageElement>('.verdict-art')!;

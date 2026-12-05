@@ -44,8 +44,8 @@ export function header(run:Run,view:'route'|'shop'='route'){
       ' aria-haspopup="dialog">阵容 <span id="roster-count">'+run.roster.length+'</span></button>'+
       '<div class="shop-title">'+brand+'<small>'+round+' 轮</small></div>'+
       '<div class="shop-hud"><span class="purse">'+coin+'<strong id="shop-gold">'+run.gold+
-      '</strong><span class="sr-only">金币</span></span>'+audioSettingsButton+rules+'</div></header>';
+      '</strong><span class="sr-only">金币</span></span>'+audioSettingsButton()+rules+'</div></header>';
   }
   return '<header class="screen-header"><span class="battle-round-index">'+round+' 战</span>'+brand+
-    '<div class="header-actions">'+audioSettingsButton+rules+'</div></header>';
+    '<div class="header-actions">'+audioSettingsButton()+rules+'</div></header>';
 }
