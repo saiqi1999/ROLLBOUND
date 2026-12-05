@@ -234,7 +234,7 @@ test('concurrent same-timestamp uploads and both legacy formats converge on comp
 test('manual approvals match all seven rounds and restore mirrored stats, tags and reserves',async()=>{
   const {env,rows}=storage();
   const base=finishedPlaytestRun(finishedRun());
-  const veteran=round=>({id:'0-0',kind:'demon',atk:25+round,hp:47,armor:9,tag:'clone'});
+  const veteran=round=>({id:'0-0',kind:'flameGolem',atk:25+round,hp:47,armor:9,tag:'clone'});
   const reserve={id:'0-1',kind:'soldier',atk:8,hp:17,armor:3,tag:'poisonBurst'};
   const rounds=[1,2,3,4,5,6,7];
   const report={...base,battles:rounds.map(round=>({

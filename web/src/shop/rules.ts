@@ -1,6 +1,6 @@
 import {scaledHealth,statGain} from '../health.ts';
 import {
-  BONE_ATTACK_GAIN,DEMON_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  BONE_ATTACK_GAIN,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,hasRace,humanKinds,orcKinds,
   shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
@@ -493,13 +493,13 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       announce('永久 +'+attack+' 攻击。',humans,[source]);
       break;
     }
-    case 'demon':{
-      const [strongest]=neighbors.filter(unit=>unit.kind!=='demon').map(unit=>({unit,...unitStats(unit)}))
+    case 'flameGolem':{
+      const [strongest]=neighbors.filter(unit=>unit.kind!=='flameGolem').map(unit=>({unit,...unitStats(unit)}))
         .sort((left,right)=>(right.attack+right.health)-(left.attack+left.health));
       if(!strongest)break;
-      const attack=Math.ceil(strongest.attack*DEMON_STAT_PERCENT/100);
-      const health=Math.ceil(strongest.health*DEMON_STAT_PERCENT/100);
-      if(grantLinkGrowth(spin,source,'demon',{attack,health},extra)){
+      const attack=Math.ceil(strongest.attack*FLAME_GOLEM_STAT_PERCENT/100);
+      const health=Math.ceil(strongest.health*FLAME_GOLEM_STAT_PERCENT/100);
+      if(grantLinkGrowth(spin,source,'flameGolem',{attack,health},extra)){
         announce('永久获得 '+statGain(attack,health)+'（参考'+name(strongest.unit)+'）。',[strongest.unit],[source]);
       }
       break;

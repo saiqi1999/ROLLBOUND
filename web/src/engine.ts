@@ -16,9 +16,10 @@ export {simulateBattleWindow} from './battle/resolve.ts';
 
 export const VERDICT_SLOTS=4;
 export const VERDICT_BULLET_SLOT=VERDICT_SLOTS-1;
+export const RUN_SAVE_VERSION=7;
 
 export type Run = {
-  version:6;seed:number;stage:number;gold:number;nextId:number;
+  version:typeof RUN_SAVE_VERSION;seed:number;stage:number;gold:number;nextId:number;
   lineupRunId?:string;
   playtest?:PlaytestProgress;
   mirrors?:MirrorBundle;
@@ -30,7 +31,7 @@ export type Run = {
 
 export function newRun(seed:number):Run{
   return {
-    version:6,seed,stage:0,gold:encounters[0].gold,nextId:0,roster:[],pendingRecruits:[],spells:[],spellCasts:0,
+    version:RUN_SAVE_VERSION,seed,stage:0,gold:encounters[0].gold,nextId:0,roster:[],pendingRecruits:[],spells:[],spellCasts:0,
     shop:createShop(seed,0),tagInventory:{},phase:'shop',battle:null,results:[],log:[],history:[],
   };
 }
