@@ -312,7 +312,7 @@ function tick(){
       const before=currentState();
       frameIndex++;
       paint();
-      for(const {sound,gain} of battleSoundCues(before,currentFrame()!,effectVoiceLimit))playSound(sound,{gain});
+      for(const {sound,...options} of battleSoundCues(before,currentFrame()!,effectVoiceLimit))playSound(sound,options);
       schedule(true);
       return;
     }
