@@ -4,6 +4,7 @@ import {scaledHealth} from '../health.ts';
 import {magicTags} from '../magic-tags.ts';
 import type {ShopEvent,ShopFrame,ShopSlot,ShopSpinResult,WheelStats} from '../shop/model.ts';
 import {WHEEL_WIDTH} from '../shop/wheel.ts';
+import {afterNextPaint} from '../timing.ts';
 import {art,heart,spellArt,sword,tagBadge} from './common.ts';
 
 const stopTimes=[600,710,820,930];
@@ -11,6 +12,7 @@ const columns=Array.from({length:WHEEL_WIDTH},(_,column)=>
   Array.from({length:WHEEL_WIDTH},(_,row)=>row*WHEEL_WIDTH+column));
 const empowerSheet=new Image();
 empowerSheet.src=import.meta.env.BASE_URL+'art/fx-empower.png';
+void empowerSheet.decode?.().catch(()=>{});
 
 const unitLabel=(kind:Kind,stats:WheelStats)=>units[kind].name+'，攻击 '+stats.attack+'，生命 '+scaledHealth(stats.health)+
   (stats.tag?'，'+magicTags[stats.tag].name+'标签':'');
@@ -101,8 +103,8 @@ function updateStats(tile:HTMLElement,stats:WheelStats){
   return tile.querySelector<HTMLElement>('.wheel-stats')!;
 }
 
-function playBuff(tile:HTMLElement,stats:WheelStats){
-  const label=updateStats(tile,stats);
+function playBuff(tile:HTMLElement,stats?:WheelStats){
+  const label=stats?updateStats(tile,stats):tile.querySelector<HTMLElement>('.wheel-stats');
   if(!label)return [];
   const animations=[label.animate([
     {transform:'scale(1)'},
@@ -124,6 +126,16 @@ function playBuff(tile:HTMLElement,stats:WheelStats){
       {duration:270,easing:'steps('+(frames-1)+',end)',fill:'both'}));
   }
   return animations;
+}
+
+function playLinkCue(animation:Animation,signal:AbortSignal,chain:number){
+  // Wait for the first rendered frame of the buff itself, including arrival buffs.
+  void animation.ready.then(()=>{
+    if(signal.aborted)return;
+    requestAnimationFrame(()=>{
+      if(animation.playState==='running')playSound('link',{signal,rate:2**(Math.min(chain,3)/12)});
+    });
+  },()=>{});
 }
 
 function paintLinkChanges(host:HTMLElement,before:ShopFrame,after:ShopFrame,buffed?:ReadonlySet<string>){
@@ -150,6 +162,15 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
   const focus=new Set(event.focus),buffed=new Set(event.buffed);
   const nextSlots=new Map(after.board.flatMap(slot=>slot?[[slot.id,slot] as const]:[]));
   const animations:Animation[]=[];
+  let cueScheduled=false;
+  const addBuff=(phase:Animation[],tile:HTMLElement,stats?:WheelStats)=>{
+    const effects=playBuff(tile,stats);
+    phase.push(...effects);
+    if(!cueScheduled&&effects[0]){
+      cueScheduled=true;
+      playLinkCue(effects[0],signal,chain);
+    }
+  };
   for(const tile of host.querySelectorAll<HTMLElement>('[data-symbol]')){
     const id=tile.dataset.symbol!;
     if(!focus.has(id)&&!buffed.has(id))continue;
@@ -160,9 +181,8 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
       transform:'translateX(-3px) rotate('+turn+'turn) translateX(3px) rotate('+(-turn)+'turn)',
       opacity:next?1:1-turn,
     })),{duration:270,fill:'both'}));
-    if(buffed.has(id)&&next?.type==='unit'&&after.stats[id])animations.push(...playBuff(tile,after.stats[id]));
+    if(buffed.has(id)&&next?.type==='unit'&&after.stats[id])addBuff(animations,tile,after.stats[id]);
   }
-  if(buffed.size)playSound('link',{signal,rate:2**(Math.min(chain,3)/12)});
   await waitForAnimations(animations,signal);
   if(signal.aborted)return;
   for(const animation of animations)animation.cancel();
@@ -178,7 +198,7 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
     arrivals.push(tile.animate([
       {transform:'scale(.78)',opacity:.3},{transform:'scale(1)',opacity:1},
     ],{duration:180,easing:'ease-out'}));
-    if(!previous.has(id)&&buffed.has(id)&&after.stats[id])arrivals.push(...playBuff(tile,after.stats[id]));
+    if(!previous.has(id)&&buffed.has(id)&&after.stats[id])addBuff(arrivals,tile);
   }
   await waitForAnimations(arrivals,signal);
   for(const animation of arrivals)animation.cancel();
@@ -207,8 +227,8 @@ export async function playShopSpin(
     }
   }
   renderReels(host,settled);
-  if(!signal.aborted){
-    playSound('stop',{signal});
-    if(result.events.some(event=>event.buffed?.length))playSound('link',{signal});
-  }
+  if(signal.aborted)return;
+  await afterNextPaint();
+  playSound('stop',{signal});
+  if(result.events.some(event=>event.buffed?.length))playSound('link',{signal});
 }
