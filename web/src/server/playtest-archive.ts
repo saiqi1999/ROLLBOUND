@@ -1,4 +1,5 @@
 import {encounters} from '../data.ts';
+import {EXPEDITION_TROPHIES} from '../expedition.ts';
 import type {PlaytestRun} from '../playtest-run.ts';
 import {isLineupRecord} from './lineups.ts';
 
@@ -57,7 +58,7 @@ export function isCompletedPlaytestRun(value:unknown):value is PlaytestRun{
       battle.result===null||!Object.keys(battle).every(key=>battleFields.has(key))||
       !Object.keys(battle.lineup).every(key=>key==='starters'||key==='reserves')||
       seen.has(battle.battleId)||(previousRound!==undefined&&battle.round!==previousRound+1)||
-      (finalBattle&&(run.finishedAt<battle.startedAt||battle.result==='win'&&battle.round!==encounters.length))){
+      (finalBattle&&(run.finishedAt<battle.startedAt||battle.result==='win'&&battle.round<EXPEDITION_TROPHIES))){
       return false;
     }
     seen.add(battle.battleId);

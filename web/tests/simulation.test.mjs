@@ -27,18 +27,20 @@ test('the simulated shop carries its last coin when a refresh cannot lead to a p
   assert.equal(run.shop.refreshes,0);
 });
 
-test('the seven-stage simulation is seeded and sends surviving runs to the next shop',()=>{
+test('the nine-stage simulation is seeded and sends unfinished runs to the next shop',()=>{
   const result=simulateDifficulty(12,100000);
   assert.deepEqual(result,simulateDifficulty(12,100000));
   assert.equal(result.stages[0].reached,12);
+  assert.equal(result.stages.length,9);
   result.stages.forEach((stage,index)=>{
     assert.equal(stage.reached,stage.wins+stage.losses+stage.draws);
     assert.ok(stage.full<=stage.reached);
     assert.ok(stage.reserves<=stage.full);
     if(index>0){
       const previous=result.stages[index-1];
-      assert.equal(stage.reached,previous.wins+previous.survived);
+      assert.equal(stage.reached,previous.wins+previous.survived-previous.clears);
     }
   });
-  assert.equal(result.clears,result.stages.at(-1).wins+result.stages.at(-1).survived);
+  assert.equal(result.clears,result.stages.reduce((total,stage)=>total+stage.clears,0));
+  assert.equal(result.stages.at(-1).survived,0);
 });
