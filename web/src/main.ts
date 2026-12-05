@@ -20,7 +20,7 @@ import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
 import {art,spellArt,unitTags} from './view/common.ts';
-import {audioSettings,bindAudioSettings} from './view/audio-settings.ts';
+import {audioSettings,bindAudioSettings,paintAudioButtons} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
 import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,renderShop,shopRoster} from './view/shop.ts';
 import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
@@ -666,7 +666,7 @@ window.addEventListener('online',()=>{
 });
 if(settleVerdict(run))save();
 render();
-bindGameAudio();
+bindGameAudio(()=>paintAudioButtons(app));
 void prepareMirrors();
 if(run.phase==='shop')void import('./arena.ts').catch(()=>{/* Battle startup can still use its fallback. */});
 if(!loaded)save();

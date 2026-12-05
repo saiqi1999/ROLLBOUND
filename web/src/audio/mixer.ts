@@ -2,101 +2,84 @@ import effects from './assets/effects.wav?url';
 import {effectSampleRate,effectSlices} from './effect-slices.ts';
 import {createMusicPlayer} from './music.ts';
 
-export const audioChannels={
+export const volumeGroups={
   music:{label:'音乐',level:35},
   actions:{label:'操作音效',level:70},
   reels:{label:'轮盘音效',level:70},
   battle:{label:'战斗与结算音效',level:68},
 } as const;
 
-type AudioChannel=keyof typeof audioChannels;
-type EffectChannel=Exclude<AudioChannel,'music'>;
+type VolumeGroup=keyof typeof volumeGroups;
+type EffectGroup=Exclude<VolumeGroup,'music'>;
 type Sound=keyof typeof effectSlices;
 type SoundOptions={gain?:number;rate?:number;signal?:AbortSignal};
-type Voice={source:AudioBufferSourceNode;gain:GainNode};
-type SoundMix={channel:EffectChannel;level:number;gap?:number};
+type Voice={source:AudioBufferSourceNode;group:EffectGroup;priority:number};
+type SoundMix={group:EffectGroup;level:number;priority?:number};
 
 const volumesKey='rollbound.audio.volumes.v1';
-const channels=Object.keys(audioChannels) as AudioChannel[];
+const groups=Object.keys(volumeGroups) as VolumeGroup[];
 const soundMix:Record<Sound,SoundMix>={
-  confirm:{channel:'actions',level:.38},
-  pickup:{channel:'actions',level:.55},
-  place:{channel:'actions',level:.88},
-  spend:{channel:'actions',level:.48},
-  refresh:{channel:'actions',level:.70},
-  tag:{channel:'actions',level:.72},
-  roll:{channel:'reels',level:.64},
-  stop:{channel:'reels',level:.80},
-  link:{channel:'reels',level:.87},
-  fight:{channel:'battle',level:.78},
-  hit:{channel:'battle',level:.55,gap:.075},
-  shield:{channel:'battle',level:.82,gap:.085},
-  summon:{channel:'battle',level:.85,gap:.10},
-  win:{channel:'battle',level:.88},
-  loss:{channel:'battle',level:.83},
-  verdict:{channel:'battle',level:.88},
+  confirm:{group:'actions',level:.38},
+  pickup:{group:'actions',level:.55},
+  place:{group:'actions',level:.88,priority:1},
+  spend:{group:'actions',level:.48},
+  refresh:{group:'actions',level:.70,priority:1},
+  tag:{group:'actions',level:.72,priority:1},
+  roll:{group:'reels',level:.64},
+  stop:{group:'reels',level:.80,priority:1},
+  link:{group:'reels',level:.87,priority:1},
+  fight:{group:'battle',level:.78,priority:2},
+  hit:{group:'battle',level:.55,priority:1},
+  shield:{group:'battle',level:.82,priority:2},
+  summon:{group:'battle',level:.85,priority:2},
+  win:{group:'battle',level:.88,priority:3},
+  loss:{group:'battle',level:.83,priority:3},
+  verdict:{group:'battle',level:.88,priority:3},
 };
 
-const channelPlayback={
-  actions:{voices:new Set<Voice>(),generation:0,limit:3},
-  reels:{voices:new Set<Voice>(),generation:0,limit:3},
-  battle:{voices:new Set<Voice>(),generation:0,limit:4},
-};
+export const effectVoiceLimit=3;
+const voices=new Set<Voice>();
 
 function clampVolume(value:number){return Math.max(0,Math.min(100,Math.round(value)));}
 
 function readVolumes(){
-  const values=Object.fromEntries(channels.map(channel=>[channel,audioChannels[channel].level])) as Record<AudioChannel,number>;
+  const values=Object.fromEntries(groups.map(group=>[group,volumeGroups[group].level])) as Record<VolumeGroup,number>;
   try{
     const saved=JSON.parse(localStorage.getItem(volumesKey)??'{}') as Partial<typeof values>|null;
-    for(const channel of channels){
-      const value=saved?.[channel];
-      if(typeof value==='number'&&Number.isFinite(value))values[channel]=clampVolume(value);
+    for(const group of groups){
+      const value=saved?.[group];
+      if(typeof value==='number'&&Number.isFinite(value))values[group]=clampVolume(value);
     }
   }catch{/* Storage availability must not affect gameplay. */}
   return values;
 }
 
 const volumes=readVolumes();
-let context:AudioContext|undefined,buses:Record<AudioChannel,GainNode>|undefined;
-let music:(()=>void)|undefined,resuming:Promise<void>|undefined;
-let effectBytes:Promise<ArrayBuffer|undefined>|undefined,effectDecoding:Promise<void>|undefined;
-let effectBuffer:AudioBuffer|undefined,effectRetry=0;
-const lastPlayed=new Map<Sound,number>();
-
-function prefetchEffects(){
-  effectBytes??=fetch(effects).then(response=>{
-    if(!response.ok)throw new Error('Effects could not be loaded');
-    return response.arrayBuffer();
-  }).catch(()=>{
-    effectBytes=undefined;
-    effectRetry=performance.now()+4000;
-    return undefined;
-  });
-  return effectBytes;
-}
+let context:AudioContext|undefined,buses:Record<VolumeGroup,GainNode>|undefined;
+let music:(()=>void)|undefined;
+let effectBuffer:AudioBuffer|undefined,loadingEffects=false,effectRetry=0;
 
 function prepareEffects(){
-  if(effectBuffer||effectDecoding||!context||performance.now()<effectRetry)return effectDecoding;
-  const audio=context;
-  effectDecoding=prefetchEffects().then(async bytes=>{
-    if(bytes)effectBuffer=await audio.decodeAudioData(bytes);
+  if(effectBuffer||loadingEffects||performance.now()<effectRetry||
+    (!context&&typeof OfflineAudioContext!=='function'))return;
+  loadingEffects=true;
+  void fetch(effects).then(async response=>{
+    if(!response.ok)throw new Error('Effects could not be loaded');
+    const decoder=typeof OfflineAudioContext==='function'?new OfflineAudioContext(1,1,effectSampleRate):context!;
+    effectBuffer=await decoder.decodeAudioData(await response.arrayBuffer());
   }).catch(()=>{
-    effectBytes=undefined;
     effectRetry=performance.now()+4000;
   }).finally(()=>{
-    effectBytes=undefined;
-    effectDecoding=undefined;
+    loadingEffects=false;
   });
-  return effectDecoding;
 }
 
 function startOutput(){
   if(volumes.music)music?.();
-  void prepareEffects();
+  prepareEffects();
 }
 
-function unlock(){
+function unlock(sync:()=>void){
   if(document.hidden||typeof AudioContext!=='function')return;
   if(!context){
     try{
@@ -105,32 +88,39 @@ function unlock(){
       output.threshold.value=-3;
       output.knee.value=3;
       output.connect(audio.destination);
-      buses=Object.fromEntries(channels.map(channel=>{
+      buses=Object.fromEntries(groups.map(group=>{
         const bus=audio.createGain();
-        bus.gain.value=volumes[channel]/100;
+        bus.gain.value=volumes[group]/100;
         bus.connect(output);
-        return [channel,bus];
-      })) as Record<AudioChannel,GainNode>;
+        return [group,bus];
+      })) as Record<VolumeGroup,GainNode>;
       context=audio;
       music=createMusicPlayer(audio,buses.music);
+      audio.addEventListener('statechange',sync);
     }catch{return;}
   }
-  if(context.state==='running'){
-    startOutput();
-  }else if(!resuming){
-    const audio=context;
-    resuming=audio.resume().then(()=>{
-      if(document.hidden)void audio.suspend().catch(()=>{});
-      else startOutput();
-    }).catch(()=>{/* Retry from the next user gesture. */}).finally(()=>{resuming=undefined;});
-  }
+  prepareEffects();
+  if(isAudioReady())sync();
+  else void context.resume().then(sync).catch(()=>{/* Retry from the next user gesture. */});
 }
 
-export function bindGameAudio(){
-  const prepare=()=>{void prefetchEffects();};
-  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(prepare,{timeout:1200});
-  else window.setTimeout(prepare,400);
-  const activate=(event:Event)=>{if(event.isTrusted)unlock();};
+export function isAudioReady(){return context?.state==='running';}
+
+export function bindGameAudio(onReadyChange:()=>void){
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(prepareEffects,{timeout:1200});
+  else window.setTimeout(prepareEffects,400);
+  let ready=false;
+  const sync=()=>{
+    const running=isAudioReady();
+    if(running!==ready){
+      ready=running;
+      onReadyChange();
+    }
+    if(!running)return;
+    if(document.hidden)void context?.suspend().catch(()=>{});
+    else startOutput();
+  };
+  const activate=(event:Event)=>{if(event.isTrusted)unlock(sync);};
   document.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')activate(event);},true);
   document.addEventListener('pointerup',activate,true);
   document.addEventListener('touchend',activate,{capture:true,passive:true});
@@ -139,27 +129,27 @@ export function bindGameAudio(){
   document.addEventListener('visibilitychange',()=>{
     if(!context)return;
     if(document.hidden){
-      for(const channel of ['actions','reels','battle'] as const)stopEffects(channel);
+      stopEffects();
       if(context.state==='running')void context.suspend().catch(()=>{});
-    }else unlock();
+    }else void context.resume().then(sync).catch(()=>{});
   });
 }
 
-export function isAudioChannel(value:string|undefined):value is AudioChannel{
-  return value!==undefined&&Object.hasOwn(audioChannels,value);
+export function isVolumeGroup(value:string|undefined):value is VolumeGroup{
+  return value!==undefined&&Object.hasOwn(volumeGroups,value);
 }
 
-export function audioVolume(channel:AudioChannel){return volumes[channel];}
+export function audioVolume(group:VolumeGroup){return volumes[group];}
 
-export function setAudioVolume(channel:AudioChannel,value:number){
+export function setAudioVolume(group:VolumeGroup,value:number){
   if(!Number.isFinite(value))return;
-  volumes[channel]=clampVolume(value);
+  volumes[group]=clampVolume(value);
   if(context&&buses){
-    const gain=buses[channel].gain,now=context.currentTime;
+    const gain=buses[group].gain,now=context.currentTime;
     gain.cancelScheduledValues(now);
-    gain.setTargetAtTime(volumes[channel]/100,now,.015);
-    if(channel==='music'&&volumes.music)music?.();
-    if(channel!=='music'&&!volumes[channel])stopEffects(channel);
+    gain.setTargetAtTime(volumes[group]/100,now,.015);
+    if(group==='music'&&volumes.music&&isAudioReady())music?.();
+    if(group!=='music'&&!volumes[group])stopEffects(group);
   }
 }
 
@@ -167,53 +157,44 @@ export function storeAudioVolumes(){
   try{localStorage.setItem(volumesKey,JSON.stringify(volumes));}catch{/* Audio still works in this tab. */}
 }
 
-export function stopEffects(channel:EffectChannel){
-  const playback=channelPlayback[channel];
-  playback.generation++;
-  for(const voice of playback.voices)voice.source.stop();
-  playback.voices.clear();
+function stopVoice(voice:Voice){
+  voices.delete(voice);
+  voice.source.stop();
+}
+
+export function stopEffects(group?:EffectGroup){
+  for(const voice of voices){
+    if(group===undefined||voice.group===group)stopVoice(voice);
+  }
 }
 
 export function playSound(sound:Sound,options:SoundOptions={}){
-  const audio=context,outputs=buses;
-  const {channel,level,gap=0}=soundMix[sound];
-  if(!audio||!outputs||!volumes[channel]||document.hidden||options.signal?.aborted)return;
+  const {group,level,priority=0}=soundMix[sound];
+  if(!context||!buses||!effectBuffer||!isAudioReady()||!volumes[group]||
+    document.hidden||options.signal?.aborted)return;
 
-  const playback=channelPlayback[channel],generation=playback.generation;
-  function start(buffer:AudioBuffer){
-    if(!audio||!outputs||audio.state!=='running'||document.hidden||!volumes[channel]||
-      playback.generation!==generation||options.signal?.aborted)return;
-    const now=audio.currentTime,previous=lastPlayed.get(sound);
-    if(previous!==undefined&&now-previous<gap)return;
-    lastPlayed.set(sound,now);
-
-    if(playback.voices.size>=playback.limit){
-      const oldest=playback.voices.values().next().value!;
-      oldest.source.stop();
-      playback.voices.delete(oldest);
+  if(voices.size>=effectVoiceLimit){
+    // Set iteration gives the oldest voice precedence when priorities match.
+    let weakest:Voice|undefined;
+    for(const voice of voices){
+      if(!weakest||voice.priority<weakest.priority)weakest=voice;
     }
-    const source=audio.createBufferSource();
-    const gain=audio.createGain();
-    gain.gain.value=level*(options.gain??1);
-    source.buffer=buffer;
-    source.playbackRate.value=options.rate??1;
-    source.connect(gain).connect(outputs[channel]);
-    const voice={source,gain};
-    playback.voices.add(voice);
-    source.onended=()=>{
-      playback.voices.delete(voice);
-      source.disconnect();
-      gain.disconnect();
-    };
-    const [offset,length]=effectSlices[sound];
-    source.start(0,offset/effectSampleRate,length/effectSampleRate);
+    if(!weakest||weakest.priority>priority)return;
+    stopVoice(weakest);
   }
-
-  if(effectBuffer&&audio.state==='running')start(effectBuffer);
-  else{
-    const requested=performance.now();
-    void Promise.all([prepareEffects(),resuming]).then(()=>{
-      if(effectBuffer&&performance.now()-requested<100)start(effectBuffer);
-    });
-  }
+  const source=context.createBufferSource();
+  const gain=context.createGain();
+  gain.gain.value=level*(options.gain??1);
+  source.buffer=effectBuffer;
+  source.playbackRate.value=options.rate??1;
+  source.connect(gain).connect(buses[group]);
+  const voice={source,group,priority};
+  source.onended=()=>{
+    voices.delete(voice);
+    source.disconnect();
+    gain.disconnect();
+  };
+  const [offset,length]=effectSlices[sound];
+  source.start(0,offset/effectSampleRate,length/effectSampleRate);
+  voices.add(voice);
 }

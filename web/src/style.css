@@ -76,7 +76,7 @@ small { font-size: .86rem; }
   padding-inline: 4px;
   white-space: nowrap;
 }
-.shop-header { grid-template-columns: minmax(0, 1fr) auto minmax(104px, 1fr); }
+.shop-header { grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); }
 .battle-round-index { justify-self: start; font-size: .75rem; font-weight: 750; }
 
 .coin, .stat-icon {
@@ -223,6 +223,9 @@ small { font-size: .86rem; }
 @media (max-width: 760px) {
   #app { padding: 0 12px 22px; }
   .screen-header { height: 54px; }
+}
+@media (max-width: 360px) {
+  .shop-header .wordmark { width: 90px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
