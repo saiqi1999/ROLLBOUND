@@ -1,15 +1,17 @@
 import './style.css';
-import {ARENA_ART_WAIT_MS,COMBAT_TICK_MS} from './timing.ts';
+import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
 import {advance,beginVerdict,commitBattleWindow,newRun,settleVerdict,simulateBattleWindow,startBattle,VERDICT_BULLET_SLOT,type Run} from './engine.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
+import {computeSettlement} from './battle/settlement-client.ts';
+import {summarizeBattleStatistics,tallyBattleEvents,type BattleTotals} from './battle/statistics.ts';
 import {scaledHealth,statGain} from './health.ts';
 import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
-import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups} from './mirror-lineups.ts';
+import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups,type MirrorBundle} from './mirror-lineups.ts';
 import {unitStats,wheelFrame} from './shop/model.ts';
-import {buy,refreshShop,resolveSpin,spinCost} from './shop/rules.ts';
+import {buy,canSpin,refreshShop,resolveSpin,spinCost} from './shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
 import {loadRun,saveRun} from './save.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
@@ -35,8 +37,13 @@ let arena:typeof Arena|undefined,arenaReady=false,arenaToken=0,arenaWait=0;
 let timer=0,startedAt=0,remaining=0,paused=false,speed=1;
 let frames:PlaybackFrame[]=[],frameIndex=0,pending:BattleWindow|undefined,playbackStart:Battle|undefined;
 let replayIndex:number|undefined,resumeAfterDialog=false;
-const mirrorLoads=new WeakMap<Run,Promise<void>>();
-const clearShopHand=bindShopHand(app,playHandCard,shopNotice);
+let settlingBattle=false;
+let battleTotals:BattleTotals|undefined=run.phase==='battle'&&!run.history.length?new Map():undefined;
+const mirrorLoads=new WeakMap<Run,{current:Promise<void>;complete:Promise<void>}>();
+const clearShopHand=bindShopHand(app,playHandCard,shopNotice,face=>{
+  const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
+  return info?cardDetails(info):undefined;
+});
 
 if(playtestEnabled){
   const tools=document.querySelector<HTMLElement>('#playtest-tools')!;
@@ -99,28 +106,34 @@ function prepareMirrors(){
   if(!playtestEnabled||current.phase!=='shop'||!needsMirrorLineups(current))return;
   const pending=mirrorLoads.get(current);
   if(pending)return pending;
-  const download=loadMirrors().then(bundle=>{
+  const download=loadMirrors();
+  if(!download)return;
+  const applyBundle=(bundle:MirrorBundle|undefined)=>{
     if(!bundle||current!==run||current.phase==='end')return;
     const nextRound=current.stage+(current.phase==='shop'?1:2);
     if(!saveMissingMirrorLineups(current,bundle,nextRound))return;
     saveRun(run);
     paintShopOpponent(app,run);
-  }).finally(()=>{
+  };
+  const latest=download.current.then(applyBundle);
+  const complete=download.complete.then(applyBundle).finally(()=>{
     mirrorLoads.delete(current);
     if(current===run)paintMirrorStatus();
   });
-  mirrorLoads.set(current,download);
+  const load={current:latest,complete};
+  mirrorLoads.set(current,load);
   paintMirrorStatus();
-  return download;
+  return load;
 }
 
 function launchBattle(){
-  if(startBattle(run)){
-    startLineupLog(run,lineupLogging||playtestEnabled);
-    paused=false;
-    save();
-    render();
-  }
+  if(!startBattle(run))return false;
+  battleTotals=new Map();
+  startLineupLog(run,lineupLogging||playtestEnabled);
+  paused=false;
+  save();
+  render();
+  return true;
 }
 
 function modal(title:string,html:string){
@@ -140,7 +153,7 @@ dialog.addEventListener('close',()=>{
 
 const ruleText='<p>七店七战。战斗结束后可在战场上回看对局、查看统计或继续。落败或平局时，点击继续进入裁决。每局首次裁决必定停在空位，之后从三个空位和一个子弹格中等概率抽取。停在空位可继续，停在子弹格则结束远征。每间商店发放金币，余额结转。第 2、4、6 战获胜各得 1 枚移除标签。</p>'+
   '<p>货架提供三枚棋子，第四格提供法术或魔法标签。每一格先按轮次抽等级，再从该等级选一张牌。前三轮只出售 1、2 级牌。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
-  '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。奖励标签显示为 0 金币手牌，也可拖到棋子使用。也可以先点卡再点目标。</p>'+
+  '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。奖励标签显示为 0 金币手牌，也可拖到棋子使用。也可以先点卡再点目标。鼠标悬停或在手机上长按手牌，可查看完整效果。</p>'+
   '<p>每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
   '<p>进店与招募后，轮盘实时显示队伍。摇盘从队伍和未用法术中随机抽取并触发联动。横、竖、斜角均算相邻。'+
@@ -149,29 +162,35 @@ const ruleText='<p>七店七战。战斗结束后可在战场上回看对局、�
   '战斗召唤立即入场。场上单位全部阵亡的一方落败。</p>'+
   '<p>单位向最近的敌人前进，发现射程内的敌人就停下攻击。目标阵亡或离开射程时，重新就近选敌。</p>';
 
-function showUnit(button:HTMLButtonElement,kind:Kind,back:string){
+function unitDetails(button:HTMLButtonElement,kind:Kind){
   const unit=run.roster.find(piece=>piece.id===button.dataset.unitId);
   const stats=unit?unitStats(unit):undefined;
   const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
   const text=unitEffectText(kind,{spellCasts:run.spellCasts});
-  modal(units[kind].name,art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
+  return {title:units[kind].name,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
     (text?'<p>'+text+'</p>':'')+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
-    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')+back);
+    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};
+}
+
+function cardDetails(button:HTMLButtonElement){
+  if(button.dataset.kind)return unitDetails(button,button.dataset.kind as Kind);
+  if(button.dataset.spell){
+    const kind=button.dataset.spell as SpellKind;
+    const spell=spells[kind];
+    return {title:spell.name,html:spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>'};
+  }
+  if(button.dataset.tagInfo){
+    const tag=button.dataset.tagInfo as TagId;
+    return {title:magicTags[tag].name+'标签',html:tagDetails(tag)+'<p>拖到轮盘上的棋子使用。商店标签在松手时扣费。</p>'};
+  }
 }
 
 function showCardDetails(button:HTMLButtonElement){
+  const details=cardDetails(button);
+  if(!details)return false;
   const back=dialog.contains(button)?'<button type="button" data-act="roster">返回阵容</button>':'';
-  if(button.dataset.kind){
-    showUnit(button,button.dataset.kind as Kind,back);
-  }else if(button.dataset.spell){
-    const kind=button.dataset.spell as SpellKind;
-    const spell=spells[kind];
-    modal(spell.name,spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>'+back);
-  }else if(button.dataset.tagInfo){
-    const tag=button.dataset.tagInfo as TagId;
-    modal(magicTags[tag].name+'标签',tagDetails(tag)+'<p>拖到轮盘上的棋子使用。商店标签在松手时扣费。</p>');
-  }else return false;
+  modal(details.title,details.html+back);
   return true;
 }
 
@@ -192,20 +211,21 @@ document.addEventListener('unit-info',((event:CustomEvent)=>{
 }) as EventListener);
 
 async function spinShop(){
-  const previous=wheelFrame(run.shop.board,run.roster);
-  const paidGold=run.gold-spinCost(run.shop.paidSpins);
-  const result=resolveSpin(run);
-  if(!result)return;
-  save();
+  if(!canSpin(run))return;
   const controller=spinController=new AbortController();
   const host=app.querySelector<HTMLElement>('#reels')!;
   const message=app.querySelector('#spin-event')!;
   clearShopHand();
   host.setAttribute('aria-busy','true');
   paintShopControls(app,run,true);
-  app.querySelector('#shop-gold')!.textContent=String(paidGold);
+  app.querySelector('#shop-gold')!.textContent=String(run.gold-spinCost(run.shop.paidSpins));
   message.textContent='转动中…';
   try{
+    await afterNextPaint();
+    const previous=wheelFrame(run.shop.board,run.roster);
+    const result=resolveSpin(run);
+    if(!result)return;
+    save();
     await playShopSpin(host,previous,result,controller.signal,event=>{message.textContent=event.text;});
   }catch(error){
     console.error('Unable to play the shop reels',error);
@@ -268,6 +288,12 @@ function prepareWindow(){
   frameIndex=0;
 }
 
+function commitWindow(window:BattleWindow){
+  if(!commitBattleWindow(run,window))return false;
+  if(battleTotals)tallyBattleEvents(battleTotals,window.events);
+  return true;
+}
+
 function tick(){
   while(replayIndex!==undefined||run.phase==='battle'){
     if(!pending)prepareWindow();
@@ -287,7 +313,7 @@ function tick(){
       if(replayIndex<run.history.length)continue;
       break;
     }
-    commitBattleWindow(run,finished);
+    commitWindow(finished);
     save();
   }
   finishPlayback();
@@ -336,19 +362,47 @@ function finishPlayback(snap=false){
   paintBattle(app,battle,undefined,false);
   if(snap)arena?.paintArena(battle,undefined,speed,true);
   else arena?.setArenaPlayback(speed,true);
-  paintBattleSettlement(app,run);
+  paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined);
 }
 
-function fastFinish(){
-  if(replayIndex===undefined){
+async function fastFinish(){
+  if(replayIndex!==undefined){finishPlayback(true);return;}
+  if(settlingBattle||run.phase!=='battle')return;
+  settlingBattle=true;
+  paused=true;
+  stopTimer();
+  paintControls();
+  const buttons=app.querySelectorAll<HTMLButtonElement>('#battle-controls button');
+  for(const button of buttons)button.disabled=true;
+  app.querySelector('#phase')!.textContent='快速结算';
+  app.querySelector('#message')!.textContent='正在结算剩余战斗…';
+  try{
+    await afterNextPaint();
+    let deadline=performance.now()+12;
+    let canUseWorker=true;
     while(run.phase==='battle'){
       const window=pending??simulateBattleWindow(run.battle!,{captureFrames:false});
-      if(!commitBattleWindow(run,window))break;
+      if(!commitWindow(window))break;
       pending=undefined;
+      if(run.phase==='battle'&&performance.now()>=deadline){
+        if(canUseWorker){
+          canUseWorker=false;
+          const result=await computeSettlement({type:'finish',battle:run.battle!}).catch(()=>undefined);
+          if(result?.type==='finish'){
+            for(const completed of result.windows)if(!commitWindow(completed))break;
+            break;
+          }
+        }
+        await yieldToBrowser();
+        deadline=performance.now()+12;
+      }
     }
     save();
+    finishPlayback(true);
+  }finally{
+    settlingBattle=false;
+    for(const button of buttons)button.disabled=false;
   }
-  finishPlayback(true);
 }
 
 function mountBattle(){
@@ -489,6 +543,7 @@ app.addEventListener('click',event=>{
     if(action==='skip-spin')spinController.abort();
     return;
   }
+  if(settlingBattle)return;
   if(showCardDetails(button))return;
 
   switch(action){
@@ -511,12 +566,14 @@ app.addEventListener('click',event=>{
       const download=isMirrorRound(stage+1)&&!mirrorLineup(current)?prepareMirrors():undefined;
       if(download){
         button.disabled=true;
-        void download.then(()=>{
-          if(run===current&&run.stage===stage&&run.phase==='shop'&&!spinController){
-            clearShopHand();
-            paintShopControls(app,run);
-            launchBattle();
-          }
+        button.setAttribute('aria-busy','true');
+        button.querySelector('small')!.textContent='匹配中…';
+        shopNotice('正在匹配影子对手…');
+        void download.current.then(()=>mirrorLineup(current,stage)?undefined:download.complete).then(()=>{
+          if(run!==current||run.stage!==stage||run.phase!=='shop')return;
+          button.removeAttribute('aria-busy');
+          if(spinController)return;
+          if(!launchBattle())paintShopControls(app,run);
         });
       }else{
         launchBattle();
@@ -526,7 +583,7 @@ app.addEventListener('click',event=>{
     case 'pause':togglePause();break;
     case 'step':paused=true;stopTimer();tick();break;
     case 'speed':stopTimer();speed=speed===1?2:speed===2?4:1;paintControls();schedule();break;
-    case 'skip':fastFinish();break;
+    case 'skip':void fastFinish();break;
     case 'battle-verdict':leaveBattle();renderVerdict(app,run);break;
     case 'judge-defeat':void judgeDefeat();break;
     case 'advance':leaveBattle();advance(run);save();render();void prepareMirrors();break;
@@ -553,7 +610,7 @@ app.addEventListener('click',event=>{
 });
 
 document.addEventListener('keydown',event=>{
-  if(dialog.open||(replayIndex===undefined&&run.phase!=='battle')||['BUTTON','SELECT'].includes((event.target as HTMLElement).tagName))return;
+  if(settlingBattle||dialog.open||(replayIndex===undefined&&run.phase!=='battle')||['BUTTON','SELECT'].includes((event.target as HTMLElement).tagName))return;
   if(event.code==='Space'){event.preventDefault();togglePause();}
   if(event.code==='ArrowRight'&&paused){event.preventDefault();tick();}
 });

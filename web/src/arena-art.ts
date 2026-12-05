@@ -1,6 +1,8 @@
 import {arenaSprites} from '../.generated/arena-sprites.ts';
 export {arenaHeadRows} from '../.generated/arena-sprites.ts';
 
+const bytes=Uint8Array as typeof Uint8Array & {fromBase64?:(value:string)=>Uint8Array<ArrayBuffer>};
+
 function copyToCanvas(source:ImageBitmap|HTMLImageElement){
   const canvas=document.createElement('canvas');
   canvas.width=source.width;
@@ -23,8 +25,8 @@ export async function decodeArenaSprite(key:string){
   if(!packed)throw new Error('Unknown battle sprite '+key);
   if(typeof createImageBitmap==='function'){
     try{
-      const bytes=Uint8Array.from(atob(packed),char=>char.charCodeAt(0));
-      const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+      const data=bytes.fromBase64?.(packed)??Uint8Array.from(atob(packed),char=>char.charCodeAt(0));
+      const bitmap=await createImageBitmap(new Blob([data],{type:'image/png'}));
       try{return copyToCanvas(bitmap);}finally{bitmap.close();}
     }catch{/* Fall back to the image element on browsers with a limited bitmap decoder. */}
   }

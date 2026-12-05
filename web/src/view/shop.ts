@@ -68,19 +68,18 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
     '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"><span aria-hidden="true">i</span></button></article>';
 }
 
-function paintHand(root:HTMLElement,run:Run,spinning:boolean){
+function paintHand(root:HTMLElement,run:Run){
   const hand=root.querySelector<HTMLElement>('#shop-hand')!;
-  const scrollLeft=hand.scrollLeft;
   const tags=tagIds.flatMap(tag=>{
     const count=tagCount(run.tagInventory,tag);
     if(!count)return [];
     return handCard(magicTags[tag].name,'held-tag',0,tagArt(tag),'标签 ×'+count,
-      'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',spinning,count);
+      'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',false,count);
   });
   const offers=run.shop.offers.flatMap((offer,index)=>{
     if(offer.sold)return [];
     const action='data-hand-offer="'+index+'"';
-    const disabled=spinning||run.gold<offer.price;
+    const disabled=run.gold<offer.price;
     if(offer.type==='tag')return handCard(offer.title,'tag',offer.price,tagArt(offer.tag),
       magicTags[offer.tag].grade+' 级标签',action+' data-hand-tag="'+offer.tag+'"','data-tag-info="'+offer.tag+'"',disabled);
     if(offer.type==='spell')return handCard(offer.title,'spell',offer.price,spellArt(offer.spell),
@@ -90,11 +89,12 @@ function paintHand(root:HTMLElement,run:Run,spinning:boolean){
       '<span>'+sword+unit.atk+'</span><span class="offer-health">'+heart+scaledHealth(unit.hp)+'</span>',
       action,'data-kind="'+kind+'"',disabled);
   });
-  hand.innerHTML=[...offers,...tags].join('')||'<p class="hand-empty">刷新可补充商品。</p>';
-  hand.scrollLeft=scrollLeft;
+  const cards=[...offers,...tags];
+  hand.toggleAttribute('data-stacked',cards.length>4);
+  hand.style.setProperty('--hand-steps',String(cards.length-1));
+  hand.innerHTML=cards.join('')||'<p class="hand-empty">刷新可补充商品。</p>';
   const hasTags=tags.length>0||run.shop.offers.some(offer=>offer.type==='tag'&&!offer.sold);
   root.querySelector('#hand-help')!.textContent=hasTags?'标签拖向棋子 · 其余拖进轮盘':'拖商品到轮盘购买';
-  root.querySelector<HTMLElement>('#hand-scroll')!.hidden=offers.length+tags.length<=4;
 }
 
 export function shopRoster(run:Run){
@@ -108,7 +108,9 @@ export function shopRoster(run:Run){
 export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   root.querySelector('#shop-gold')!.textContent=String(run.gold);
   root.querySelector<HTMLButtonElement>('[data-act="refresh"]')!.disabled=spinning||run.gold<REFRESH_COST;
-  paintHand(root,run,spinning);
+  if(spinning){
+    for(const face of root.querySelectorAll<HTMLButtonElement>('.hand-face'))face.disabled=true;
+  }else paintHand(root,run);
 
   const count=run.roster.length;
   const ready=canStartBattle(run);
@@ -116,10 +118,11 @@ export function paintShopControls(root:HTMLElement,run:Run,spinning=false){
   const stranded=!ready&&!run.shop.offers.some(offer=>
     offer.type==='unit'&&!offer.sold&&offer.price<=run.gold)&&run.gold<=REFRESH_COST;
   const fight=root.querySelector<HTMLButtonElement>('[data-act="fight"]')!;
-  fight.disabled=spinning||!ready;
+  const matching=fight.getAttribute('aria-busy')==='true';
+  fight.disabled=spinning||!ready||matching;
   fight.hidden=stranded;
   fight.classList.toggle('fight-cued',!fight.disabled&&!hasShopAction(run));
-  fight.innerHTML='<span>开战</span><small>'+(ready?'第 '+(run.stage+1)+' 战':'先招募单位')+'</small>';
+  fight.innerHTML='<span>开战</span><small>'+(matching?'匹配中…':ready?'第 '+(run.stage+1)+' 战':'先招募单位')+'</small>';
   const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
   reset.hidden=!stranded;
   reset.disabled=spinning;
@@ -174,7 +177,7 @@ export function renderShop(root:HTMLElement,run:Run){
     '<button class="primary fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div>'+
     '<section class="shelf-panel" aria-labelledby="shop-offers-title">'+
-    '<div class="shelf-heading"><div><h2 id="shop-offers-title">手牌 <small id="hand-scroll" hidden>‹ 滑动 ›</small></h2>'+
+    '<div class="shelf-heading"><div><h2 id="shop-offers-title">手牌</h2>'+
     '<p id="hand-help"></p></div>'+
     '<button type="button" class="refresh" data-act="refresh"><span>刷新商品</span>'+
     '<span class="offer-cost">'+coin+REFRESH_COST+' 金</span></button></div>'+

@@ -2,11 +2,17 @@ import type {TagId} from '../magic-tags.ts';
 
 export type HandCard={type:'offer';index:number}|{type:'tag';tag:TagId;offerIndex?:number};
 export type HandTarget={slot?:number;unitId?:string};
+type CardDetails={title:string;html:string};
+
+const hoverDelay=200;
+const holdDelay=350;
+const dragDistance=7;
 
 type Gesture={
   face:HTMLButtonElement;
   card:HandCard;
   pointerId:number;
+  previewed:boolean;
   startX:number;
   startY:number;
   x:number;
@@ -20,6 +26,10 @@ function handCard(face:HTMLButtonElement):HandCard{
   return {type:'offer',index:Number(offer)};
 }
 
+function handTile(target:EventTarget|null){
+  return target instanceof Element?target.closest<HTMLElement>('.hand-card'):null;
+}
+
 function dropZone(card:HandCard,element:Element|null){
   const selector=card.type==='tag'?'#reels [data-unit-id]':'#wheel-panel [data-wheel-slot], #wheel-panel';
   return element?.closest<HTMLElement>(selector)??undefined;
@@ -29,19 +39,80 @@ function dropTarget(zone:HTMLElement):HandTarget{
   return {slot:zone.dataset.wheelSlot===undefined?undefined:Number(zone.dataset.wheelSlot),unitId:zone.dataset.unitId};
 }
 
-export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandTarget)=>void,notice:(message:string)=>void){
+export function bindShopHand(
+  root:HTMLElement,
+  commit:(card:HandCard,target:HandTarget)=>void,
+  notice:(message:string)=>void,
+  describe:(face:HTMLButtonElement)=>CardDetails|undefined,
+){
   let gesture:Gesture|undefined;
   let selected:HTMLButtonElement|undefined;
   let overlay:HTMLElement|undefined;
   let hovered:HTMLElement|undefined;
   let frame=0;
   let suppressClick=false;
+  let previewTimer=0;
+  let previewFace:HTMLButtonElement|undefined;
+  const preview=document.createElement('section');
+  preview.id='hand-preview';
+  preview.className='hand-preview';
+  preview.setAttribute('role','tooltip');
+  preview.hidden=true;
+  document.body.append(preview);
+
+  function hidePreview(){
+    window.clearTimeout(previewTimer);
+    preview.hidden=true;
+    previewFace?.setAttribute('aria-describedby','hand-help');
+    previewFace=undefined;
+  }
+
+  function showPreview(face:HTMLButtonElement){
+    if(!face.isConnected)return false;
+    const details=describe(face);
+    if(!details)return false;
+    if(previewFace!==face)hidePreview();
+    preview.innerHTML='<h3>'+details.title+'</h3>'+details.html;
+    preview.hidden=false;
+
+    const card=face.getBoundingClientRect();
+    const next=face.parentElement?.nextElementSibling?.getBoundingClientRect();
+    const visibleRight=next?Math.min(card.right,next.left):card.right;
+    const margin=8,gap=10;
+    const width=document.documentElement.clientWidth,height=window.innerHeight;
+    const {offsetWidth:w,offsetHeight:h}=preview;
+    let left=(card.left+visibleRight-w)/2;
+    let top=card.top-h-gap;
+    if(top<margin){
+      if(card.bottom+gap+h<=height-margin)top=card.bottom+gap;
+      else if(card.right+gap+w<=width-margin){
+        left=card.right+gap;
+        top=(card.top+card.bottom-h)/2;
+      }else if(card.left-gap-w>=margin){
+        left=card.left-gap-w;
+        top=(card.top+card.bottom-h)/2;
+      }
+    }
+    preview.style.left=Math.max(margin,Math.min(left,width-w-margin))+'px';
+    preview.style.top=Math.max(margin,Math.min(top,height-h-margin))+'px';
+    previewFace=face;
+    face.setAttribute('aria-describedby','hand-help hand-preview');
+    return true;
+  }
+
+  function schedulePreview(face:HTMLButtonElement,delay:number,onShow?:()=>void){
+    hidePreview();
+    previewTimer=window.setTimeout(()=>{
+      if(showPreview(face))onShow?.();
+    },delay);
+  }
 
   function clear(){
     const pointer=gesture;
     gesture=undefined;
     if(pointer?.face.hasPointerCapture(pointer.pointerId))pointer.face.releasePointerCapture(pointer.pointerId);
     cancelAnimationFrame(frame);
+    frame=0;
     overlay?.remove();
     overlay=undefined;
     hovered?.classList.remove('hand-target');
@@ -50,6 +121,7 @@ export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandT
     selected=undefined;
     delete root.dataset.handAiming;
     root.classList.remove('hand-dragging');
+    hidePreview();
   }
 
   function aim(face:HTMLButtonElement,card:HandCard){
@@ -59,11 +131,16 @@ export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandT
   }
 
   function drawDrag(){
+    frame=0;
     if(!gesture||!overlay)return;
     const {card,face,x,y}=gesture;
     const margin=Math.min(70,innerHeight*.18);
     const scrollDelta=y<margin?-Math.ceil((margin-y)/5):y>innerHeight-margin?Math.ceil((y-innerHeight+margin)/5):0;
-    if(scrollDelta)window.scrollBy(0,scrollDelta);
+    if(scrollDelta){
+      const before=window.scrollY;
+      window.scrollBy(0,scrollDelta);
+      if(window.scrollY!==before)queueDragFrame();
+    }
 
     const target=dropZone(card,document.elementFromPoint(x,y));
     if(hovered!==target){
@@ -84,16 +161,41 @@ export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandT
       overlay.style.width=Math.hypot(dx,dy)+'px';
       overlay.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
     }
-    frame=requestAnimationFrame(drawDrag);
   }
 
+  function queueDragFrame(){
+    if(!frame)frame=requestAnimationFrame(drawDrag);
+  }
+
+  root.addEventListener('pointerover',event=>{
+    if(event.pointerType!=='mouse'||event.buttons||gesture)return;
+    const tile=handTile(event.target);
+    if(!tile||handTile(event.relatedTarget)===tile)return;
+    const face=tile.querySelector<HTMLButtonElement>('.hand-face')!;
+    schedulePreview(face,hoverDelay);
+  });
+  root.addEventListener('pointerout',event=>{
+    const tile=handTile(event.target);
+    if(event.pointerType==='mouse'&&tile&&handTile(event.relatedTarget)!==tile)hidePreview();
+  });
+  root.addEventListener('focusin',event=>{
+    const face=handTile(event.target)?.querySelector<HTMLButtonElement>('.hand-face');
+    if(!gesture&&face===event.target&&face?.matches(':focus-visible'))showPreview(face);
+  });
+  root.addEventListener('focusout',event=>{
+    if(event.target===previewFace)hidePreview();
+  });
+  document.addEventListener('pointerdown',hidePreview,true);
   root.addEventListener('pointerdown',event=>{
     suppressClick=false;
     if(!event.isPrimary||event.button!==0||gesture)return;
-    const face=(event.target as Element).closest<HTMLButtonElement>('.hand-face');
-    if(!face||face.disabled)return;
+    if((event.target as Element).closest('.hand-info'))return;
+    const face=handTile(event.target)?.querySelector<HTMLButtonElement>('.hand-face');
+    if(!face)return;
     const {clientX:x,clientY:y,pointerId}=event;
-    gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId};
+    const pointer:Gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId,previewed:false};
+    gesture=pointer;
+    if(event.pointerType!=='mouse')schedulePreview(face,holdDelay,()=>{pointer.previewed=true;});
   });
 
   document.addEventListener('pointermove',event=>{
@@ -102,8 +204,9 @@ export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandT
     const x=gesture.x=event.clientX,y=gesture.y=event.clientY;
     if(!overlay){
       const dx=Math.abs(x-startX),dy=Math.abs(y-startY);
-      if(Math.max(dx,dy)<7)return;
-      if(event.pointerType==='touch'&&dx>dy){clear();return;}
+      if(Math.max(dx,dy)<dragDistance)return;
+      hidePreview();
+      if(face.disabled){gesture=undefined;return;}
       if(selected&&selected!==face)selected.setAttribute('aria-pressed','false');
       aim(face,card);
       root.classList.add('hand-dragging');
@@ -113,15 +216,20 @@ export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandT
       overlay.className=card.type==='tag'?'hand-arrow':'hand-ghost';
       if(card.type==='offer')overlay.append(face.querySelector('.hand-portrait')!.cloneNode(true));
       document.body.append(overlay);
-      drawDrag();
     }
+    queueDragFrame();
     event.preventDefault();
   },{passive:false});
 
   document.addEventListener('pointerup',event=>{
     if(!gesture||event.pointerId!==gesture.pointerId)return;
-    const {card}=gesture;
-    if(!overlay){gesture=undefined;return;}
+    const {card,previewed}=gesture;
+    if(!overlay){
+      gesture=undefined;
+      suppressClick=previewed;
+      if(!previewed)hidePreview();
+      return;
+    }
     suppressClick=true;
     const target=dropZone(card,document.elementFromPoint(event.clientX,event.clientY));
     clear();
@@ -134,7 +242,18 @@ export function bindShopHand(root:HTMLElement,commit:(card:HandCard,target:HandT
   root.addEventListener('dragstart',event=>{
     if((event.target as Element).closest('.hand-face'))event.preventDefault();
   });
+  root.addEventListener('contextmenu',event=>{
+    if(handTile(event.target)&&(gesture||(event as PointerEvent).pointerType==='touch'))event.preventDefault();
+  });
+  window.addEventListener('resize',hidePreview);
+  window.addEventListener('scroll',()=>{
+    hidePreview();
+    if(overlay)queueDragFrame();
+  },{passive:true});
   window.addEventListener('blur',clear);
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape')hidePreview();
+  });
 
   root.addEventListener('click',event=>{
     if(suppressClick&&event.detail!==0){

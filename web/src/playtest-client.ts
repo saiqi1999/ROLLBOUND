@@ -58,12 +58,14 @@ async function loadMirrorVersion(address:string,ruleset:number){
   }
 }
 
-export async function loadMirrors(){
+export function loadMirrors(){
   if(!playtestEnabled||!endpoint)return;
-  const [current,legacy]=await Promise.all([
-    loadMirrorVersion(endpoint,BATTLE_RULESET),loadMirrorVersion(endpoint,LEGACY_MIRROR_RULESET),
-  ]);
-  if(current||legacy)return {ruleset:BATTLE_RULESET,rounds:{...legacy?.rounds,...current?.rounds}};
+  const current=loadMirrorVersion(endpoint,BATTLE_RULESET);
+  const legacy=loadMirrorVersion(endpoint,LEGACY_MIRROR_RULESET);
+  const complete=Promise.all([current,legacy]).then(([latest,older])=>{
+    if(latest||older)return {ruleset:BATTLE_RULESET,rounds:{...older?.rounds,...latest?.rounds}};
+  });
+  return {current,complete};
 }
 
 async function sendRun(endpoint:string,body:string,keepalive:boolean){

@@ -181,7 +181,7 @@ export async function playShopSpin(
   host:HTMLElement,previous:ShopFrame,result:ShopSpinResult,signal:AbortSignal,onEvent:(event:ShopEvent)=>void,
 ){
   const settled={board:result.settled,stats:result.settledStats};
-  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof host.animate==='function'){
+  if(!signal.aborted&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof host.animate==='function'){
     let frame={board:result.drawn,stats:result.drawnStats};
     await playReels(host,previous,frame,signal);
     if(!signal.aborted)renderReels(host,frame);
