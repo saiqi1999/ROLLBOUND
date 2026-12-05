@@ -2,20 +2,24 @@ import {units} from '../data.ts';
 import {playSound} from '../audio/mixer.ts';
 import {earnedRemovalMarker,type Run} from '../engine.ts';
 import {computeSettlement} from '../battle/settlement-client.ts';
+import type {Battle} from '../battle/model.ts';
 import {rebuildBattleStatistics,type summarizeBattleStatistics,type UnitBattleStats} from '../battle/statistics.ts';
+import {currentAttack,maxHealth} from '../battle/unit-state.ts';
 import {magicTags,tagCount,type TagId} from '../magic-tags.ts';
 import {afterNextPaint,yieldToBrowser} from '../timing.ts';
-import {art} from './common.ts';
+import {art,heart,sword} from './common.ts';
 import './battle-settlement.css';
 
-const metrics=[
+const views=[
+  {key:'opponents',label:'对方阵容'},
   {key:'damageDealt',label:'有效输出'},
   {key:'damageTaken',label:'承担伤害'},
   {key:'attacks',label:'攻击次数'},
 ] as const;
-type Metric=typeof metrics[number]['key'];
+type Metric=Exclude<typeof views[number]['key'],'opponents'>;
 const numberFormat=new Intl.NumberFormat('zh-CN');
 const compactFormat=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumSignificantDigits:2});
+const shownStat=(value:number)=>value>=10000?compactFormat.format(value):numberFormat.format(value);
 
 export function battleRewards(run:Run){
   const rewards=new Map<TagId,number>();
@@ -23,6 +27,25 @@ export function battleRewards(run:Run){
   if(earnedRemovalMarker(run.stage,run.results.at(-1)))rewards.set('remove',(rewards.get('remove')??0)+1);
   return rewards.size?'<p class="tag-reward">获得 '+[...rewards].map(([tag,count])=>
     magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）').join(' · ')+'</p>':'';
+}
+
+function opponentLineup(opening:Battle){
+  const opponents=opening.units.filter(unit=>unit.side===1);
+  const byId=new Map(opponents.map(unit=>[unit.id,unit]));
+  const reserves=new Set(opening.reserves[1]);
+  const roster=[...opponents.filter(unit=>!reserves.has(unit.id)),
+    ...opening.reserves[1].flatMap(id=>byId.get(id)??[])];
+  if(!roster.length)return '<p class="battle-stat-empty">无对方棋子</p>';
+  return '<ul class="battle-lineup-grid" aria-label="开战时的对方阵容">'+roster.map(unit=>{
+    const name=units[unit.kind].name;
+    const note=reserves.has(unit.id)?' · 候补':unit.cloneOf?' · 分身':'';
+    const attack=currentAttack(unit),health=maxHealth(unit);
+    return '<li class="battle-lineup-unit" title="'+name+note+'">'+art(unit.kind,'',false)+
+      '<span class="battle-lineup-name">'+name+(note?'<span class="sr-only">'+note+'</span>':'')+'</span>'+
+      '<div class="battle-lineup-stats"><span title="攻击 '+attack+'">'+sword+
+      '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span title="生命 '+health+'">'+heart+
+      '<b aria-label="生命 '+health+'">'+shownStat(health)+'</b></span></div></li>';
+  }).join('')+'</ul>';
 }
 
 function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,reserves:string[]){
@@ -40,10 +63,9 @@ function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,r
     const serial=counts.get(unit.kind)!>1?' '+ordinals.get(unit.id):'';
     const note=unit.cloneOf?'分身':unit.temporary?'召唤':reserves.includes(unit.id)?'未上阵':'';
     const fullNumber=numberFormat.format(value);
-    const shownNumber=value>=10000?compactFormat.format(value):fullNumber;
     return '<li class="battle-stat-row" title="'+unitName+serial+(note?' · '+note:'')+'">'+art(unit.kind,'',false)+
       '<span class="battle-stat-name">'+unitName+serial+(note?' <small>'+note+'</small>':'')+'</span>'+
-      '<b title="'+fullNumber+'" aria-label="'+fullNumber+'">'+shownNumber+'</b>'+
+      '<b title="'+fullNumber+'" aria-label="'+fullNumber+'">'+shownStat(value)+'</b>'+
       '<span class="battle-stat-track" aria-hidden="true"><i style="width:'+(value/max*100)+'%"></i></span></li>';
   }).join('');
   return '<section class="battle-stat-team '+(side===0?'battle-stat-allies':'battle-stat-enemies')+'" aria-label="'+name+'">'+
@@ -65,10 +87,10 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
     '<button type="button" class="battle-stat-toggle" aria-expanded="false" aria-controls="battle-statistics">'+
     '<span>战斗统计</span><i aria-hidden="true"></i></button>'+battleRewards(run)+'</div>'+
     '<section class="battle-statistics" id="battle-statistics" aria-label="战斗统计" hidden>'+
-    '<div class="battle-stat-tabs" role="tablist" aria-label="统计指标">'+metrics.map(({key,label},index)=>
-      '<button type="button" role="tab" id="battle-stat-'+key+'" aria-controls="battle-stat-comparison"'+
+    '<div class="battle-stat-tabs" role="tablist" aria-label="结算页签">'+views.map(({key,label},index)=>
+      '<button type="button" role="tab" id="battle-stat-'+key+'" aria-controls="battle-stat-panel"'+
       ' aria-selected="'+(index===0)+'" tabindex="'+(index===0?0:-1)+'">'+label+'</button>').join('')+'</div>'+
-    '<div class="battle-stat-comparison" id="battle-stat-comparison" role="tabpanel" aria-labelledby="battle-stat-damageDealt"></div></section>';
+    '<div class="battle-stat-panel" id="battle-stat-panel" role="tabpanel" aria-labelledby="battle-stat-opponents"></div></section>';
   settlement.hidden=false;
   root.querySelector<HTMLElement>('#battle-feed')!.hidden=true;
   root.querySelector<HTMLElement>('#battle-controls')!.hidden=true;
@@ -78,16 +100,27 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
   const toggle=settlement.querySelector<HTMLButtonElement>('.battle-stat-toggle')!;
   const tablist=statistics.querySelector<HTMLElement>('[role="tablist"]')!;
   const tabs=[...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-  const comparison=statistics.querySelector<HTMLElement>('#battle-stat-comparison')!;
+  const panel=statistics.querySelector<HTMLElement>('#battle-stat-panel')!;
   let teams=prepared;
   let selected=0;
   let calculating=false;
 
-  function paintMetric(){
-    if(!teams)return;
-    const {key}=metrics[selected];
+  function paintView(){
+    const {key}=views[selected];
+    panel.classList.toggle('battle-stat-lineup',key==='opponents');
+    panel.classList.toggle('battle-stat-comparison',key!=='opponents'&&teams!==undefined);
+    panel.tabIndex=key==='opponents'?0:-1;
+    if(key==='opponents'){
+      panel.innerHTML=opponentLineup(history[0]??battle);
+      return;
+    }
+    if(!teams){
+      panel.textContent='正在计算战斗统计…';
+      if(!calculating)void calculateStatistics();
+      return;
+    }
     const max=teams.reduce((maximum,rows)=>rows.reduce((value,row)=>Math.max(value,row[key]),maximum),1);
-    comparison.innerHTML=teams.map((rows,side)=>teamChart(rows,side,key,max,battle.reserves[side])).join('');
+    panel.innerHTML=teams.map((rows,side)=>teamChart(rows,side,key,max,battle.reserves[side])).join('');
   }
 
   function select(index:number){
@@ -97,25 +130,24 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
     const tab=tabs[selected];
     tab.setAttribute('aria-selected','true');
     tab.tabIndex=0;
-    comparison.setAttribute('aria-labelledby',tab.id);
+    panel.setAttribute('aria-labelledby',tab.id);
     playSound('confirm');
-    paintMetric();
+    paintView();
   }
 
   async function calculateStatistics(){
     calculating=true;
-    comparison.textContent='正在计算战斗统计…';
     await afterNextPaint();
-    if(!comparison.isConnected)return;
+    if(!panel.isConnected)return;
     const result=await computeSettlement({type:'statistics',history,battle}).catch(()=>undefined);
-    if(!comparison.isConnected)return;
+    if(!panel.isConnected)return;
     if(result?.type==='statistics')teams=result.teams;
     else{
       const steps=rebuildBattleStatistics(history,battle);
       let deadline=performance.now()+12;
       let step=steps.next();
       while(!step.done){
-        if(!comparison.isConnected)return;
+        if(!panel.isConnected)return;
         if(performance.now()>=deadline){
           await yieldToBrowser();
           deadline=performance.now()+12;
@@ -125,7 +157,7 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
       teams=step.value;
     }
     calculating=false;
-    paintMetric();
+    if(views[selected].key!=='opponents')paintView();
   }
 
   toggle.addEventListener('click',()=>{
@@ -134,9 +166,7 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
     toggle.setAttribute('aria-expanded',String(open));
     toggle.querySelector('span')!.textContent=open?'收起统计':'战斗统计';
     playSound('confirm');
-    if(!open||comparison.querySelector('.battle-stat-team'))return;
-    if(teams)paintMetric();
-    else if(!calculating)void calculateStatistics();
+    if(open&&!panel.hasChildNodes())paintView();
   });
   tablist.addEventListener('click',event=>{
     const tab=(event.target as Element).closest<HTMLButtonElement>('[role="tab"]');
