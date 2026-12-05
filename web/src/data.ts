@@ -18,6 +18,7 @@ export const NECROMANCER_GAIN=3;
 export const NECROMANCER_GOLD=2;
 export const BONE_ATTACK_GAIN=4;
 export const FEL_SQUIRE_GAIN=3;
+export const FEL_KNIGHT_RETURN_LIMIT=3;
 export const GREATSWORD_COPY_GAIN=8;
 export const WEREWOLF_RECRUIT_GAIN=1;
 export const FLAME_GOLEM_STAT_PERCENT=50;
@@ -73,7 +74,7 @@ export const units = {
   felGuard: { name:'邪能守卫', race:['orc','undead'], hp:24, atk:6, text:activation('随机获得 1 枚标签。','死亡效果')+
     ' 【阵亡时】随机获得 1 枚标签，战后入库。' },
   felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:
-    activation('消灭相邻友方亡灵并触发其死亡效果。自身永久获得它们在激活时的攻击和生命。回合结束时，将它们的复制加回战队。') },
+    activation('消灭相邻友方亡灵并触发其死亡效果。自身永久获得它们在激活时的攻击和生命。回合结束时，从本回合被邪能骑士消灭的棋子中，按生命从高到低复制最多 '+FEL_KNIGHT_RETURN_LIMIT+' 名加入战队。') },
   flameGolem: { name:'熔岩傀儡', race:'demon', hp:7, atk:3, text:
     activation('从相邻友方中选出攻击×'+HEALTH_MULTIPLIER+'与生命之和最高的棋子（熔岩傀儡除外）。自身永久获得其 '+FLAME_GOLEM_STAT_PERCENT+'% 的攻击和生命，攻击向上取整，生命向上取整到 '+HEALTH_MULTIPLIER+' 的倍数。每摇最多一次。') },
 } as const satisfies Record<string,UnitDefinition>;

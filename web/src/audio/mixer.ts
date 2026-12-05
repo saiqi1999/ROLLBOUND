@@ -58,7 +58,7 @@ function readVolumes(){
 
 const volumes=readVolumes();
 let context:AudioContext|undefined,buses:Record<VolumeGroup,GainNode>|undefined;
-let music:(()=>void)|undefined;
+let music:ReturnType<typeof createMusicPlayer>|undefined;
 let effectBuffer:AudioBuffer|undefined,loadingEffects=false,effectRetry=0;
 
 function prepareEffects(){
@@ -77,7 +77,7 @@ function prepareEffects(){
 }
 
 function startOutput(){
-  if(volumes.music)music?.();
+  if(volumes.music)music?.ensurePlaying();
   prepareEffects();
 }
 
@@ -107,6 +107,8 @@ function unlock(sync:()=>void){
 }
 
 export function isAudioReady(){return context?.state==='running';}
+
+export function advanceShopMusic(){music?.advanceTrack();}
 
 export function bindGameAudio(onReadyChange:()=>void){
   if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(prepareEffects,{timeout:1200});
@@ -150,7 +152,7 @@ export function setAudioVolume(group:VolumeGroup,value:number){
     const gain=buses[group].gain,now=context.currentTime;
     gain.cancelScheduledValues(now);
     gain.setTargetAtTime(volumes[group]/100,now,.015);
-    if(group==='music'&&volumes.music&&isAudioReady())music?.();
+    if(group==='music'&&volumes.music&&isAudioReady())music?.ensurePlaying();
     if(group!=='music'&&!volumes[group])stopEffects(group);
   }
 }

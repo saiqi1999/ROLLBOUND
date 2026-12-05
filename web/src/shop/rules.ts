@@ -1,6 +1,6 @@
 import {scaledHealth,statGain} from '../health.ts';
 import {
-  BONE_ATTACK_GAIN,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  BONE_ATTACK_GAIN,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,hasRace,humanKinds,orcKinds,
   shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
@@ -175,7 +175,17 @@ export function hasShopAction(run:Run){
     tagIds.some(tag=>tagCount(run.tagInventory,tag)>0&&canTag(tag));
 }
 
+export function limitFelKnightReturns(run:Run){
+  const returns=run.pendingRecruits.filter(unit=>unit.atRoundEnd);
+  if(returns.length<=FEL_KNIGHT_RETURN_LIMIT)return returns.length;
+  returns.sort((a,b)=>unitStats(b).health-unitStats(a).health);
+  const keep=new Set(returns.slice(0,FEL_KNIGHT_RETURN_LIMIT));
+  run.pendingRecruits=run.pendingRecruits.filter(unit=>!unit.atRoundEnd||keep.has(unit));
+  return keep.size;
+}
+
 export function joinPendingRecruits(run:Run,timing:'spin'|'roundEnd'='spin'){
+  if(timing==='roundEnd')limitFelKnightReturns(run);
   const joined:UnitInstance[]=[];
   const waiting:PendingRecruit[]=[];
   for(const recruit of run.pendingRecruits){
@@ -448,7 +458,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
   const survivingBuffs=buffed.filter(id=>spin.units.has(id));
   const details=[
     '消灭'+names.join('、'),'永久 '+statGain(attackGain,healthGain),
-    necromancer?'金币 +'+removed.length*NECROMANCER_GOLD:removed.length+' 名复制在回合结束时入队',
+    necromancer?'金币 +'+removed.length*NECROMANCER_GOLD:'本回合 '+limitFelKnightReturns(run)+' 名复制在回合结束时入队',
     ...rewards,
     ...(archerTriggers?['骷髅弓箭手触发 '+archerTriggers+' 次，各次自身永久 +'+BONE_ATTACK_GAIN+' 攻击']:[]),
     ...(cornerArchers?['角落额外触发 '+cornerArchers+' 次']:[]),
