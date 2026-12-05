@@ -1,4 +1,5 @@
 import {units} from '../data.ts';
+import {playSound} from '../audio/mixer.ts';
 import {earnedRemovalMarker,type Run} from '../engine.ts';
 import {computeSettlement} from '../battle/settlement-client.ts';
 import {rebuildBattleStatistics,type summarizeBattleStatistics,type UnitBattleStats} from '../battle/statistics.ts';
@@ -97,6 +98,7 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
     tab.setAttribute('aria-selected','true');
     tab.tabIndex=0;
     comparison.setAttribute('aria-labelledby',tab.id);
+    playSound('confirm');
     paintMetric();
   }
 
@@ -131,6 +133,7 @@ export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnT
     statistics.hidden=!open;
     toggle.setAttribute('aria-expanded',String(open));
     toggle.querySelector('span')!.textContent=open?'收起统计':'战斗统计';
+    playSound('confirm');
     if(!open||comparison.querySelector('.battle-stat-team'))return;
     if(teams)paintMetric();
     else if(!calculating)void calculateStatistics();

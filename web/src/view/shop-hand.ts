@@ -1,4 +1,5 @@
 import type {TagId} from '../magic-tags.ts';
+import {playSound} from '../audio/mixer.ts';
 
 export type HandCard={type:'offer';index:number}|{type:'tag';tag:TagId;offerIndex?:number};
 export type HandTarget={slot?:number;unitId?:string};
@@ -216,6 +217,7 @@ export function bindShopHand(
       overlay.className=card.type==='tag'?'hand-arrow':'hand-ghost';
       if(card.type==='offer')overlay.append(face.querySelector('.hand-portrait')!.cloneNode(true));
       document.body.append(overlay);
+      playSound('pickup');
     }
     queueDragFrame();
     event.preventDefault();
@@ -269,6 +271,7 @@ export function bindShopHand(
       if(!wasSelected){
         const card=handCard(face);
         aim(face,card);
+        playSound('confirm');
         notice(card.type==='offer'?'选择轮盘的位置。':card.offerIndex===undefined?
           '选择轮盘上的棋子。':'选择要贴标签的棋子，落下时扣费。');
         if(event.detail===0){

@@ -1,0 +1,29 @@
+ROLLBOUND audio
+
+All source files below were released under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Music
+- M5: 8bit Action Boss Battle (145 BPM), MintoDog
+  https://opengameart.org/content/8bit-action-boss-battle
+- M2: 8-Bit Curious Theme, emanresU
+  https://opengameart.org/content/8-bit-curious-theme
+
+Effects
+- S01 click_001.ogg and S12 glass_003.ogg, Kenney
+  https://opengameart.org/content/interface-sounds
+- S02 card-slide-4.ogg, S03 card-place-1.ogg, and S05 card-fan-1.ogg, Kenney
+  https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+- S04 handleCoins2.ogg, S06 metalLatch.ogg, and S10 doorOpen_1.ogg, Kenney
+  https://opengameart.org/content/50-rpg-sound-effects
+- S07 rattle1.wav, S08 typewriter.wav, and S16 clank1.wav, Brian MacIntosh (BMacZero)
+  https://opengameart.org/content/mechanical-sounds
+- S09 confirmation_001.ogg, Kenney
+  https://opengameart.org/content/interface-sounds
+- S11 sfx_damage_hit3.wav and S13 sfx_sounds_powerup13.wav, Juhani Junkala (SubspaceAudio)
+  https://opengameart.org/content/512-sound-effects-8-bit-style
+- S14 jingles_NES00.ogg and S15 jingles_NES11.ogg, Kenney
+  https://opengameart.org/content/85-short-music-jingles
+
+Music uses the complete tracks with playback gain and MP3 encoding adjusted.
+Effect clips were trimmed and gathered into a single PCM file.

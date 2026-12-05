@@ -1,4 +1,6 @@
 import './style.css';
+import {playBattleSounds} from './audio/battle-sounds.ts';
+import {bindGameAudio,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
@@ -18,6 +20,7 @@ import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
 import {art,spellArt,unitTags} from './view/common.ts';
+import {audioSettings,bindAudioSettings} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
 import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,renderShop,shopRoster} from './view/shop.ts';
 import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
@@ -29,6 +32,7 @@ import type * as Arena from './arena.ts';
 
 const app=document.querySelector<HTMLElement>('#app')!;
 const dialog=document.querySelector<HTMLDialogElement>('#detail')!;
+bindAudioSettings(dialog);
 const getSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const loaded=loadRun();
 let run:Run=loaded??newRun(getSeed());
@@ -133,6 +137,7 @@ function launchBattle(){
   paused=false;
   save();
   render();
+  playSound('fight');
   return true;
 }
 
@@ -143,9 +148,13 @@ function modal(title:string,html:string){
   }
   dialog.querySelector('#dialog-inner')!.innerHTML='<h2>'+title+'</h2>'+html;
   if(!dialog.open)dialog.showModal();
+  playSound('confirm');
 }
 
-dialog.querySelector('#close')!.addEventListener('click',()=>dialog.close());
+dialog.querySelector('#close')!.addEventListener('click',()=>{
+  dialog.close();
+  playSound('confirm');
+});
 dialog.addEventListener('close',()=>{
   if(resumeAfterDialog&&paused&&(replayIndex!==undefined||run.phase==='battle'))togglePause();
   resumeAfterDialog=false;
@@ -226,6 +235,7 @@ async function spinShop(){
     const result=resolveSpin(run);
     if(!result)return;
     save();
+    playSound('spend',{gain:.76});
     await playShopSpin(host,previous,result,controller.signal,event=>{message.textContent=event.text;});
   }catch(error){
     console.error('Unable to play the shop reels',error);
@@ -295,11 +305,14 @@ function commitWindow(window:BattleWindow){
 }
 
 function tick(){
+  const replaying=replayIndex!==undefined;
   while(replayIndex!==undefined||run.phase==='battle'){
     if(!pending)prepareWindow();
     if(frameIndex<frames.length){
+      const before=currentState();
       frameIndex++;
       paint();
+      playBattleSounds(before,currentFrame()!);
       schedule(true);
       return;
     }
@@ -316,7 +329,7 @@ function tick(){
     commitWindow(finished);
     save();
   }
-  finishPlayback();
+  finishPlayback(false,!replaying);
 }
 
 function togglePause(){
@@ -337,6 +350,7 @@ function clearPlayback(){
 }
 
 function leaveBattle(){
+  stopEffects('battle');
   clearPlayback();
   window.clearTimeout(arenaWait);
   arenaWait=0;
@@ -350,7 +364,7 @@ function hasBattleSettlement(run:Run){
   return run.battle!==null&&run.verdictSlot===undefined&&(run.phase==='result'||run.phase==='verdict');
 }
 
-function finishPlayback(snap=false){
+function finishPlayback(snap=false,announce=false){
   if(!hasBattleSettlement(run)){
     leaveBattle();
     render();
@@ -363,12 +377,19 @@ function finishPlayback(snap=false){
   if(snap)arena?.paintArena(battle,undefined,speed,true);
   else arena?.setArenaPlayback(speed,true);
   paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined);
+  if(announce){
+    stopEffects('battle');
+    const result=run.results.at(-1);
+    if(result==='胜利')playSound('win');
+    else if(result==='落败'||result==='平局')playSound('loss',{gain:result==='平局' ? .62 : 1});
+  }
 }
 
 async function fastFinish(){
   if(replayIndex!==undefined){finishPlayback(true);return;}
   if(settlingBattle||run.phase!=='battle')return;
   settlingBattle=true;
+  stopEffects('battle');
   paused=true;
   stopTimer();
   paintControls();
@@ -398,7 +419,7 @@ async function fastFinish(){
       }
     }
     save();
-    finishPlayback(true);
+    finishPlayback(true,true);
   }finally{
     settlingBattle=false;
     for(const button of buttons)button.disabled=false;
@@ -468,6 +489,7 @@ async function judgeDefeat(){
   if(run!==current||!settleVerdict(current))return;
   save();
   render();
+  playSound('verdict');
 }
 
 function shopNotice(message:string){
@@ -493,10 +515,13 @@ function buyFromHand(index:number,slot?:number){
   const priorCount=run.roster.length;
   const priorTags={...run.tagInventory};
   const priorSpells=run.spells.length;
+  const priorGold=run.gold;
   if(!buy(run,index,slot))return;
   save();
   if(kind)paintShopBoard(app,run);
   paintShopControls(app,run);
+  if(kind)playSound('place');
+  if(run.gold<priorGold)playSound('spend');
   const rewardTag=tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
   if(offer.type==='spell'){
     shopNotice(offer.title+'已加入轮盘的待抽取法术。');
@@ -521,6 +546,7 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   if(!run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===id))return;
   const unit=run.roster.find(unit=>unit.id===id);
   if(!unit)return;
+  const priorGold=run.gold;
   const result=offerIndex===undefined?applyMagicTag(run,unit.id,tag):buyAndApplyMagicTag(run,offerIndex,unit.id);
   if(!result.ok){
     if(result.reason==='alreadyApplied')shopNotice(units[unit.kind].name+'已经贴有这枚标签。');
@@ -529,6 +555,8 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   save();
   paintShopBoard(app,run);
   paintShopControls(app,run);
+  playSound('tag');
+  if(run.gold<priorGold)playSound('spend');
   const name=units[unit.kind].name;
   const message=result.removed?'已移除 '+name+'。'+(unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
     name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');
@@ -539,8 +567,15 @@ app.addEventListener('click',event=>{
   const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button');
   if(!button||button.disabled)return;
   const action=button.dataset.act;
+  if(action==='audio'){
+    modal('声音设置',audioSettings());
+    return;
+  }
   if(spinController){
-    if(action==='skip-spin')spinController.abort();
+    if(action==='skip-spin'){
+      spinController.abort();
+      stopEffects('reels');
+    }
     return;
   }
   if(settlingBattle)return;
@@ -557,6 +592,8 @@ app.addEventListener('click',event=>{
         clearShopHand();
         paintShopControls(app,run);
         paintSpinSummary(app,run);
+        playSound('refresh');
+        playSound('spend',{gain:.73});
         if(keepFocus)app.querySelector<HTMLElement>('[data-act="refresh"]:enabled,.hand-face:enabled')?.focus({preventScroll:true});
       }
       break;
@@ -629,6 +666,7 @@ window.addEventListener('online',()=>{
 });
 if(settleVerdict(run))save();
 render();
+bindGameAudio();
 void prepareMirrors();
 if(run.phase==='shop')void import('./arena.ts').catch(()=>{/* Battle startup can still use its fallback. */});
 if(!loaded)save();
