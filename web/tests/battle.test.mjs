@@ -137,19 +137,19 @@ test('the undead Orc forms can be purchased one grade above their living forms',
   assert.equal(run.gold,3);
 });
 
-test('werebears earn one free tag per recruit of grade one or two',()=>{
+test('werebears earn one free tag per paid shop unit of grade one or two',()=>{
   const run=newRun(57);
-  run.shop.offers=['werebear','guard','bone','medic'].map(unitOffer);
+  run.shop.offers=['werebear','guard','bone','king'].map(unitOffer);
   assert.ok(buy(run,0));
   assert.ok(hasRace('werebear','orc'));
   assert.equal(tagCount(run.tagInventory),0);
   assert.ok(buy(run,1));
-  assert.equal(tagCount(run.tagInventory),2);
+  assert.equal(tagCount(run.tagInventory),1);
   assert.ok(buy(run,2));
-  assert.equal(tagCount(run.tagInventory),3);
+  assert.equal(tagCount(run.tagInventory),2);
   assert.ok(buy(run,3));
   assert.ok(!buy(run,2));
-  assert.equal(tagCount(run.tagInventory),3);
+  assert.equal(tagCount(run.tagInventory),2);
   assert.ok(Object.keys(run.tagInventory).every(tag=>tagIds.includes(tag)));
   assert.ok(run.roster.every(unit=>unit.tag===undefined));
 });
@@ -367,20 +367,20 @@ test('recruiting another orc grows each existing werewolf and earns gold',()=>{
     [['king',0,0],['page',0,0],['page',0,0],['orc',0,0]]);
 });
 
-test('permanent recruits from the wheel can trigger wolf and bear rewards',()=>{
+test('wheel spells can trigger werewolf recruitment rewards without awarding bear tags',()=>{
   const run=newRun(62);
   const wolf=recruit(run,'werewolf');
   recruit(run,'werebear');
   run.spells.push({kind:'summonSkeletons',id:'spell-2'});
   run.nextId=3;
   assert.ok(resolveSpin(run));
-  assert.equal(tagCount(run.tagInventory),2);
+  assert.equal(tagCount(run.tagInventory),0);
   assert.equal(run.gold,19);
   assert.equal(wolf.gainedAttack,0);
 
   run.spells.push({kind:'summonOrc',id:'spell-'+run.nextId++});
   assert.ok(resolveSpin(run));
-  assert.equal(tagCount(run.tagInventory),2);
+  assert.equal(tagCount(run.tagInventory),0);
   assert.equal(run.gold,19);
   assert.deepEqual(unitStats(wolf),{attack:5,health:10});
 });
@@ -625,9 +625,10 @@ test('a priest triggers adjacent templar death effects without killing it',()=>{
 });
 
 test('a priest summons from an armored skeleton once even when those recruits requeue the priest',()=>{
-  const {run,roster,roll}=sampleSpin(['medic','armoredSkeleton'],[],(near,[priest,armor])=>near(priest,armor));
+  const {run,roster,roll}=sampleSpin(['medic','armoredSkeleton','werebear'],[],(near,[priest,armor])=>near(priest,armor));
   const [priest,armor]=roster;
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,3);
+  assert.equal(tagCount(run.tagInventory),0);
   assert.ok(run.roster.includes(armor));
   assert.ok(roll.settled.some(slot=>slot?.id===priest.id));
   assert.ok(roll.settled.some(slot=>slot?.id===armor.id));

@@ -3,7 +3,7 @@ import {
   BONE_ATTACK_GAIN,DEMON_ARCHER_PACT_ATTACK,DEMON_IMP_GAIN,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
   FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELLBAT_PACT_COUNT,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
-  WEREBEAR_RECRUIT_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
+  WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
@@ -146,16 +146,11 @@ export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0){
 
 function grantRecruitRewards(run:Run,recruited:UnitInstance){
   if(recruited.kind==='hellbat')addDemonPacts(run,HELLBAT_PACT_COUNT);
-  const triggersWolf=hasRace(recruited.kind,'orc');
-  const triggersBear=unitGrade(recruited.kind)<=WEREBEAR_RECRUIT_MAX_GRADE;
-  const random=previewRandom(run.seed,run.stage,Number(recruited.id.slice(2)));
+  if(!hasRace(recruited.kind,'orc'))return;
   for(const unit of run.roster){
-    if(unit===recruited)continue;
-    if(triggersWolf&&unit.kind==='werewolf'){
-      grantGrowth(unit,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
-      run.gold+=WEREWOLF_RECRUIT_GOLD;
-    }
-    if(triggersBear&&unit.kind==='werebear')addTag(run.tagInventory,pick(tagIds,random));
+    if(unit===recruited||unit.kind!=='werewolf')continue;
+    grantGrowth(unit,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
+    run.gold+=WEREWOLF_RECRUIT_GOLD;
   }
 }
 
@@ -190,6 +185,12 @@ export function buy(run:Run,index:number,preferredSlot?:number){
   else if(offer.type==='spell')addSpell(run,offer.spell);
   else{
     const [kind]=offer.kinds;
+    if(unitGrade(kind)<=WEREBEAR_PURCHASE_MAX_GRADE){
+      const rewardRandom=previewRandom(run.seed,run.stage,run.nextId);
+      for(const unit of run.roster){
+        if(unit.kind==='werebear')addTag(run.tagInventory,pick(tagIds,rewardRandom));
+      }
+    }
     const recruits=offer.kinds.map(kind=>recruitForShop(run,kind));
     if(kind==='guard')recruits.push(recruitForShop(run,kind));
     const board=run.shop.board;
