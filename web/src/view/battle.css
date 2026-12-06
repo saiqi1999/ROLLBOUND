@@ -7,9 +7,11 @@
   margin: 15px 0 12px;
 }
 .battle-title h1 {
+  min-width: 0;
   font-size: clamp(24px, 3.6vw, 34px);
   font-weight: 900;
   letter-spacing: .035em;
+  overflow-wrap: anywhere;
 }
 .battle-title .round { font-size: .82rem; font-weight: 750; white-space: nowrap; }
 

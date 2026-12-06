@@ -23,6 +23,7 @@ export function matchingRuleset(approval:Approval){
 function mirrorSlotKey(ruleset:number,round:number,generation:string,index:number){
   return approvedPrefix+[ruleset,round,generation,index].join(':');
 }
+const lineupId=(runId:string,round:number)=>runId+'-'+round;
 
 export async function readApprovedMirrors(kv:PlaytestKV):Promise<ApprovedMirrors>{
   const serialized=await kv.get(approvedMirrorsKey);
@@ -134,6 +135,7 @@ export async function refreshMirrorPool(kv:PlaytestKV,requestedAt:number,{
 
 async function matchDensePool(kv:PlaytestKV,ruleset:number,manifest:MirrorManifest):Promise<MirrorBundle>{
   const rounds:MirrorBundle['rounds']={};
+  const lineupIds:NonNullable<MirrorBundle['lineupIds']>={};
   const choices=mirrorRounds.flatMap(round=>{
     const count=manifest.counts[ruleset]?.[round]??0;
     if(!Number.isSafeInteger(count)||count<1)return [];
@@ -144,9 +146,11 @@ async function matchDensePool(kv:PlaytestKV,ruleset:number,manifest:MirrorManife
   const values=await kv.get(choices.map(choice=>choice.key));
   for(const choice of choices){
     const slot=JSON.parse(values.get(choice.key)??'null');
-    if(isMirrorLineup(slot?.lineup))rounds[choice.round]=slot.lineup;
+    if(!isMirrorLineup(slot?.lineup))continue;
+    rounds[choice.round]=slot.lineup;
+    if(typeof slot.runId==='string'&&runIdPattern.test(slot.runId))lineupIds[choice.round]=lineupId(slot.runId,choice.round);
   }
-  return {ruleset,rounds};
+  return {ruleset,rounds,lineupIds};
 }
 
 export async function readMirrorManifest(kv:PlaytestKV){
@@ -163,17 +167,19 @@ export async function matchMirrors(kv:PlaytestKV,ruleset:number,manifest?:Mirror
   if(!approvals.length)return {ruleset,rounds};
 
   const runs=await readApprovedRuns(kv,approvals);
-  const choices:MirrorBundle['rounds'][]=[];
+  const choices:{runId:string;rounds:MirrorBundle['rounds']}[]=[];
   for(const approval of approvals){
     const run=runs.get(approval.runId);
-    if(run)choices.push(approvedLineups(run,approval));
+    if(run)choices.push({runId:run.runId,rounds:approvedLineups(run,approval)});
   }
   const pick=<T>(options:T[])=>options[Math.floor(Math.random()*options.length)] as T|undefined;
-  const paired=pick(choices.filter(choice=>mirrorRounds.every(round=>choice[round])));
-  if(paired)return {ruleset,rounds:paired};
+  const paired=pick(choices.filter(choice=>mirrorRounds.every(round=>choice.rounds[round])));
+  const lineupIds:NonNullable<MirrorBundle['lineupIds']>={};
   for(const round of mirrorRounds){
-    const choice=pick(choices.filter(choice=>choice[round]));
-    if(choice)rounds[round]=choice[round];
+    const choice=paired??pick(choices.filter(choice=>choice.rounds[round]));
+    if(!choice)continue;
+    rounds[round]=choice.rounds[round];
+    lineupIds[round]=lineupId(choice.runId,round);
   }
-  return {ruleset,rounds};
+  return {ruleset,rounds,lineupIds};
 }

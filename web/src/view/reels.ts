@@ -157,6 +157,17 @@ function clearLinkEffects(host:HTMLElement){
   for(const effect of host.querySelectorAll('.wheel-buff-fx'))effect.remove();
 }
 
+function orbitPiece(tile:HTMLElement,duration:number,leaving=false){
+  const sprite=tile.querySelector<HTMLElement>('.sprite');
+  return sprite?.animate(Array.from({length:9},(_,step)=>{
+    const turn=step/4;
+    return {
+      transform:'translateX(-3px) rotate('+turn+'turn) translateX(3px) rotate('+(-turn)+'turn)',
+      opacity:leaving?1-step/8:1,
+    };
+  }),{duration,fill:'both'});
+}
+
 async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal:AbortSignal,chain:number){
   const {after}=event;
   const focus=new Set(event.focus),buffed=new Set(event.buffed);
@@ -173,14 +184,12 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
   };
   for(const tile of host.querySelectorAll<HTMLElement>('[data-symbol]')){
     const id=tile.dataset.symbol!;
-    if(!focus.has(id)&&!buffed.has(id))continue;
-    tile.classList.add('lit');
-    const sprite=tile.querySelector<HTMLElement>('img');
+    const activating=id===event.source;
+    if(!activating&&!focus.has(id)&&!buffed.has(id))continue;
+    if(activating)tile.classList.add('lit');
     const next=nextSlots.get(id);
-    if(sprite)animations.push(sprite.animate([0,.25,.5,.75,1].map(turn=>({
-      transform:'translateX(-3px) rotate('+turn+'turn) translateX(3px) rotate('+(-turn)+'turn)',
-      opacity:next?1:1-turn,
-    })),{duration:270,fill:'both'}));
+    const orbit=orbitPiece(tile,270,!next);
+    if(orbit)animations.push(orbit);
     if(buffed.has(id)&&next?.type==='unit'&&after.stats[id])addBuff(animations,tile,after.stats[id]);
   }
   await waitForAnimations(animations,signal);
@@ -194,11 +203,16 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
   for(const tile of host.querySelectorAll<HTMLElement>('[data-symbol]')){
     const id=tile.dataset.symbol!,next=nextSlots.get(id);
     if(!next||previous.get(id)===next.kind)continue;
-    tile.classList.add('lit');
     arrivals.push(tile.animate([
       {transform:'scale(.78)',opacity:.3},{transform:'scale(1)',opacity:1},
     ],{duration:180,easing:'ease-out'}));
-    if(!previous.has(id)&&buffed.has(id)&&after.stats[id])addBuff(arrivals,tile);
+    if(!previous.has(id)){
+      if(focus.has(id)||buffed.has(id)){
+        const orbit=orbitPiece(tile,180);
+        if(orbit)arrivals.push(orbit);
+      }
+      if(buffed.has(id)&&after.stats[id])addBuff(arrivals,tile);
+    }
   }
   await waitForAnimations(arrivals,signal);
   for(const animation of arrivals)animation.cancel();
