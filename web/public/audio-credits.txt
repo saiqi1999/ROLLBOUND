@@ -1,4 +1,4 @@
-ROLLBOUND audio
+幸运远征队 audio
 
 Third-party source files below were released under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
@@ -20,14 +20,19 @@ Effects
   https://opengameart.org/content/mechanical-sounds
 - S09 confirmation_001.ogg, Kenney
   https://opengameart.org/content/interface-sounds
-- Common attack impact (audition E), JoeDinesSound, Arrow Wood Impact Single Archery 01
+- Sword clashes (audition A), StarNinjas, sword_clash.5.ogg and sword_clash.8.ogg
+  https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  https://opengameart.org/users/starninjas
+- Heavy impacts (audition C), Kenney, impactPunch_heavy_002.ogg and impactPunch_heavy_003.ogg
+  https://kenney.nl/assets/impact-sounds
+- Arrow impact (audition E), JoeDinesSound, Arrow Wood Impact Single Archery 01
   https://freesound.org/people/JoeDinesSound/sounds/534956/
 - S13 sfx_sounds_powerup13.wav, Juhani Junkala (SubspaceAudio)
   https://opengameart.org/content/512-sound-effects-8-bit-style
 - S15 jingles_NES11.ogg, Kenney
   https://opengameart.org/content/85-short-music-jingles
 
-The victory fanfare and fireball impact variants were synthesized for ROLLBOUND.
+The victory fanfare, magic impacts, and fel attack howls were synthesized for this game.
 
 Music uses the complete tracks with playback gain and MP3 encoding adjusted.
 Effect clips were trimmed and gathered into a single PCM file.

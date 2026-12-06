@@ -191,10 +191,11 @@
   padding-inline: 4px;
 }
 .shelf-heading h2 { color: var(--panel); font-size: 1rem; font-weight: 800; line-height: 1.2; }
+.shelf-actions { display: flex; flex-shrink: 0; gap: 5px; }
 #hand-help { margin-top: 2px; color: #dce7f2; font-size: .69rem; }
 .offer-cost { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .offer-cost .coin { width: 11px; height: 11px; }
-.refresh {
+.refresh, .freeze {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -205,6 +206,7 @@
   font-weight: 800;
   white-space: nowrap;
 }
+.freeze[aria-pressed="true"] { background: #c2e7f7; border-color: #376c8d; }
 .shop-hand {
   --card-gap: clamp(5px, 1vw, 10px);
   --card-width: calc((100% - 3 * var(--card-gap)) / 4);
@@ -259,6 +261,13 @@
   user-select: none;
 }
 .hand-face > * { pointer-events: none; }
+.hand-card[data-frozen] .hand-face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, rgb(186 230 251 / 68%) 0 2px, rgb(186 230 251 / 24%) 2px 7px);
+  pointer-events: none;
+}
 .hand-face:disabled {
   pointer-events: none;
   opacity: 1;
@@ -271,7 +280,6 @@
   background: rgb(33 30 40 / 27%);
   pointer-events: none;
 }
-.hand-card:has(:focus-visible) { z-index: 1; }
 .hand-face:focus-visible, .hand-face[aria-pressed="true"] { outline-offset: -3px; }
 .hand-face[aria-pressed="true"] { outline: 2px solid var(--action); }
 .hand-price {

@@ -6,7 +6,7 @@ import {EXPEDITION_MAX_ROUNDS,expeditionProgress} from '../src/expedition.ts';
 import {addTag,magicTags,tagCount,tagIds} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
-import {buy,hasShopAction,recruit,refreshShop,resolveSpin,shopOffers,spinCost} from '../src/shop/rules.ts';
+import {buy,frozenShopSlots,hasShopAction,recruit,refreshShop,resolveSpin,shopOffers,spinCost,toggleShopFreeze} from '../src/shop/rules.ts';
 import {applyMagicTag} from '../src/shop/tags.ts';
 import {drawShopBoard,neighborSlots} from '../src/shop/wheel.ts';
 
@@ -135,16 +135,21 @@ test('the undead Orc forms can be purchased one grade above their living forms',
   assert.equal(run.gold,3);
 });
 
-test('recruiting a werebear gives exactly one random tag to the inventory',()=>{
+test('werebears earn one free tag per recruit of grade one or two',()=>{
   const run=newRun(57);
-  run.shop.offers=[unitOffer('werebear')];
+  run.shop.offers=['werebear','guard','bone','medic'].map(unitOffer);
   assert.ok(buy(run,0));
-  assert.equal(run.roster[0].kind,'werebear');
-  assert.equal(run.roster[0].tag,undefined);
-  assert.equal(tagCount(run.tagInventory),1);
-  assert.ok(tagIds.includes(Object.keys(run.tagInventory)[0]));
-  assert.ok(!buy(run,0));
-  assert.equal(tagCount(run.tagInventory),1);
+  assert.ok(hasRace('werebear','orc'));
+  assert.equal(tagCount(run.tagInventory),0);
+  assert.ok(buy(run,1));
+  assert.equal(tagCount(run.tagInventory),2);
+  assert.ok(buy(run,2));
+  assert.equal(tagCount(run.tagInventory),3);
+  assert.ok(buy(run,3));
+  assert.ok(!buy(run,2));
+  assert.equal(tagCount(run.tagInventory),3);
+  assert.ok(Object.keys(run.tagInventory).every(tag=>tagIds.includes(tag)));
+  assert.ok(run.roster.every(unit=>unit.tag===undefined));
 });
 
 test('a four-by-four draw contains distinct symbols and includes diagonal neighbors',()=>{
@@ -272,6 +277,50 @@ test('paid spins cost 1, 1, 2, 2, 3, 3 with no counter change on refresh or reje
   assert.equal(run.shop.lastSpin,null);
 });
 
+test('frozen offers survive a save and the next shop opening until its first refresh',t=>{
+  mockStorage(t);
+  const original=newRun(78);
+  original.tagInventory={remove:1,center:2};
+  assert.ok(toggleShopFreeze(original));
+  assert.equal(refreshShop(original),false);
+  assert.equal(original.gold,20);
+  assert.ok(buy(original,1));
+  assert.ok(saveRun(original));
+  const run=loadRun();
+  assert.deepEqual(frozenShopSlots(run),[0,2,3]);
+  run.phase='result';
+  run.results.push('胜利');
+  advance(run);
+  assert.equal(run.stage,1);
+  assert.deepEqual(frozenShopSlots(run),[0,2,3]);
+  for(const index of frozenShopSlots(run))assert.deepEqual(run.shop.offers[index],original.shop.offers[index]);
+  assert.ok(run.shop.offers.every(offer=>!offer.sold));
+  assert.equal(new Set(run.shop.offers.slice(0,3).map(offer=>offer.kinds[0])).size,3);
+
+  const gold=run.gold;
+  assert.ok(refreshShop(run));
+  assert.equal(run.gold,gold-1);
+  assert.deepEqual(run.shop.offers,shopOffers(run.seed,run.stage,1));
+  assert.deepEqual(frozenShopSlots(run),[]);
+  assert.deepEqual(run.tagInventory,original.tagInventory);
+});
+
+test('unfreezing unlocks refresh and a freeze cannot carry across two shop openings',()=>{
+  const run=newRun(52);
+  assert.ok(toggleShopFreeze(run));
+  assert.ok(toggleShopFreeze(run));
+  assert.deepEqual(frozenShopSlots(run),[]);
+  assert.ok(refreshShop(run));
+  assert.ok(toggleShopFreeze(run));
+  run.phase='result';
+  advance(run);
+  assert.deepEqual(frozenShopSlots(run),[0,1,2,3]);
+  run.phase='result';
+  advance(run);
+  assert.deepEqual(run.shop.offers,shopOffers(run.seed,2));
+  assert.deepEqual(frozenShopSlots(run),[]);
+});
+
 test('buying a necromancer creates distinct units, and a bat grants a deterministic spell',()=>{
   const run=newRun(144);
   run.shop.offers=[unitOffer('king'),unitOffer('bat')];
@@ -291,23 +340,47 @@ test('buying a necromancer creates distinct units, and a bat grants a determinis
   assert.deepEqual(restored,run);
 });
 
-test('each successful unit purchase grows wolves already in the roster once',()=>{
+test('recruiting another orc grows each existing werewolf and earns gold',()=>{
   const run=newRun(144);
-  run.shop.offers=[unitOffer('werewolf'),unitOffer('werewolf'),unitOffer('king'),spellOffer('recruit')];
+  run.shop.offers=['werewolf','werewolf','king','orc'].map(unitOffer);
+  assert.ok(hasRace('werewolf','orc'));
   assert.ok(buy(run,0));
   const [first]=run.roster;
   assert.deepEqual(unitStats(first),{attack:3,health:8});
+  assert.equal(run.gold,16);
   assert.ok(buy(run,1));
   const second=run.roster[1];
-  assert.deepEqual(unitStats(first),{attack:4,health:9});
-  assert.deepEqual(unitStats(second),{attack:3,health:8});
-  assert.ok(buy(run,2));
-  assert.ok(buy(run,3));
-  assert.equal(buy(run,2),false);
   assert.deepEqual(unitStats(first),{attack:5,health:10});
-  assert.deepEqual(unitStats(second),{attack:4,health:9});
+  assert.deepEqual(unitStats(second),{attack:3,health:8});
+  assert.equal(run.gold,13);
+  assert.ok(buy(run,2));
+  assert.equal(run.gold,8);
+  assert.deepEqual(unitStats(first),{attack:5,health:10});
+  assert.ok(buy(run,3));
+  assert.equal(buy(run,3),false);
+  assert.equal(run.gold,7);
+  assert.deepEqual(unitStats(first),{attack:7,health:12});
+  assert.deepEqual(unitStats(second),{attack:5,health:10});
   assert.deepEqual(run.roster.slice(2).map(unit=>[unit.kind,unit.gainedAttack,unit.gainedHealth]),
-    [['king',0,0],['page',0,0],['page',0,0]]);
+    [['king',0,0],['page',0,0],['page',0,0],['orc',0,0]]);
+});
+
+test('permanent recruits from the wheel can trigger wolf and bear rewards',()=>{
+  const run=newRun(62);
+  const wolf=recruit(run,'werewolf');
+  recruit(run,'werebear');
+  run.spells.push({kind:'summonSkeletons',id:'spell-2'});
+  run.nextId=3;
+  assert.ok(resolveSpin(run));
+  assert.equal(tagCount(run.tagInventory),2);
+  assert.equal(run.gold,19);
+  assert.equal(wolf.gainedAttack,0);
+
+  run.spells.push({kind:'summonOrc',id:'spell-'+run.nextId++});
+  assert.ok(resolveSpin(run));
+  assert.equal(tagCount(run.tagInventory),2);
+  assert.equal(run.gold,19);
+  assert.deepEqual(unitStats(wolf),{attack:5,health:10});
 });
 
 test('buying a wooden shield guard adds an independent copy for the same payment',()=>{
@@ -324,7 +397,7 @@ test('buying a wooden shield guard adds an independent copy for the same payment
   assert.notEqual(copy.id,guard.id);
   assert.deepEqual(copy,{...guard,id:copy.id});
   assert.ok([guard,copy].every(unit=>run.shop.board.some(slot=>slot?.id===unit.id)));
-  assert.deepEqual([wolf.gainedAttack,wolf.gainedHealth],[1,1]);
+  assert.deepEqual([wolf.gainedAttack,wolf.gainedHealth],[0,0]);
 });
 
 test('dropping a unit on a wheel slot places it there when the slot is empty',()=>{

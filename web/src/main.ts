@@ -3,7 +3,7 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,type Kind,type SpellKind} from './data.ts';
+import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import {EXPEDITION_HEARTS,EXPEDITION_MAX_ROUNDS,EXPEDITION_TROPHIES} from './expedition.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
@@ -14,7 +14,7 @@ import {scaledHealth,statGain} from './health.ts';
 import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
 import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups,type MirrorBundle} from './mirror-lineups.ts';
 import {unitStats,wheelFrame} from './shop/model.ts';
-import {buy,canSpin,refreshShop,resolveSpin,spinCost} from './shop/rules.ts';
+import {buy,canSpin,frozenShopSlots,refreshShop,resolveSpin,spinCost,toggleShopFreeze} from './shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
 import {loadRun,saveRun} from './save.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
@@ -162,7 +162,7 @@ dialog.addEventListener('close',()=>{
 
 const ruleText='<p>每次远征从 '+EXPEDITION_HEARTS+' 颗心开始，最多打 '+EXPEDITION_MAX_ROUNDS+' 战。胜利获得 1 座奖杯，集齐 '+EXPEDITION_TROPHIES+' 座即通关。落败或平局消耗 1 颗心，心耗尽时远征结束。每间商店发放金币，余额结转。'+
   '偶数场战斗获胜时获得 1 枚移除标签。战斗结算可回看对局或查看统计。</p>'+
-  '<p>货架提供三枚棋子，第四格提供法术或魔法标签。每一格先按轮次抽等级，再从该等级选一张牌。第三间商店解锁 3 级牌，第五间解锁 4 级牌。刷新花费 1 金。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
+  '<p>货架提供三枚棋子，第四格提供法术或魔法标签。每一格先按轮次抽等级，再从该等级选一张牌。第三间商店解锁 3 级牌，第五间解锁 4 级牌。刷新花费 1 金。冻结后，未购商品保留到下回合首次手动刷新。若要本回合刷新，先点解冻。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
   '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。奖励标签显示为 0 金币手牌，也可拖到棋子使用。也可以先点卡再点目标。鼠标悬停或在手机上长按手牌，可查看完整效果。</p>'+
   '<p>每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
@@ -501,8 +501,7 @@ function buyFromHand(index:number,slot?:number){
   if(kind)paintShopBoard(app,run);
   paintShopControls(app,run);
   if(kind)playSound('place');
-  if(run.gold<priorGold)playSound('spend');
-  const rewardTag=tagIds.find(tag=>tagCount(run.tagInventory,tag)>tagCount(priorTags,tag));
+  playSound('spend');
   if(offer.type==='spell'){
     shopNotice(offer.title+'已加入轮盘的待抽取法术。');
     return;
@@ -512,12 +511,17 @@ function buyFromHand(index:number,slot?:number){
   const onWheel=recruits.filter(unit=>run.shop.board.some(slot=>slot?.id===unit.id)).length;
   const placement=onWheel===recruits.length?'已上盘':onWheel===0?'轮盘已满，已加入阵容':
     onWheel+' 名上盘，'+(recruits.length-onWheel)+' 名加入阵容';
-  const growingWolves=run.roster.slice(0,priorCount).filter(unit=>unit.kind==='werewolf').length;
-  const growth=growingWolves?' · '+growingWolves+' 名狼人永久 '+statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN):'';
+  const rewardGold=run.gold-priorGold+offer.price;
+  const growth=rewardGold?' · 狼人触发 '+rewardGold/WEREWOLF_RECRUIT_GOLD+' 次，永久 '+
+    statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN)+'，共获得 '+rewardGold+' 金':'';
+  const rewardTags=tagIds.flatMap(tag=>{
+    const count=tagCount(run.tagInventory,tag)-tagCount(priorTags,tag);
+    return count>0?[magicTags[tag].name+'标签'+(count>1?' ×'+count:'')]:[];
+  });
   const extras=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
-    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
-    rewardTag?'，获得'+magicTags[rewardTag].name+'标签':'')+
-    (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'');
+    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:'')+
+    (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'')+
+    (rewardTags.length?'，获得'+rewardTags.join('、'):'');
   shopNotice('已招募 '+offer.title+extras+' · '+placement+growth+'。');
 }
 
@@ -526,7 +530,6 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   if(!run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===id))return;
   const unit=run.roster.find(unit=>unit.id===id);
   if(!unit)return;
-  const priorGold=run.gold;
   const result=offerIndex===undefined?applyMagicTag(run,unit.id,tag):buyAndApplyMagicTag(run,offerIndex,unit.id);
   if(!result.ok){
     if(result.reason==='alreadyApplied')shopNotice(units[unit.kind].name+'已经贴有这枚标签。');
@@ -536,9 +539,10 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   paintShopBoard(app,run);
   paintShopControls(app,run);
   playSound('tag');
-  if(run.gold<priorGold)playSound('spend');
+  if(offerIndex!==undefined)playSound('spend');
   const name=units[unit.kind].name;
-  const message=result.removed?'已移除 '+name+'。'+(unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
+  const message=result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
+    (unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
     name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');
   shopNotice(offerIndex===undefined?message:'已扣 '+run.shop.offers[offerIndex].price+' 金。'+message);
 }
@@ -565,16 +569,25 @@ app.addEventListener('click',event=>{
     case 'rules':modal('玩法说明',ruleText);break;
     case 'roster':modal('我的阵容',shopRoster(run));break;
     case 'spin':void spinShop();break;
+    case 'freeze':
+      if(toggleShopFreeze(run)){
+        save();
+        clearShopHand();
+        paintShopControls(app,run);
+        playSound('confirm');
+        shopNotice(frozenShopSlots(run).length?'商品已冻结，将保留到下回合首次刷新。':'商品已解冻。');
+      }
+      break;
     case 'refresh':
       if(refreshShop(run)){
         const keepFocus=document.activeElement===button;
         save();
         clearShopHand();
-        paintShopControls(app,run,'deal');
+        paintShopControls(app,run,'refresh');
         paintSpinSummary(app,run);
         playSound('refresh');
         playSound('spend',{gain:.73});
-        if(keepFocus)app.querySelector<HTMLElement>('[data-act="refresh"]:enabled,.hand-face:enabled')?.focus({preventScroll:true});
+        if(keepFocus&&button.disabled)app.querySelector<HTMLElement>('[data-act="freeze"]')?.focus({preventScroll:true});
       }
       break;
     case 'fight':{

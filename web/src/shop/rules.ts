@@ -2,7 +2,7 @@ import {scaledHealth,statGain} from '../health.ts';
 import {
   BONE_ATTACK_GAIN,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
-  WARLOCK_EVOLUTION_GOLD,WEREWOLF_RECRUIT_GAIN,hasRace,humanKinds,orcKinds,
+  WARLOCK_EVOLUTION_GOLD,WEREBEAR_RECRUIT_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
@@ -88,11 +88,40 @@ export function updateSavedShopOffers(run:Run){
   if(keptOffers.includes(undefined))run.shop.offers=shopOffers(run.seed,run.stage,refreshes,keptOffers);
 }
 
-export function createShop(seed:number,stage:number,roster:UnitInstance[]=[]):ShopState{
+export function createShop(seed:number,stage:number,roster:UnitInstance[]=[],keptOffers:readonly (Offer|undefined)[]=[]):ShopState{
+  const slots=keptOffers.flatMap((offer,index)=>offer?[index]:[]);
   return {
-    offers:shopOffers(seed,stage),refreshes:0,paidSpins:0,openingSpells:[],
+    offers:shopOffers(seed,stage,0,keptOffers),refreshes:0,paidSpins:0,openingSpells:[],
+    ...(slots.length?{freeze:{throughStage:stage,slots}}:{}),
     board:drawShopBoard(roster,[],previewRandom(seed,stage)),lastSpin:null,
   };
+}
+
+export function frozenShopSlots(run:Run){
+  const freeze=run.shop.freeze;
+  if(!freeze||!Array.isArray(freeze.slots)||(freeze.throughStage!==run.stage&&freeze.throughStage!==run.stage+1))return [];
+  return freeze.slots.filter(index=>{
+    const offer=run.shop.offers[index];
+    return offer&&!offer.sold;
+  });
+}
+
+export function toggleShopFreeze(run:Run){
+  if(run.phase!=='shop')return false;
+  if(frozenShopSlots(run).length){
+    delete run.shop.freeze;
+    return true;
+  }
+  const slots=run.shop.offers.flatMap((offer,index)=>offer.sold?[]:[index]);
+  if(!slots.length)return false;
+  run.shop.freeze={throughStage:run.stage+1,slots};
+  return true;
+}
+
+export function offersForNextShop(run:Run){
+  if(run.shop.freeze?.throughStage!==run.stage+1)return [];
+  const slots=new Set(frozenShopSlots(run));
+  return run.shop.offers.map((offer,index)=>slots.has(index)?offer:undefined);
 }
 
 const nextUnitId=(run:Run)=>'0-'+run.nextId++;
@@ -100,6 +129,26 @@ const nextUnitId=(run:Run)=>'0-'+run.nextId++;
 export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0){
   const unit:UnitInstance={id:nextUnitId(run),kind,gainedAttack,gainedHealth,startingArmor:0};
   run.roster.push(unit);
+  return unit;
+}
+
+function grantRecruitRewards(run:Run,recruited:UnitInstance){
+  const triggersWolf=hasRace(recruited.kind,'orc');
+  const triggersBear=unitGrade(recruited.kind)<=WEREBEAR_RECRUIT_MAX_GRADE;
+  const random=previewRandom(run.seed,run.stage,Number(recruited.id.slice(2)));
+  for(const unit of run.roster){
+    if(unit===recruited)continue;
+    if(triggersWolf&&unit.kind==='werewolf'){
+      grantGrowth(unit,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
+      run.gold+=WEREWOLF_RECRUIT_GOLD;
+    }
+    if(triggersBear&&unit.kind==='werebear')addTag(run.tagInventory,pick(tagIds,random));
+  }
+}
+
+function recruitForShop(run:Run,kind:Kind,attack=0,health=0){
+  const unit=recruit(run,kind,attack,health);
+  grantRecruitRewards(run,unit);
   return unit;
 }
 
@@ -118,10 +167,8 @@ export function buy(run:Run,index:number,preferredSlot?:number){
   else if(offer.type==='spell')addSpell(run,offer.spell);
   else{
     const [kind]=offer.kinds;
-    const wolves=run.roster.filter(unit=>unit.kind==='werewolf');
-    const recruits=offer.kinds.map(kind=>recruit(run,kind));
-    if(kind==='guard')recruits.push(recruit(run,kind));
-    for(const wolf of wolves)grantGrowth(wolf,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
+    const recruits=offer.kinds.map(kind=>recruitForShop(run,kind));
+    if(kind==='guard')recruits.push(recruitForShop(run,kind));
     const board=run.shop.board;
     const random=previewRandom(run.seed,run.stage,run.nextId);
     for(const [index,unit] of recruits.entries()){
@@ -135,20 +182,25 @@ export function buy(run:Run,index:number,preferredSlot?:number){
         if(unit.kind==='axeman')addSpell(run,'surge');
       }
     }
-    if(kind==='bat'||kind==='werebear'){
+    if(kind==='bat'){
       const rewardRandom=shelfRandom(run.seed,run.stage,run.shop.refreshes);
       rewardRandom.rng=(rewardRandom.rng^Math.imul(index+1,0xc2b2ae35))>>>0;
-      if(kind==='bat')addSpell(run,pick(spellKinds,rewardRandom));
-      else addTag(run.tagInventory,pick(tagIds,rewardRandom));
+      addSpell(run,pick(spellKinds,rewardRandom));
     }
   }
   return true;
 }
 
+export function canRefreshShop(run:Run){
+  return run.phase==='shop'&&run.gold>=REFRESH_COST&&
+    (run.shop.freeze?.throughStage!==run.stage+1||!frozenShopSlots(run).length);
+}
+
 export function refreshShop(run:Run){
-  if(run.phase!=='shop'||run.gold<REFRESH_COST)return false;
+  if(!canRefreshShop(run))return false;
   run.gold-=REFRESH_COST;
   run.shop.offers=shopOffers(run.seed,run.stage,++run.shop.refreshes);
+  delete run.shop.freeze;
   return true;
 }
 
@@ -165,8 +217,8 @@ export const canSpin=(run:Run)=>run.phase==='shop'&&run.gold>=spinCost(run.shop.
 export function hasShopAction(run:Run){
   if(run.phase!=='shop')return false;
   const goldAfterRefresh=run.gold-REFRESH_COST;
-  if(canSpin(run)||shopGradeOdds(run.stage).some((weight,grade)=>
-    weight>0&&goldAfterRefresh>=lowestUnitPrices[grade]))return true;
+  if(canSpin(run)||(canRefreshShop(run)&&shopGradeOdds(run.stage).some((weight,grade)=>
+    weight>0&&goldAfterRefresh>=lowestUnitPrices[grade])))return true;
 
   const boardUnits=run.roster.filter(unit=>run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===unit.id));
   const canTag=(tag:TagId)=>boardUnits.some(unit=>unit.tag!==tag);
@@ -192,10 +244,11 @@ export function joinPendingRecruits(run:Run,timing:'spin'|'roundEnd'='spin'){
     if(recruit.atRoundEnd&&timing==='spin')waiting.push(recruit);
     else{
       delete recruit.atRoundEnd;
+      run.roster.push(recruit);
+      grantRecruitRewards(run,recruit);
       joined.push(recruit);
     }
   }
-  run.roster.push(...joined);
   run.pendingRecruits=waiting;
   return joined;
 }
@@ -242,7 +295,7 @@ function writeSpinSlot(spin:Spin,index:number,slot:ShopSlot){
 }
 
 function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0){
-  const unit=recruit(spin.run,kind,attack,health);
+  const unit=recruitForShop(spin.run,kind,attack,health);
   spin.units.set(unit.id,unit);
   const open=randomOpenSlot(spin.board,spin.random);
   if(open!==undefined){

@@ -20,7 +20,9 @@ export const BONE_ATTACK_GAIN=4;
 export const FEL_SQUIRE_GAIN=3;
 export const FEL_KNIGHT_RETURN_LIMIT=3;
 export const GREATSWORD_COPY_GAIN=8;
-export const WEREWOLF_RECRUIT_GAIN=1;
+export const WEREWOLF_RECRUIT_GAIN=2;
+export const WEREWOLF_RECRUIT_GOLD=1;
+export const WEREBEAR_RECRUIT_MAX_GRADE=2;
 export const FLAME_GOLEM_STAT_PERCENT=50;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 const activation=(effect:string,trigger?:string)=>'【激活'+(trigger?'·'+trigger:'')+'】'+effect;
@@ -63,9 +65,10 @@ export const units = {
     activation('复制自身。复制体永久获得 '+statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)+'，在下次摇盘或开战前入队。','被消灭时') },
   eliteOrc: { name:'精英兽人', race:'orc', hp:16, atk:4, text:
     activation('使本单位相邻的所有友方兽人攻击和生命永久翻倍。','友方兽人进化时') },
-  werebear: { name:'熊人', race:'monster', hp:18, atk:3, text:activation('随机获得 1 枚标签。','招募时') },
-  werewolf: { name:'狼人', race:'monster', hp:8, atk:3, text:
-    activation('自身永久获得 '+statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN)+'。','购买其他棋子时') },
+  werebear: { name:'熊人', race:'orc', hp:18, atk:3, text:
+    activation('随机获得 1 枚免费标签。','招募 '+WEREBEAR_RECRUIT_MAX_GRADE+' 级及以下棋子时') },
+  werewolf: { name:'狼人', race:'orc', hp:8, atk:3, text:
+    activation('自身永久获得 '+statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN)+'，并获得 '+WEREWOLF_RECRUIT_GOLD+' 金币。','招募其他兽人时') },
   warlock: { name:'术士', race:'orc', hp:10, atk:3, text:
     activation('使相邻的兽人、重甲兽人和兽人骑兵分别永久进化为邪能侍从、邪能守卫和邪能骑士。每进化 1 名，获得 '+WARLOCK_EVOLUTION_GOLD+' 金币。') },
   felSquire: { name:'邪能侍从', race:['orc','undead'], hp:10, atk:3, text:

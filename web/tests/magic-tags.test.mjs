@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {tagOffer} from '../src/data.ts';
 import {newRun,startBattle} from '../src/engine.ts';
-import {addTag,cornerSlots,magicTags,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
+import {addTag,cornerSlots,magicTags,normalizeAppliedTag,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
 import {wheelFrame} from '../src/shop/model.ts';
 import {buy,recruit,resolveSpin,shopOffers} from '../src/shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
@@ -94,6 +94,34 @@ test('a rejected shop tag leaves gold and offer available for another target',()
   assert.deepEqual(run.roster,[ally]);
   assert.deepEqual([ally.gainedAttack,ally.gainedHealth],[2,2]);
   assert.deepEqual(run.tagInventory,{});
+});
+
+test('a Midas tag costs one gold, removes the target, and pays out five gold once',()=>{
+  const run=newRun(42);
+  const first=recruit(run,'slime'),second=recruit(run,'guard'),third=recruit(run,'page');
+  run.shop.board[0]=unitSlot(first);
+  run.shop.board[1]=unitSlot(second);
+  run.shop.offers=[tagOffer('midas')];
+  assert.equal(magicTags.midas.grade,3);
+  assert.equal(normalizeAppliedTag('midas'),undefined);
+  run.gold=0;
+  assert.equal(buyAndApplyMagicTag(run,0,first.id).reason,'unavailableOffer');
+  run.gold=1;
+  assert.equal(buyAndApplyMagicTag(run,0,third.id).reason,'unknownTarget');
+  assert.equal(run.gold,1);
+  assert.equal(run.shop.offers[0].sold,false);
+  assert.equal(buyAndApplyMagicTag(run,0,first.id).goldGained,5);
+  assert.equal(run.gold,5);
+  assert.equal(run.shop.board[0],null);
+  assert.deepEqual(run.roster,[second,third]);
+  assert.deepEqual([second.gainedAttack,second.gainedHealth],[2,2]);
+  assert.equal(buyAndApplyMagicTag(run,0,second.id).reason,'unavailableOffer');
+
+  addTag(run.tagInventory,'midas');
+  assert.equal(applyMagicTag(run,second.id,'midas').goldGained,5);
+  assert.equal(applyMagicTag(run,third.id,'midas').reason,'outOfStock');
+  assert.equal(run.gold,10);
+  assert.deepEqual(run.roster,[third]);
 });
 
 test('center tags get placement priority and corner tags use the ordinary draw',()=>{

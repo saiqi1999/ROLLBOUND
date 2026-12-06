@@ -160,10 +160,10 @@ function clearLinkEffects(host:HTMLElement){
 function orbitPiece(tile:HTMLElement,duration:number,leaving=false){
   const sprite=tile.querySelector<HTMLElement>('.sprite');
   return sprite?.animate(Array.from({length:9},(_,step)=>{
-    const turn=step/4;
+    const turn=step/8;
     return {
       transform:'translateX(-3px) rotate('+turn+'turn) translateX(3px) rotate('+(-turn)+'turn)',
-      opacity:leaving?1-step/8:1,
+      opacity:leaving?1-turn:1,
     };
   }),{duration,fill:'both'});
 }

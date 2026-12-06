@@ -6,7 +6,7 @@ import {expeditionProgress} from '../src/expedition.ts';
 import {buy,refreshShop,resolveSpin,spinCost} from '../src/shop/rules.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {applyMagicTag} from '../src/shop/tags.ts';
-import {isRegionTag,tagCount,tagIds} from '../src/magic-tags.ts';
+import {isRegionTag,isRemovalTag,tagCount,tagIds} from '../src/magic-tags.ts';
 import {FIELD_LIMIT} from '../src/battle/model.ts';
 import {pick,shuffle} from '../src/battle/random.ts';
 
@@ -34,7 +34,7 @@ function bestPurchase(run,random,budget,allowed){
 function equipBoughtTags(run){
   const counts={};
   for(const tag of tagIds){
-    if(tag==='remove')continue;
+    if(isRemovalTag(tag))continue;
     while(tagCount(run.tagInventory,tag)){
       const candidates=run.roster.filter(unit=>!unit.tag);
       if(!candidates.length)break;

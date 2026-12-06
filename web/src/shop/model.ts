@@ -34,6 +34,7 @@ export type ShopSpinResult = {
 };
 export type ShopState = {
   offers:Offer[];
+  freeze?:{throughStage:number;slots:number[]};
   refreshes:number;
   paidSpins:number;
   openingSpells:OpeningSpell[];
