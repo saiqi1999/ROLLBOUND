@@ -252,10 +252,10 @@ function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0){
   return unit;
 }
 
-function recordEffect(spin:Spin,text:string,focus:string[],buffed:string[]=[]){
+function recordEffect(spin:Spin,text:string,focus:string[],buffed:string[] = [],source?:string){
   const {run,board}=spin;
   spin.events.push({
-    text,focus:unique(focus),...(buffed.length?{buffed:unique(buffed)}:{}),
+    text,...(source?{source}:{}),focus:unique(focus),...(buffed.length?{buffed:unique(buffed)}:{}),
     after:wheelFrame(board,run.roster),
   });
 }
@@ -350,7 +350,7 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
   }
   run.spellCasts++;
   run.spells=run.spells.filter(spell=>spell.id!==slot.id);
-  recordEffect(spin,spells[slot.kind].name+' · '+description,[...focus,...buffed],buffed);
+  recordEffect(spin,spells[slot.kind].name+' · '+description,[...focus,...buffed],buffed,slot.id);
 }
 
 function triggerShopDeath(spin:Spin,source:UnitInstance){
@@ -399,7 +399,7 @@ function resolvePriest(spin:Spin,source:UnitInstance,neighbors:UnitInstance[],pr
     buffed.push(...death.buffed);
     effects.push(name(target)+' · '+death.text);
   }
-  if(effects.length)recordEffect(spin,prefix+name(source)+' · 触发死亡效果 · '+effects.join('、')+'。',[...focus,...buffed],buffed);
+  if(effects.length)recordEffect(spin,prefix+name(source)+' · 触发死亡效果 · '+effects.join('、')+'。',[...focus,...buffed],buffed,source.id);
 }
 
 function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number[],prefix:string){
@@ -463,7 +463,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
     ...(archerTriggers?['骷髅弓箭手触发 '+archerTriggers+' 次，各次自身永久 +'+BONE_ATTACK_GAIN+' 攻击']:[]),
     ...(cornerArchers?['角落额外触发 '+cornerArchers+' 次']:[]),
   ];
-  recordEffect(spin,prefix+name(source)+' · '+details.join(' · ')+'。',[...survivingBuffs,...removed],survivingBuffs);
+  recordEffect(spin,prefix+name(source)+' · '+details.join(' · ')+'。',[...survivingBuffs,...removed],survivingBuffs,source.id);
 }
 
 function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,extra=false){
@@ -471,7 +471,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
   const positions=neighborSlots(index);
   const neighbors=onBoard(spin,positions);
   const announce=(text:string,targets:UnitInstance[],buffed:UnitInstance[]=[])=>{
-    recordEffect(spin,prefix+name(source)+' · '+text,[source.id,...targets.map(unit=>unit.id)],buffed.map(unit=>unit.id));
+    recordEffect(spin,prefix+name(source)+' · '+text,[source.id,...targets.map(unit=>unit.id)],buffed.map(unit=>unit.id),source.id);
   };
   const buff=(amount:UnitGrowth,targets:UnitInstance[],text:string)=>{
     const changed=targets.filter(unit=>grantLinkGrowth(spin,unit,source.kind,amount,extra));
@@ -493,7 +493,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       run.gold+=gold;
       const text=evolutions.map(evolution=>evolution.text).join(' · ');
       recordEffect(spin,prefix+name(source)+' · '+text+' · 金币 +'+gold+'。',
-        [source.id,...evolutions.flatMap(evolution=>evolution.focus)],evolutions.flatMap(evolution=>evolution.buffed));
+        [source.id,...evolutions.flatMap(evolution=>evolution.focus)],evolutions.flatMap(evolution=>evolution.buffed),source.id);
       break;
     }
     case 'archer':{
@@ -569,7 +569,7 @@ function resolveNaturalEvolution(spin:Spin,unit:UnitInstance,index:number,extra=
   }else if(supporters.length<ORC_RIDER_NEIGHBORS)return false;
   if(extra&&!takeCornerActivation(spin,unit,index))return false;
   const {text,focus,buffed}=evolveOrc(spin,unit,kind==='orc'?'armoredOrc':'orcRider');
-  recordEffect(spin,(extra?'角落 · ':'')+text+'。',[...focus,...supporters.map(other=>other.id)],buffed);
+  recordEffect(spin,(extra?'角落 · ':'')+text+'。',[...focus,...supporters.map(other=>other.id)],buffed,unit.id);
   return true;
 }
 

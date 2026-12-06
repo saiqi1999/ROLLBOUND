@@ -16,6 +16,7 @@ export type UnitGrowth = {attack?:number;health?:number;armor?:number};
 
 export type ShopEvent = {
   text:string;
+  source?:string;
   focus:string[];
   buffed?:string[];
   after:ShopFrame;

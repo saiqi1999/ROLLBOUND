@@ -1,7 +1,7 @@
 import type {Run} from './engine.ts';
 import {BATTLE_RULESET} from './battle/model.ts';
 import {lineupLogging} from './lineup-client.ts';
-import {isMirrorBundle,LEGACY_MIRROR_RULESET} from './mirror-lineups.ts';
+import {isMirrorBundle,LEGACY_MIRROR_RULESET,mirrorRounds,type MirrorBundle} from './mirror-lineups.ts';
 import {finishedPlaytestRun} from './playtest-run.ts';
 
 const endpoint=import.meta.env.VITE_PLAYTEST_RUNS_URL?.trim();
@@ -63,7 +63,14 @@ export function loadMirrors(){
   const current=loadMirrorVersion(endpoint,BATTLE_RULESET);
   const legacy=loadMirrorVersion(endpoint,LEGACY_MIRROR_RULESET);
   const complete=Promise.all([current,legacy]).then(([latest,older])=>{
-    if(latest||older)return {ruleset:BATTLE_RULESET,rounds:{...older?.rounds,...latest?.rounds}};
+    if(!latest&&!older)return;
+    const lineupIds:NonNullable<MirrorBundle['lineupIds']>={};
+    for(const round of mirrorRounds){
+      const chosen=latest?.rounds[round]?latest:older;
+      const id=chosen?.lineupIds?.[round];
+      if(id)lineupIds[round]=id;
+    }
+    return {ruleset:BATTLE_RULESET,rounds:{...older?.rounds,...latest?.rounds},lineupIds};
   });
   return {current,complete};
 }

@@ -4,11 +4,11 @@ import {encounters} from '../src/data.ts';
 import {advance,currentAttack,maxHealth,newRun,startBattle} from '../src/engine.ts';
 import {EXPEDITION_TROPHIES} from '../src/expedition.ts';
 import {BATTLE_RULESET} from '../src/lineup-log.ts';
-import {isMirrorBundle,LEGACY_MIRROR_RULESET,needsMirrorLineups,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
+import {isMirrorBundle,LEGACY_MIRROR_RULESET,needsMirrorLineups,opponentName,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
 import {finishedPlaytestRun,recordPlaytestBattle} from '../src/playtest-run.ts';
 import {PlaytestArchive,receivePlaytestRun} from '../src/server/playtest-worker.ts';
 import {digestOf,legacyRunKey,playtestArchiveKey,playtestRunPrefix,runKey} from '../src/server/playtest-archive.ts';
-import {approvedMirrorsKey,mirrorManifestKey,mirrorRefreshKey} from '../src/server/match-mirrors.ts';
+import {approvedMirrorsKey,matchMirrors,mirrorManifestKey,mirrorRefreshKey} from '../src/server/match-mirrors.ts';
 import {recruit} from '../src/shop/rules.ts';
 
 const origin='https://saiqi1999.github.io';
@@ -250,6 +250,9 @@ test('manual approvals match all seven rounds and restore mirrored stats, tags a
   const mirrors=await (await receivePlaytestRun(mirrorRequest(),env)).json();
   assert.ok(isMirrorBundle(mirrors));
   assert.deepEqual(mirrors.rounds,Object.fromEntries(rounds.map(round=>[round,{starters:[veteran(round)],reserves:[reserve]}])));
+  assert.deepEqual(mirrors.lineupIds,Object.fromEntries(rounds.map(round=>[round,report.runId+'-'+round])));
+  assert.deepEqual((await matchMirrors(env.PLAYTEST_RUNS,BATTLE_RULESET,null)).lineupIds,mirrors.lineupIds);
+  assert.equal(isMirrorBundle({...mirrors,lineupIds:{8:report.runId+'-8'}}),false);
   assert.deepEqual(JSON.parse(rows.get(mirrorManifestKey)).counts,{[BATTLE_RULESET]:{1:1,2:1,3:1,4:1,5:1,6:1,7:1}});
   assert.deepEqual(JSON.parse(rows.get(runKey(report))),JSON.parse(JSON.stringify(report)));
   assert.deepEqual((await (await receivePlaytestRun(mirrorRequest(BATTLE_RULESET-1),env)).json()).rounds,{});
@@ -260,6 +263,7 @@ test('manual approvals match all seven rounds and restore mirrored stats, tags a
     const run=newRun(90);
     run.mirrors=JSON.parse(JSON.stringify(mirrors));
     run.stage=round-1;
+    assert.equal(opponentName(run),'player-'+report.runId.slice(0,8)+'-'+round);
     recruit(run,'soldier');
     assert.ok(startBattle(run));
     const enemies=run.battle.units.filter(unit=>unit.side===1);
@@ -323,7 +327,15 @@ test('a saved legacy mirror can join a new battle with scaled health and merge f
   const legacy={ruleset:LEGACY_MIRROR_RULESET,rounds:{4:lineup}};
   assert.ok(isMirrorBundle(legacy));
   run.mirrors=legacy;
-  assert.ok(saveMissingMirrorLineups(run,{ruleset:BATTLE_RULESET,rounds:{5:lineup}},4));
+  const original=opponentName(run,3);
+  assert.match(original,/^player-[0-9a-f]{8}-4$/);
+  assert.equal(opponentName(JSON.parse(JSON.stringify(run)),3),original);
+  assert.equal(opponentName(run,8),'player-npc-9');
+  assert.ok(saveMissingMirrorLineups(run,{
+    ruleset:BATTLE_RULESET,rounds:{4:lineup,5:lineup},lineupIds:{4:'b'.repeat(32)+'-4',5:'c'.repeat(32)+'-5'},
+  },4));
+  assert.equal(opponentName(run,3),original);
+  assert.equal(opponentName(run,4),'player-cccccccc-5');
   assert.deepEqual(run.mirrors.rounds,{4:lineup,5:lineup});
   run.stage=3;
   recruit(run,'guard');

@@ -434,6 +434,7 @@ test('swordsmen count ten humans on the wheel, including themselves, before earn
   assert.equal(exact.run.gold,encounters[0].gold);
   const effects=exact.roll.events.filter(event=>event.text.includes('金币 +1'));
   assert.equal(effects.length,1);
+  assert.equal(effects[0].source,exact.roster[0].id);
   assert.deepEqual(new Set(effects[0].focus),new Set(exact.roster.map(unit=>unit.id)));
   assert.equal(effects[0].buffed,undefined);
 
@@ -443,11 +444,12 @@ test('swordsmen count ten humans on the wheel, including themselves, before earn
   assert.equal(offWheel.roll.events.some(event=>event.text.includes('金币 +1')),false);
 });
 
-test('both soldiers highlight all on-board humans while keeping stat gains deduplicated',()=>{
+test('soldiers record the activating piece and all on-board humans while deduplicating stat gains',()=>{
   const {roster,roll}=sampleSpin(['soldier','soldier','guard','medic','page'],[],()=>true);
   const humans=roster.filter(unit=>hasRace(unit.kind,'human'));
   const effects=roll.events.filter(event=>event.text.includes('士兵 ·'));
   assert.equal(effects.length,2);
+  assert.deepEqual(new Set(effects.map(effect=>effect.source)),new Set(roster.slice(0,2).map(unit=>unit.id)));
   assert.equal(effects[0].buffed.length,humans.length-1);
   assert.equal(effects[1].buffed.length,1);
   for(const effect of effects)assert.deepEqual(new Set(effect.focus),new Set(humans.map(unit=>unit.id)));

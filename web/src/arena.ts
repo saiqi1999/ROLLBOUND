@@ -19,6 +19,8 @@ const baseHeight=12;
 const baseMargin=3;
 const baseTextureWidth=baseWidth+2*baseMargin;
 const UNIT_VISUAL_SCALE=1.5;
+// The inner sand rectangle shared by the portrait and widescreen backgrounds.
+const sand={side:.085,top:.45,bottom:.955};
 const HEALTH_PIPS=6;
 const HEALTH_BAR_DEPTH=10000;
 const SHIELD_BAR_SPACE=5;
@@ -153,20 +155,22 @@ class Stage extends Phaser.Scene {
     const {width,height}=this.scale;
     const animate=!playing.paused&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scale=UNIT_VISUAL_SCALE*Math.max(.75,Math.min(width/370,height/205,2.2));
-    const xInset=Math.round(14*UNIT_VISUAL_SCALE);
-    const unitSpacing=(width-xInset*2)*COMBAT.separation/COMBAT.width;
+    const sandSide=width*sand.side;
+    const unitSpacing=(width-sandSide*2)*COMBAT.separation/COMBAT.width;
     const baseScaleX=Math.min(scale,Math.max(.65,unitSpacing/baseWidth));
+    const xInset=sandSide+baseTextureWidth*baseScaleX/2;
     const pipGap=width<600?1:2;
     const pipWidth=Math.max(2,Math.min(Math.round(3*scale),Math.floor((unitSpacing-3-(HEALTH_PIPS-1)*pipGap)/HEALTH_PIPS)));
     const pipHeight=Math.max(4,Math.min(8,Math.round(4*scale)));
     const barPadding=pipHeight+SHIELD_BAR_SPACE+Math.max(3,Math.round(2*scale));
     const barOffset=(head:number)=>spriteOffset+Math.floor((head-footRow)*scale)-barPadding;
-    const topInset=Math.max(25,2-barOffset(this.highestHeadRow));
-    const bottomInset=Math.max(22,Math.round(8*scale));
+    const basePadding=baseHeight*scale/2+1;
+    const floorTop=Math.max(height*sand.top+basePadding,2-barOffset(this.highestHeadRow));
+    const floorBottom=height*sand.bottom-basePadding;
     const cues=actorFeedback(frame?.moments??[]);
     const project=(position:Point)=>({
       x:xInset+(width-2*xInset)*position.x/COMBAT.width,
-      y:topInset+(height-topInset-bottomInset)*position.y/COMBAT.height,
+      y:floorTop+(floorBottom-floorTop)*position.y/COMBAT.height,
     });
     if(showEffects){
       for(const effect of this.stillEffects)effect.destroy();
