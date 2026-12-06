@@ -1,4 +1,4 @@
-# ROLLBOUND 轮盘战记
+# 幸运远征队
 
 [打开网页试玩](https://saiqi1999.github.io/ROLLBOUND/)
 

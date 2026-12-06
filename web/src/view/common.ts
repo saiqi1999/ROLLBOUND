@@ -3,7 +3,6 @@ import type {Run} from '../engine.ts';
 import {magicTags,type TagId} from '../magic-tags.ts';
 import {lineupLogging} from '../lineup-client.ts';
 import {audioSettingsButton} from './audio-settings.ts';
-import wordmark from './pixel/wordmark.png';
 
 const base=import.meta.env.BASE_URL;
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,7 +35,7 @@ export function unitTags(kind:Kind,temporary=false){
 }
 
 export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
-  const brand='<img class="wordmark" src="'+wordmark+'" alt="ROLLBOUND">';
+  const brand='<span class="wordmark">幸运远征队</span>';
   const round='第 '+(run.stage+1)+' / '+encounters.length;
   const rules='<button type="button" class="iconbtn" data-act="rules" aria-label="玩法说明">?</button>';
   if(view==='shop'){

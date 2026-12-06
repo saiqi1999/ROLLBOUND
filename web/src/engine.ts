@@ -3,7 +3,7 @@ import {expeditionProgress} from './expedition.ts';
 import {createBattle} from './battle/resolve.ts';
 import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
 import type {PendingRecruit,ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
-import {createShop,joinPendingRecruits} from './shop/rules.ts';
+import {createShop,joinPendingRecruits,offersForNextShop} from './shop/rules.ts';
 import {applyShopEndTags} from './shop/tags.ts';
 import {addTag,type TagInventory} from './magic-tags.ts';
 import {COMBAT_TICK_MS} from './timing.ts';
@@ -61,9 +61,10 @@ export function startBattle(run:Run){
 export function advance(run:Run){
   if(run.phase!=='result')return;
   if(expeditionProgress(run.results).finished||run.stage===encounters.length-1){run.phase='end';return;}
+  const keptOffers=offersForNextShop(run);
   run.stage++;
   run.gold+=encounters[run.stage].gold;
-  run.shop=createShop(run.seed,run.stage,run.roster);
+  run.shop=createShop(run.seed,run.stage,run.roster,keptOffers);
   run.battle=null;
   run.history=[];
   run.log=[];

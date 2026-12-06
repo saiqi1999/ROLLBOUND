@@ -10,6 +10,7 @@ const oldCornerTagIds:ReadonlySet<string>=new Set(oldCornerTags);
 
 export const GROWTH_TAG_GAIN=5;
 export const TEAM_TAG_HEALTH_DIVISOR=10;
+export const MIDAS_GOLD_GAIN=5;
 
 export const magicTags={
   remove:{name:'移除',price:2,grade:1,text:'将一个友方棋子移出队伍。'},
@@ -23,15 +24,18 @@ export const magicTags={
   growth:{name:'成长',price:3,grade:2,text:'每次商店结束时，永久获得 '+statGain(GROWTH_TAG_GAIN,GROWTH_TAG_GAIN)+'。'},
   team:{name:'团队',price:5,grade:3,text:'死亡效果使其他友方按自身每 '+scaledHealth(TEAM_TAG_HEALTH_DIVISOR)+' 点最大生命获得 +1 攻、+'+HEALTH_MULTIPLIER+' 生命，段数向下取整。商店中同盘友方永久获得，战斗中在场友方仅本场获得。'},
   poisonBurst:{name:'毒爆',price:4,grade:2,text:'每场战斗首次攻击时，自身与攻击目标同时阵亡。'},
+  midas:{name:'点金',price:1,grade:3,text:'将一个友方棋子移出队伍，获得 '+MIDAS_GOLD_GAIN+' 金币。'},
 } as const;
 
 export type RegionTag=keyof typeof tagRegions;
 export type TagId=keyof typeof magicTags;
-export type AppliedTag=Exclude<TagId,'remove'>;
+type RemovalTag='remove'|'midas';
+export type AppliedTag=Exclude<TagId,RemovalTag>;
 export type RecordedAppliedTag=AppliedTag|(typeof oldCornerTags)[number];
 export type TagInventory=Partial<Record<TagId,number>>;
 
 export const tagIds=Object.keys(magicTags) as TagId[];
+export const isRemovalTag=(tag:TagId|undefined):tag is RemovalTag=>tag==='remove'||tag==='midas';
 export const isRegionTag=(tag:TagId|undefined):tag is RegionTag=>tag!==undefined&&Object.hasOwn(tagRegions,tag);
 export const teamTagGain=(health:number)=>Math.floor(health/TEAM_TAG_HEALTH_DIVISOR);
 
@@ -43,7 +47,7 @@ export function normalizeTag(tag:unknown):TagId|undefined{
 
 export function normalizeAppliedTag(tag:unknown):AppliedTag|undefined{
   const active=normalizeTag(tag);
-  return active==='remove'?undefined:active;
+  return isRemovalTag(active)?undefined:active;
 }
 
 export function tagCount(inventory:TagInventory,tag?:TagId){

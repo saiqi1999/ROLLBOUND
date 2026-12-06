@@ -58,10 +58,11 @@ small { font-size: .86rem; }
   border-bottom: 1px solid rgba(33, 30, 40, .5);
 }
 .wordmark {
-  display: block;
-  width: clamp(100px, 34vw, 133px);
-  height: auto;
-  image-rendering: pixelated;
+  font-size: clamp(1rem, 4.4vw, 1.375rem);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  white-space: nowrap;
 }
 .screen-header .iconbtn {
   min-width: 30px;
@@ -223,9 +224,6 @@ small { font-size: .86rem; }
 @media (max-width: 760px) {
   #app { padding: 0 12px 22px; }
   .screen-header { height: 54px; }
-}
-@media (max-width: 360px) {
-  .shop-header .wordmark { width: 90px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }

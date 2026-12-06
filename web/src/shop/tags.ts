@@ -1,11 +1,11 @@
 import {SLIME_REMOVAL_GAIN,type Offer} from '../data.ts';
 import type {Run} from '../engine.ts';
-import {GROWTH_TAG_GAIN,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
+import {GROWTH_TAG_GAIN,MIDAS_GOLD_GAIN,isRemovalTag,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {grantGrowth} from './model.ts';
 import {detachShopUnit} from './rules.ts';
 
 type TagActionResult =
-  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean}
+  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;goldGained?:number}
   | {ok:false;reason:'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
 
 function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag'}>):TagActionResult{
@@ -24,7 +24,7 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   else run.tagInventory[tag]=stock-1;
 
   const previous=unit.tag;
-  if(tag!=='remove'){
+  if(!isRemovalTag(tag)){
     unit.tag=tag;
     return {ok:true,unitId,previous,removed:false};
   }
@@ -34,6 +34,10 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   if(slot>=0)run.shop.board[slot]=null;
   if(unit.kind==='slime'){
     for(const ally of run.roster)grantGrowth(ally,{attack:SLIME_REMOVAL_GAIN,health:SLIME_REMOVAL_GAIN});
+  }
+  if(tag==='midas'){
+    run.gold+=MIDAS_GOLD_GAIN;
+    return {ok:true,unitId,previous,removed:true,goldGained:MIDAS_GOLD_GAIN};
   }
   return {ok:true,unitId,previous,removed:true};
 }
