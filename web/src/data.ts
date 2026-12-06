@@ -21,7 +21,7 @@ export const FEL_KNIGHT_RETURN_LIMIT=3;
 export const GREATSWORD_COPY_GAIN=8;
 export const WEREWOLF_RECRUIT_GAIN=2;
 export const WEREWOLF_RECRUIT_GOLD=1;
-export const WEREBEAR_RECRUIT_MAX_GRADE=2;
+export const WEREBEAR_PURCHASE_MAX_GRADE=2;
 export const FLAME_GOLEM_STAT_PERCENT=50;
 export const DEMON_PACT_INITIAL_STRENGTH=1;
 export const DEMON_PACT_GAIN=2;
@@ -70,7 +70,7 @@ export const units = {
   eliteOrc: { name:'精英兽人', race:'orc', hp:16, atk:4, text:
     activation('使本单位相邻的所有友方兽人攻击和生命永久翻倍。','友方兽人进化时') },
   werebear: { name:'熊人', race:'orc', hp:18, atk:3, text:
-    activation('随机获得 1 枚免费标签。','招募 '+WEREBEAR_RECRUIT_MAX_GRADE+' 级及以下棋子时') },
+    activation('随机获得 1 枚免费标签。','从商店购买 '+WEREBEAR_PURCHASE_MAX_GRADE+' 级及以下棋子时') },
   werewolf: { name:'狼人', race:'orc', hp:8, atk:3, text:
     activation('自身永久获得 '+statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN)+'，并获得 '+WEREWOLF_RECRUIT_GOLD+' 金币。','招募其他兽人时') },
   warlock: { name:'术士', race:'orc', hp:10, atk:3, text:

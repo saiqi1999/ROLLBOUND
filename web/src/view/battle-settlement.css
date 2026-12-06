@@ -26,6 +26,16 @@
   padding-inline: 8px;
   pointer-events: none;
 }
+.battle-settlement:has(.battle-statistics:not([hidden])) {
+  position: fixed;
+  inset: var(--settlement-inset);
+  height: var(--settlement-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
 .battle-result-card {
   flex: none;
   width: min(100%, clamp(310px, 25vw, 326px));
@@ -247,18 +257,6 @@
 }
 @media (max-width: 620px) and (orientation: portrait) {
   .battle .theatre { --battlefield-height: clamp(342px, 88vw, 492px); }
-}
-@media (max-width: 760px), (max-height: 480px) {
-  .battle-settlement:has(.battle-statistics:not([hidden])) {
-    position: fixed;
-    inset: var(--settlement-inset);
-    height: var(--settlement-height);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-  }
 }
 @media (max-height: 480px) {
   .battle-settlement {
