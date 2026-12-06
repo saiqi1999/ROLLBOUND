@@ -102,8 +102,7 @@ small { font-size: .86rem; }
 .sword-icon { background-image: url('./view/pixel/sword.png'); }
 .heart-icon { background-image: url('./view/pixel/heart.png'); }
 .sprite { image-rendering: pixelated; object-fit: contain; }
-.spell-circle-gray { filter: grayscale(1); }
-.spell-circle-green { filter: hue-rotate(66deg) saturate(1.15); }
+.demon-pact-art { scale: .5; }
 
 .roster { display: flex; flex-wrap: wrap; gap: 6px; }
 .roster-unit {

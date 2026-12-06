@@ -154,6 +154,30 @@ test('werebears earn one free tag per paid shop unit of grade one or two',()=>{
   assert.ok(run.roster.every(unit=>unit.tag===undefined));
 });
 
+test('each hellbat gains a pact when a demon is recruited, including its own recruitment',()=>{
+  const run=newRun(57);
+  run.shop.offers=['hellbat','guard','hellhound','hellbat'].map(unitOffer);
+  for(const [slot,count] of [1,1,2,4].entries()){
+    assert.ok(buy(run,slot));
+    assert.equal(run.spells.length,count);
+    assert.ok(run.spells.every(spell=>spell.kind==='demonPact'&&spell.strength===1));
+  }
+});
+
+test('hellhounds gain a pact when a neighboring wheel slot is open',()=>{
+  const {run}=sampleSpin(['hellhound'],[],()=>true);
+  assert.deepEqual(run.spells.map(spell=>[spell.kind,spell.strength]),[['demonPact',1]]);
+  assert.ok(startBattle(run));
+  assert.equal(run.spells.length,1);
+
+  const blocked=sampleSpin(['hellhound',...Array(8).fill('werebear')],[],(_near,[hound],_spells,roll)=>{
+    const index=roll.drawn.findIndex(slot=>slot?.id===hound.id);
+    return neighborSlots(index).every(position=>roll.drawn[position]!==null);
+  });
+  assert.ok(blocked.roll.drawn.includes(null));
+  assert.equal(blocked.run.spells.length,0);
+});
+
 test('a four-by-four draw contains distinct symbols and includes diagonal neighbors',()=>{
   assert.deepEqual(neighborSlots(0),[1,4,5]);
   assert.deepEqual(neighborSlots(5),[0,1,2,4,6,8,9,10]);

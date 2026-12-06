@@ -27,12 +27,10 @@ Effects
   https://kenney.nl/assets/impact-sounds
 - Arrow impact (audition E), JoeDinesSound, Arrow Wood Impact Single Archery 01
   https://freesound.org/people/JoeDinesSound/sounds/534956/
-- S13 sfx_sounds_powerup13.wav, Juhani Junkala (SubspaceAudio)
-  https://opengameart.org/content/512-sound-effects-8-bit-style
 - S15 jingles_NES11.ogg, Kenney
   https://opengameart.org/content/85-short-music-jingles
 
-The victory fanfare, magic impacts, and fel attack howls were synthesized for this game.
+The victory fanfare, magic impacts, fel attack howls, and summoning circle were synthesized for this game.
 
 Music uses the complete tracks with playback gain and MP3 encoding adjusted.
 Effect clips were trimmed and gathered into a single PCM file.
