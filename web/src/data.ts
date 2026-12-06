@@ -10,8 +10,7 @@ type UnitDefinition = {
 
 export const TEMPLAR_DEATH_GAIN=8;
 export const SWORDSMAN_HUMANS=10;
-export const ORC_RIDER_NEIGHBORS=2;
-export const WARLOCK_EVOLUTION_GOLD=3;
+export const ORC_RIDER_NEIGHBORS=3;
 export const ARMORED_SKELETON_SPAWNS=3;
 export const SLIME_REMOVAL_GAIN=2;
 export const NECROMANCER_GAIN=3;
@@ -70,7 +69,7 @@ export const units = {
   werewolf: { name:'狼人', race:'orc', hp:8, atk:3, text:
     activation('自身永久获得 '+statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN)+'，并获得 '+WEREWOLF_RECRUIT_GOLD+' 金币。','招募其他兽人时') },
   warlock: { name:'术士', race:'orc', hp:10, atk:3, text:
-    activation('使相邻的兽人、重甲兽人和兽人骑兵分别永久进化为邪能侍从、邪能守卫和邪能骑士。每进化 1 名，获得 '+WARLOCK_EVOLUTION_GOLD+' 金币。') },
+    activation('使相邻的兽人、重甲兽人和兽人骑兵分别永久进化为邪能侍从、邪能守卫和邪能骑士。') },
   felSquire: { name:'邪能侍从', race:['orc','undead'], hp:10, atk:3, text:
     activation('使队伍中其他友方棋子永久获得 '+statGain(FEL_SQUIRE_GAIN,FEL_SQUIRE_GAIN)+'。','死亡效果')+
     ' 【阵亡时】使所有存活友方棋子（含候补）本场获得 '+statGain(FEL_SQUIRE_GAIN,FEL_SQUIRE_GAIN)+'。' },
@@ -115,9 +114,9 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   armoredSkeleton:{price:4,grade:2},
   bat:{price:3,grade:2},
   greatswordSkeleton:{price:4,grade:4},
-  eliteOrc:{price:5,grade:3},
+  eliteOrc:{price:5,grade:4},
   werebear:{price:5,grade:3},
-  werewolf:{price:4,grade:1},
+  werewolf:{price:4,grade:2},
   warlock:{price:5,grade:3},
   felSquire:{price:3,grade:2},
   felGuard:{price:5,grade:3},

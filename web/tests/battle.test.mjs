@@ -47,7 +47,9 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(spellOffer('summonSkeletons').price,2);
   assert.equal(spellOffer('summonOrc').price,5);
   assert.equal(unitGrade('tauren'),2);
+  assert.equal(unitGrade('werewolf'),2);
   assert.equal(unitGrade('wizard'),3);
+  assert.equal(unitGrade('eliteOrc'),4);
   assert.equal(tagOffer('poisonBurst').price,4);
   assert.equal(spellOffer('fireball').price,4);
   assert.equal(spells.fireball.grade,2);
@@ -717,7 +719,7 @@ test('a surviving skeleton archer buffs itself once per allied undead destructio
   assert.deepEqual([king.gainedAttack,observer.gainedAttack,ally.gainedAttack,human.gainedAttack],[6,8,0,0]);
 });
 
-test('warlock evolves all three adjacent orc tiers and earns three gold per transformation',()=>{
+test('warlock evolves all three adjacent orc tiers without awarding gold',()=>{
   const {run,roster:[warlock,orc,armor,rider],roll}=sampleSpin(
     ['warlock','orc','armoredOrc','orcRider'],[],(near,[source,light,heavy,rider])=>
       near(source,light)&&near(source,heavy)&&near(source,rider)&&!near(rider,light)&&!near(rider,heavy),
@@ -730,9 +732,11 @@ test('warlock evolves all three adjacent orc tiers and earns three gold per tran
   for(const unit of [orc,armor,rider])assert.ok(hasRace(unit.kind,'orc')&&hasRace(unit.kind,'undead'));
   assert.deepEqual([orc.gainedAttack,orc.gainedHealth,orc.startingArmor,orc.tag],[1,4,2,'shield']);
   assert.deepEqual([unitStats(rider),rider.startingArmor],[{attack:14,health:32,tag:'clone'},3]);
-  assert.equal(run.gold,28);
+  assert.equal(run.gold,19);
   assert.equal(roll.events.length,1);
-  assert.match(roll.events[0].text,/金币 \+9/);
+  assert.match(roll.events[0].text,/永久进化为邪能侍从/);
+  assert.doesNotMatch(roll.events[0].text,/金币/);
+  assert.doesNotMatch(unitEffectText('warlock'),/金币/);
   assert.ok(roll.events[0].focus.includes(warlock.id));
   assert.equal(roll.settled.find(slot=>slot?.id===orc.id).kind,'felSquire');
   assert.equal(roll.settled.find(slot=>slot?.id===armor.id).kind,'felGuard');
@@ -748,7 +752,7 @@ test('the necromancer can chain into transformed fel undead, gets two gold for e
   assert.equal(orc.kind,'felSquire');
   assert.equal(armor.kind,'felGuard');
   assert.deepEqual(run.roster,[warlock,king,other,human]);
-  assert.equal(run.gold,29);
+  assert.equal(run.gold,23);
   assert.equal(tagCount(run.tagInventory),1);
   assert.deepEqual([king.gainedAttack,king.gainedHealth],[9,9]);
   assert.deepEqual([other.gainedAttack,human.gainedAttack],[3,3]);
@@ -888,11 +892,16 @@ test('spells resolve before links and evolution can trigger the same wizard agai
   assert.equal(roll.events.filter(event=>event.text.includes('法师 · 相邻友方')).length,2);
 });
 
-test('armored orc needs two other neighboring Orcs and retains its permanent stats',()=>{
-  const {roster}=sampleSpin(['armoredOrc','orc','orc'],[],(near,[armor,left,right])=>
-    near(armor,left)&&near(armor,right),([armor])=>{armor.gainedHealth=9;});
-  assert.equal(roster[0].kind,'orcRider');
-  assert.equal(roster[0].gainedHealth,9);
+test('armored orc needs at least three other neighboring Orcs and retains its permanent stats',()=>{
+  const allAdjacent=(near,[armor,...neighbors])=>neighbors.every(unit=>near(armor,unit));
+  const {roster:[twoOrcs]}=sampleSpin(['armoredOrc','orc','werewolf','guard'],[],allAdjacent);
+  assert.equal(twoOrcs.kind,'armoredOrc');
+
+  const {roster:[threeOrcs]}=sampleSpin(['armoredOrc','orc','werewolf','felSquire'],[],allAdjacent,
+    ([armor])=>{armor.gainedHealth=9;});
+  assert.equal(threeOrcs.kind,'orcRider');
+  assert.equal(threeOrcs.gainedHealth,9);
+  assert.match(unitEffectText('armoredOrc'),/至少 3 名其他友方兽人/);
 });
 
 test('each Orc evolution doubles only the elite’s adjacent Orcs, including undead forms',()=>{
@@ -1131,22 +1140,44 @@ test('an unbought rider offer in an existing save uses the updated price',t=>{
   assert.equal(loaded.gold,11);
 });
 
-test('an early saved shop replaces only unbought cards with newly unavailable grades',t=>{
+test('an early saved shop replaces only unbought cards with newly unavailable grades and drops their freeze',t=>{
   mockStorage(t);
   const run=newRun(69);
   run.stage=3;
   run.shop.refreshes=2;
-  run.shop.offers=[unitOffer('guard'),unitOffer('soldier'),unitOffer('flameGolem'),tagOffer('triple')];
+  run.shop.offers=[unitOffer('guard'),unitOffer('soldier'),unitOffer('eliteOrc'),tagOffer('triple')];
+  assert.ok(toggleShopFreeze(run));
   assert.ok(buy(run,0));
   assert.ok(saveRun(run));
 
   const loaded=loadRun();
   const {offers}=loaded.shop;
   assert.deepEqual(offers.slice(0,2),run.shop.offers.slice(0,2));
+  assert.deepEqual(frozenShopSlots(loaded),[1]);
   assert.ok(unitGrade(offers[2].kinds[0])<=3);
   assert.equal(new Set(offers.slice(0,3).map(offer=>offer.kinds[0])).size,3);
   assert.ok((offers[3].type==='spell'?spells[offers[3].spell].grade:magicTags[offers[3].tag].grade)<=3);
   assert.equal(loaded.gold,run.gold);
   assert.equal(loaded.shop.refreshes,run.shop.refreshes);
   assert.deepEqual(loaded.roster,run.roster);
+});
+
+test('a frozen elite orc from an older save can only carry into an unlocked shop',()=>{
+  for(const stage of [2,3]){
+    const run=newRun(69);
+    run.stage=stage;
+    const elite=unitOffer('eliteOrc');
+    const offers=[unitOffer('guard'),elite,unitOffer('werewolf'),tagOffer('remove')];
+    run.shop.offers=offers;
+    assert.ok(toggleShopFreeze(run));
+    run.phase='result';
+    advance(run);
+    if(stage===2){
+      assert.deepEqual(frozenShopSlots(run),[0,2,3]);
+      assert.ok(unitGrade(run.shop.offers[1].kinds[0])<=3);
+    }else{
+      assert.deepEqual(frozenShopSlots(run),[0,1,2,3]);
+      assert.deepEqual(run.shop.offers[1],elite);
+    }
+  }
 });
