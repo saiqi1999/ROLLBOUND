@@ -23,6 +23,11 @@ export const WEREWOLF_RECRUIT_GAIN=2;
 export const WEREWOLF_RECRUIT_GOLD=1;
 export const WEREBEAR_RECRUIT_MAX_GRADE=2;
 export const FLAME_GOLEM_STAT_PERCENT=50;
+export const DEMON_PACT_INITIAL_STRENGTH=1;
+export const DEMON_PACT_GAIN=2;
+export const HELLBAT_PACT_COUNT=2;
+export const DEMON_ARCHER_PACT_ATTACK=6;
+export const DEMON_IMP_GAIN=3;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 const activation=(effect:string,trigger?:string)=>'【激活'+(trigger?'·'+trigger:'')+'】'+effect;
 
@@ -77,6 +82,14 @@ export const units = {
     ' 【阵亡时】随机获得 1 枚标签，战后入库。' },
   felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:
     activation('消灭相邻友方亡灵并触发其死亡效果。自身永久获得它们在激活时的攻击和生命。回合结束时，从本回合被邪能骑士消灭的棋子中，按生命从高到低复制最多 '+FEL_KNIGHT_RETURN_LIMIT+' 名加入战队。') },
+  hellbat: { name:'地狱蝙蝠', race:'demon', hp:4, atk:1, text:
+    activation('获得 '+HELLBAT_PACT_COUNT+' 张恶魔契约。','招募时') },
+  hellhound: { name:'地狱犬', race:'demon', hp:8, atk:3, text:
+    activation('获得 1 张恶魔契约。','回合结束时') },
+  demonArcher: { name:'弓箭小鬼', race:'demon', hp:5, atk:2, text:
+    activation('自身额外永久获得 +'+DEMON_ARCHER_PACT_ATTACK+' 攻击。','吸收恶魔契约时') },
+  demonImp: { name:'小恶魔', race:'demon', hp:5, atk:2, text:
+    activation('相邻格均已占用时，获得 1 张恶魔契约，自身永久获得 '+statGain(DEMON_IMP_GAIN,DEMON_IMP_GAIN)+'。') },
   flameGolem: { name:'熔岩傀儡', race:'demon', hp:7, atk:3, text:
     activation('从相邻友方中选出攻击×'+HEALTH_MULTIPLIER+'与生命之和最高的棋子（熔岩傀儡除外）。自身永久获得其 '+FLAME_GOLEM_STAT_PERCENT+'% 的攻击和生命，攻击向上取整，生命向上取整到 '+HEALTH_MULTIPLIER+' 的倍数。每摇最多一次。') },
 } as const satisfies Record<string,UnitDefinition>;
@@ -121,6 +134,10 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   felSquire:{price:3,grade:2},
   felGuard:{price:5,grade:3},
   felKnight:{price:9,grade:4},
+  hellbat:{price:3,grade:1},
+  hellhound:{price:4,grade:2},
+  demonArcher:{price:4,grade:2},
+  demonImp:{price:3,grade:1},
   flameGolem:{price:3,grade:4},
 };
 export const shopKinds=Object.keys(shopUnits) as Kind[];
@@ -128,21 +145,27 @@ export function unitGrade(kind:Kind){return shopUnits[kind].grade;}
 export const RECRUIT_GAIN=3;
 export const SKELETON_SUMMON_COUNT=2;
 export const ORC_SUMMON_MIN_GRADE=3;
-export const spells = {
+const shopSpells = {
   'surge': {name:'魔力强化', price:3, grade:2, text:'使相邻友方单位永久获得 '+statGain(2,2)+'。'},
   'fireball': {name:'火球术', price:4, grade:2, text:'装填。开场消灭一个随机在场敌人，并触发其死亡效果。'},
   'recruit': {name:'召唤法阵', price:2, grade:2, text:'随机招募一名人类，永久获得 '+statGain(RECRUIT_GAIN,RECRUIT_GAIN)+'，并放入一个随机空格。'},
   'summonSkeletons': {name:'灰骨法阵', price:2, grade:1, text:'将 '+SKELETON_SUMMON_COUNT+' 名骷髅兵加入队伍。'},
   'summonOrc': {name:'兽人法阵', price:5, grade:3, text:'将 1 名 '+ORC_SUMMON_MIN_GRADE+' 级或更高的随机兽人加入队伍。'},
 } as const;
+export const spells = {
+  ...shopSpells,
+  demonPact:{name:'恶魔契约',grade:1,text:'释放时喂给一名相邻友方棋子，优先恶魔。目标永久获得强度 × '+
+    DEMON_PACT_GAIN+' 攻击和强度 × '+scaledHealth(DEMON_PACT_GAIN)+' 生命。没有相邻棋子时，保留到下次抽取。'},
+} as const;
 export type SpellKind = keyof typeof spells;
-export const spellKinds=Object.keys(spells) as SpellKind[];
+export type ShopSpellKind=keyof typeof shopSpells;
+export const shopSpellKinds=Object.keys(shopSpells) as ShopSpellKind[];
 type OfferBase = {title:string;price:number;sold:boolean};
 type UnitOffer = OfferBase&{type:'unit';kinds:[Kind,...Kind[]]};
 export type Offer = UnitOffer
-  | OfferBase&{type:'spell';spell:SpellKind}
+  | OfferBase&{type:'spell';spell:ShopSpellKind}
   | OfferBase&{type:'tag';tag:TagId};
-export function spellOffer(spell:SpellKind):Offer{
+export function spellOffer(spell:ShopSpellKind):Offer{
   return {type:'spell',title:spells[spell].name,price:spells[spell].price,sold:false,spell};
 }
 export function tagOffer(tag:TagId):Offer{

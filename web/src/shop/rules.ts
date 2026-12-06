@@ -1,9 +1,10 @@
 import {scaledHealth,statGain} from '../health.ts';
 import {
-  BONE_ATTACK_GAIN,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  BONE_ATTACK_GAIN,DEMON_ARCHER_PACT_ATTACK,DEMON_IMP_GAIN,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
+  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELLBAT_PACT_COUNT,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   WEREBEAR_RECRUIT_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
-  shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
+  shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
@@ -28,7 +29,7 @@ const grades=[1,2,3,4] as const;
 const kindsByGrade=grades.map(grade=>shopKinds.filter(kind=>unitGrade(kind)===grade));
 const lowestUnitPrices=kindsByGrade.map(kinds=>Math.min(...kinds.map(kind=>unitOffer(kind).price)));
 const mixedByGrade=grades.map(grade=>({
-  spells:spellKinds.filter(kind=>spells[kind].grade===grade),
+  spells:shopSpellKinds.filter(kind=>spells[kind].grade===grade),
   tags:tagIds.filter(tag=>magicTags[tag].grade===grade),
 }));
 const higherGradeOrcs=orcKinds.filter(kind=>unitGrade(kind)>=ORC_SUMMON_MIN_GRADE);
@@ -144,6 +145,7 @@ export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0){
 }
 
 function grantRecruitRewards(run:Run,recruited:UnitInstance){
+  if(recruited.kind==='hellbat')addDemonPacts(run,HELLBAT_PACT_COUNT);
   const triggersWolf=hasRace(recruited.kind,'orc');
   const triggersBear=unitGrade(recruited.kind)<=WEREBEAR_RECRUIT_MAX_GRADE;
   const random=previewRandom(run.seed,run.stage,Number(recruited.id.slice(2)));
@@ -164,9 +166,19 @@ function recruitForShop(run:Run,kind:Kind,attack=0,health=0){
 }
 
 function addSpell(run:Run,kind:SpellKind){
-  const spell={id:'spell-'+run.nextId++,kind};
+  const id='spell-'+run.nextId++;
+  const spell:SpellInstance=kind==='demonPact'?{id,kind,strength:DEMON_PACT_INITIAL_STRENGTH}:{id,kind};
   run.spells.push(spell);
-  return spell;
+}
+
+function addDemonPacts(run:Run,count:number){
+  for(let index=0;index<count;index++)addSpell(run,'demonPact');
+}
+
+export function applyShopEndUnitEffects(run:Run){
+  for(const unit of run.roster){
+    if(unit.kind==='hellhound')addSpell(run,'demonPact');
+  }
 }
 
 export function buy(run:Run,index:number,preferredSlot?:number){
@@ -196,7 +208,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
     if(kind==='bat'){
       const rewardRandom=shelfRandom(run.seed,run.stage,run.shop.refreshes);
       rewardRandom.rng=(rewardRandom.rng^Math.imul(index+1,0xc2b2ae35))>>>0;
-      addSpell(run,pick(spellKinds,rewardRandom));
+      addSpell(run,pick(shopSpellKinds,rewardRandom));
     }
   }
   return true;
@@ -411,6 +423,21 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
       buffed.push(unit.id);
       break;
     }
+    case 'demonPact':{
+      const neighbors=onBoard(spin,neighborSlots(index));
+      const target=neighbors.find(unit=>hasRace(unit.kind,'demon'))??neighbors[0];
+      if(!target){
+        recordEffect(spin,spells.demonPact.name+' · 周围无棋子，保留到下次抽取。',focus,[],slot.id);
+        return;
+      }
+      const gain=slot.strength*DEMON_PACT_GAIN;
+      const extraAttack=target.kind==='demonArcher'?DEMON_ARCHER_PACT_ATTACK:0;
+      grantGrowth(target,{attack:gain+extraAttack,health:gain});
+      description='强度 '+slot.strength+' · '+name(target)+'永久获得 '+statGain(gain,gain)+
+        (extraAttack?'，额外 +'+extraAttack+' 攻击。':'。');
+      buffed.push(target.id);
+      break;
+    }
   }
   run.spellCasts++;
   run.spells=run.spells.filter(spell=>spell.id!==slot.id);
@@ -574,6 +601,13 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       if(grantLinkGrowth(spin,source,'flameGolem',{attack,health},extra)){
         announce('永久获得 '+statGain(attack,health)+'（参考'+name(strongest.unit)+'）。',[strongest.unit],[source]);
       }
+      break;
+    }
+    case 'demonImp':{
+      if(positions.some(position=>board[position]===null)||
+        !grantLinkGrowth(spin,source,'demonImp',{attack:DEMON_IMP_GAIN,health:DEMON_IMP_GAIN},extra))break;
+      addSpell(run,'demonPact');
+      announce('相邻格已占满，获得 1 张恶魔契约，自身永久 '+statGain(DEMON_IMP_GAIN,DEMON_IMP_GAIN)+'。',[source],[source]);
       break;
     }
     case 'medic':

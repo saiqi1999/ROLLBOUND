@@ -43,12 +43,15 @@ function symbol(slot:ShopSlot,stats:ShopFrame['stats']){
   if(!slot)return '<span class="cell empty" aria-label="空格"></span>';
   const unit=slot.type==='unit'?units[slot.kind]:undefined;
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
+  const strength=slot.kind==='demonPact'?slot.strength:undefined;
   const content=slot.type==='unit'?unitPortrait(slot.kind,true)+
-    (values?.tag?tagBadge(values.tag):'')+statStrip(slot.kind,values!):spellArt(slot.kind);
+    (values?.tag?tagBadge(values.tag):'')+statStrip(slot.kind,values!):spellArt(slot.kind)+
+    (strength===undefined?'':'<span class="wheel-spell-strength" aria-hidden="true">'+strength+'</span>');
   const detail=slot.type==='unit'?' data-kind="'+slot.kind+'" data-unit-id="'+slot.id+'"':' data-spell="'+slot.kind+'"';
   const label=slot.type==='unit'?unitLabel(slot.kind,values!):spells[slot.kind].name;
   return '<button type="button" class="cell '+slot.type+'" data-symbol="'+slot.id+'"'+detail+
-    ' aria-label="'+label+'">'+content+'</button>';
+    (strength===undefined?'':' data-spell-strength="'+strength+'"')+
+    ' aria-label="'+label+(strength===undefined?'':'，强度 '+strength)+'">'+content+'</button>';
 }
 
 function rollingTile(slot:ShopSlot){

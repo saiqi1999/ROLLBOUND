@@ -26,7 +26,7 @@ export function neighborSlots(index:number){
 function symbolPool(roster:UnitInstance[],spells:SpellInstance[]):ShopSlot[]{
   return [
     ...roster.map(unitSlot),
-    ...spells.map(({id,kind})=>({type:'spell' as const,id,kind})),
+    ...spells.map(spell=>({...spell,type:'spell' as const})),
   ];
 }
 

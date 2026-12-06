@@ -77,6 +77,7 @@ export const COMBAT = {
 
 const melee={speed:64,range:112,windup:2,recover:7};
 const ranged={speed:51,range:374,windup:3,recover:7};
+const rangedKinds=new Set<Kind>(['archer','bone','demonArcher','wizard','medic','king','warlock']);
 const overrides:Partial<Record<Kind,Partial<typeof melee>>>={
   axeman:{speed:52},
   templar:{speed:56},
@@ -84,7 +85,7 @@ const overrides:Partial<Record<Kind,Partial<typeof melee>>>={
 };
 
 export function profile(kind:Kind){
-  const base=kind==='archer'||kind==='bone'||kind==='wizard'||kind==='medic'||kind==='king'||kind==='warlock'?ranged:melee;
+  const base=rangedKinds.has(kind)?ranged:melee;
   return overrides[kind]?{...base,...overrides[kind]}:base;
 }
 

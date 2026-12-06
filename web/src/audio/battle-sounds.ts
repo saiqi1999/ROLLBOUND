@@ -12,10 +12,10 @@ const unitHits:Record<Kind,HitSound>={
   page:'hitClash',armoredSkeleton:'hitClash',greatswordSkeleton:'hitClash',
   orc:'hitClash',armoredOrc:'hitClash',orcRider:'hitClash',eliteOrc:'hitClash',
   guard:'hitImpact',tauren:'hitImpact',slime:'hitImpact',bat:'hitImpact',
-  werewolf:'hitImpact',werebear:'hitImpact',flameGolem:'hitImpact',
-  archer:'hitArrow',bone:'hitArrow',
+  werewolf:'hitImpact',werebear:'hitImpact',flameGolem:'hitImpact',hellbat:'hitImpact',hellhound:'hitImpact',
+  archer:'hitArrow',bone:'hitArrow',demonArcher:'hitArrow',
   wizard:'hitMagic',medic:'hitMagic',king:'hitMagic',
-  warlock:'hitFel',felSquire:'hitFel',felGuard:'hitFel',felKnight:'hitFel',
+  warlock:'hitFel',felSquire:'hitFel',felGuard:'hitFel',felKnight:'hitFel',demonImp:'hitFel',
 };
 const crowdGains=[.86,.52,.41];
 const overlappingArrowRates=[1,.965,1.035];

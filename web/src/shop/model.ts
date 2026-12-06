@@ -1,15 +1,15 @@
-import {units,type Kind,type Offer,type SpellKind} from '../data.ts';
+import {units,type Kind,type Offer,type ShopSpellKind} from '../data.ts';
 import type {AppliedTag} from '../magic-tags.ts';
 
 export type UnitInstance = {
   id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;
 };
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
-export type SpellInstance = {id:string;kind:SpellKind};
+export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});
 export type OpeningSpell = SpellInstance&{kind:'fireball'};
 export type ShopSlot =
   | {type:'unit';id:string;kind:Kind}
-  | {type:'spell';id:string;kind:SpellKind}
+  | ({type:'spell'}&SpellInstance)
   | null;
 
 export type UnitGrowth = {attack?:number;health?:number;armor?:number};

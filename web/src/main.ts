@@ -3,7 +3,7 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind} from './data.ts';
+import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import {EXPEDITION_HEARTS,EXPEDITION_MAX_ROUNDS,EXPEDITION_TROPHIES} from './expedition.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
@@ -188,6 +188,12 @@ function cardDetails(button:HTMLButtonElement){
   if(button.dataset.spell){
     const kind=button.dataset.spell as SpellKind;
     const spell=spells[kind];
+    if(kind==='demonPact'){
+      const strength=Number(button.dataset.spellStrength??DEMON_PACT_INITIAL_STRENGTH);
+      const gain=strength*DEMON_PACT_GAIN;
+      return {title:spell.name,html:spellArt(kind)+'<p>强度 '+strength+'　攻击 +'+gain+'　生命 +'+
+        scaledHealth(gain)+'</p><p>'+spell.text+'</p>'};
+    }
     return {title:spell.name,html:spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>'};
   }
   if(button.dataset.tagInfo){
@@ -519,7 +525,8 @@ function buyFromHand(index:number,slot?:number){
     return count>0?[magicTags[tag].name+'标签'+(count>1?' ×'+count:'')]:[];
   });
   const extras=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
-    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:'')+
+    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
+    kind==='hellbat'?'，获得'+spells.demonPact.name+' ×'+(run.spells.length-priorSpells):'')+
     (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'')+
     (rewardTags.length?'，获得'+rewardTags.join('、'):'');
   shopNotice('已招募 '+offer.title+extras+' · '+placement+growth+'。');

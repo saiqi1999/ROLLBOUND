@@ -3,7 +3,7 @@ import {expeditionProgress} from './expedition.ts';
 import {createBattle} from './battle/resolve.ts';
 import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
 import type {PendingRecruit,ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
-import {createShop,joinPendingRecruits,offersForNextShop} from './shop/rules.ts';
+import {applyShopEndUnitEffects,createShop,joinPendingRecruits,offersForNextShop} from './shop/rules.ts';
 import {applyShopEndTags} from './shop/tags.ts';
 import {addTag,type TagInventory} from './magic-tags.ts';
 import {COMBAT_TICK_MS} from './timing.ts';
@@ -44,6 +44,7 @@ export function earnedRemovalMarker(stage:number,result:Outcome|undefined){
 export function startBattle(run:Run){
   if(!canStartBattle(run))return false;
   joinPendingRecruits(run,'roundEnd');
+  applyShopEndUnitEffects(run);
   applyShopEndTags(run);
   const encounter=encounters[run.stage];
   const seed=(run.seed^Math.imul(run.stage+1,2654435761))>>>0;

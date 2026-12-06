@@ -3,7 +3,7 @@ import {canStartBattle,type Run} from '../engine.ts';
 import {scaledHealth} from '../health.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
-import {unitStats,wheelFrame,type UnitInstance} from '../shop/model.ts';
+import {unitStats,wheelFrame,type SpellInstance,type UnitInstance} from '../shop/model.ts';
 import {canRefreshShop,canSpin,frozenShopSlots,hasShopAction,spinCost} from '../shop/rules.ts';
 import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from './common.ts';
 import {renderReels} from './reels.ts';
@@ -47,13 +47,23 @@ function enemyRoster(run:Run){
 }
 
 function spellInventory(run:Run){
-  const owned=run.spells.map(spell=>spell.kind);
   const loaded=run.shop.openingSpells.length;
-  if(!owned.length&&!loaded)return '';
-  return '<div class="spell-inventory"><h4>法术</h4><div class="roster">'+[...new Set(owned)].map(kind=>
-    '<button class="roster-unit" data-spell="'+kind+'">'+spellArt(kind)+'<span>'+spells[kind].name+
-    '</span><b>×'+owned.filter(spell=>spell===kind).length+'</b></button>',
-  ).join('')+(loaded?'<span class="loaded-spell">'+spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
+  if(!run.spells.length&&!loaded)return '';
+  const groups=new Map<string,{spell:SpellInstance;count:number}>();
+  for(const spell of run.spells){
+    const key=spell.kind==='demonPact'?spell.kind+':'+spell.strength:spell.kind;
+    const group=groups.get(key);
+    if(group)group.count++;
+    else groups.set(key,{spell,count:1});
+  }
+  const cards=[...groups.values()].map(({spell,count})=>{
+    const {kind}=spell;
+    return '<button class="roster-unit" data-spell="'+kind+'"'+
+      (kind==='demonPact'?' data-spell-strength="'+spell.strength+'"':'')+'>'+spellArt(kind)+'<span>'+spells[kind].name+
+      (kind==='demonPact'?'<small>强度 '+spell.strength+'</small>':'')+'</span><b>×'+count+'</b></button>';
+  }).join('');
+  return '<div class="spell-inventory"><h4>法术</h4><div class="roster">'+cards+
+    (loaded?'<span class="loaded-spell">'+spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
 }
 
 function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
