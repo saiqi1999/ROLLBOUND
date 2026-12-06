@@ -58,11 +58,19 @@ small { font-size: .86rem; }
   border-bottom: 1px solid rgba(33, 30, 40, .5);
 }
 .wordmark {
+  width: max-content;
   font-size: clamp(1rem, 4.4vw, 1.375rem);
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: .04em;
+  text-align: center;
   white-space: nowrap;
+}
+.wordmark-en {
+  display: block;
+  margin-top: 2px;
+  font: 750 clamp(.625rem, 2.3vw, .8125rem)/1.1 system-ui, sans-serif;
+  letter-spacing: .01em;
 }
 .screen-header .iconbtn {
   min-width: 30px;
@@ -224,6 +232,18 @@ small { font-size: .86rem; }
 @media (max-width: 760px) {
   #app { padding: 0 12px 22px; }
   .screen-header { height: 54px; }
+}
+@media (max-width: 360px) {
+  .shop-header {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    min-height: 54px;
+    height: auto;
+    gap: 4px;
+  }
+  .shop-header .shop-roster-button { padding-inline: 3px; }
+  .shop-header .sound-button { padding-inline: 2px; }
+  .shop-header .wordmark { max-width: 100%; }
+  .shop-header .wordmark-en { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
