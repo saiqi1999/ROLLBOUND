@@ -35,7 +35,8 @@ export function unitTags(kind:Kind,temporary=false){
 }
 
 export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
-  const brand='<span class="wordmark">幸运远征队</span>';
+  const brand='<span class="wordmark">幸运远征队'+
+    '<span class="wordmark-en" lang="en">The Lucky Company</span></span>';
   const round='第 '+(run.stage+1)+' / '+encounters.length;
   const rules='<button type="button" class="iconbtn" data-act="rules" aria-label="玩法说明">?</button>';
   if(view==='shop'){
