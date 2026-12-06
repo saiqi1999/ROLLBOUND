@@ -14,6 +14,7 @@ const names={
   armoredOrc:'Armored Orc',slime:'Slime',orcRider:'Orc rider',armoredSkeleton:'Armored Skeleton',bat:'Bat',
   greatswordSkeleton:'Greatsword Skeleton',eliteOrc:'Elite Orc',werebear:'Werebear',werewolf:'Werewolf',
   warlock:'Warlock',felSquire:'Black Knight_A',felGuard:'Black Knight_B',felKnight:'Black Knight_C',flameGolem:'Flame Golem',
+  hellbat:'Hellbat',hellhound:'Hellhound',demonArcher:'Demon_B',demonImp:'Demon_A',
   tauren:'Minotaur',
 };
 const felUnits=new Set(['warlock','felSquire','felGuard','felKnight']);
@@ -109,8 +110,9 @@ function headRow(sheet,frameWidth){
 
 for(const [order,[id,name]] of Object.entries(names).entries()){
   manifest[id]={};
-  const idle=id==='bat'?'Flying':'Idle';
-  const walk=id==='bat'?'Flying':['lancer','templar'].includes(id)?'Walk01':'Walk';
+  const flying=id==='bat'||id==='hellbat';
+  const idle=flying?'Flying':'Idle';
+  const walk=flying?'Flying':['lancer','templar'].includes(id)?'Walk01':'Walk';
   const attack=id==='warlock'?'Attack02':['medic','bone'].includes(id)?'Attack':'Attack01';
   for(const [move,suffix] of Object.entries({idle,walk,attack,death:id==='king'?'DEATH':'Death'})){
     const src=PNG.sync.read(await readFile(path.join(root,name,name+' with shadows',name+'_'+suffix+'.png')));
