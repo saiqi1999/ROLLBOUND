@@ -377,7 +377,7 @@ function finishPlayback(snap=false,announce=false){
   paintBattle(app,battle,undefined,false);
   if(snap)arena?.paintArena(battle,undefined,speed,true);
   else arena?.setArenaPlayback(speed,true);
-  paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined);
+  paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined,announce);
   if(announce){
     stopEffects('battle');
     const result=run.results.at(-1);

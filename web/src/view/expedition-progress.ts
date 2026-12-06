@@ -2,19 +2,23 @@ import type {Outcome} from '../engine.ts';
 import {EXPEDITION_HEARTS,EXPEDITION_TROPHIES,expeditionProgress} from '../expedition.ts';
 import './expedition-progress.css';
 
-function track(kind:'trophies'|'hearts',label:string,count:number,total:number,change?:'gain'|'loss'){
-  const changed=change==='gain'?count-1:change==='loss'?count:-1;
-  const slots=Array.from({length:total},(_,index)=>'<i class="expedition-slot'+(index<count?' filled':'')+'"'+
-    (index===changed?' data-change="'+change+'"':'')+'></i>').join('');
-  return '<div class="expedition-track expedition-'+kind+'">'+
-    '<div class="expedition-track-label"><span>'+label+'</span><b>'+count+'<span> / '+total+'</span></b></div>'+
-    '<div class="expedition-slots" aria-hidden="true">'+slots+'</div></div>';
-}
-
-export function renderExpeditionProgress(results:readonly Outcome[]){
+export function renderExpeditionProgress(results:readonly Outcome[],animate=false){
   const {trophies,hearts}=expeditionProgress(results);
   const latest=results.at(-1);
-  return '<div class="expedition-progress" id="expedition-progress">'+
-    track('trophies','奖杯',trophies,EXPEDITION_TROPHIES,latest==='胜利'?'gain':undefined)+
-    track('hearts','生命',hearts,EXPEDITION_HEARTS,latest&&latest!=='胜利'?'loss':undefined)+'</div>';
+  const total=EXPEDITION_TROPHIES+EXPEDITION_HEARTS;
+  // Remaining hearts occupy the unlit skull slots directly after the flag.
+  const firstSkull=EXPEDITION_TROPHIES+hearts;
+  const newest=latest==='胜利'?trophies-1:firstSkull;
+  const cells=Array.from({length:total},(_,index)=>{
+    const kind=index<EXPEDITION_TROPHIES?'trophy':'skull';
+    const filled=kind==='trophy'?index<trophies:index>=firstSkull;
+    const entering=animate&&latest&&filled&&index===newest;
+    return '<span class="expedition-slot'+(filled?' filled':'')+'" data-icon="'+kind+'"'+
+      (entering?' data-enter':'')+'>'+
+      (filled?'<i class="expedition-mark"></i>':'')+
+      (index===EXPEDITION_TROPHIES-1?'<i class="expedition-finish" title="七座奖杯通关"></i>':'')+
+      '</span>';
+  }).join('');
+  return '<div class="expedition-progress" id="expedition-progress" role="img" aria-label="奖杯 '+trophies+' / '+
+    EXPEDITION_TROPHIES+'，剩余生命 '+hearts+' / '+EXPEDITION_HEARTS+'">'+cells+'</div>';
 }

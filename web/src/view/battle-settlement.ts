@@ -84,16 +84,18 @@ function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,r
       '<p class="battle-stat-empty">无单位</p>')+'</section>';
 }
 
-export function paintBattleSettlement(root:HTMLElement,run:Run,prepared?:ReturnType<typeof summarizeBattleStatistics>){
+export function paintBattleSettlement(
+  root:HTMLElement,run:Run,prepared?:ReturnType<typeof summarizeBattleStatistics>,animateProgress=false,
+){
   const battle=run.battle!;
   const history=run.history;
   const settlement=root.querySelector<HTMLElement>('#battle-settlement')!;
   const title=run.results.at(-1)!;
   const {finished,cleared}=expeditionProgress(run.results);
   const ending=finished?(cleared?'远征通关':'生命耗尽 · 远征结束'):'';
-  settlement.innerHTML='<div class="battle-result-card" data-outcome="'+title+'">'+renderExpeditionProgress(run.results)+
+  settlement.innerHTML='<div class="battle-result-card" data-outcome="'+title+'">'+
     '<h2 class="battle-settlement-title" id="battle-settlement-title" tabindex="-1" aria-describedby="expedition-progress'+
-    (ending?' expedition-outcome':'')+'">'+title+'</h2>'+
+    (ending?' expedition-outcome':'')+'">'+title+'</h2>'+renderExpeditionProgress(run.results,animateProgress)+
     (ending?'<p class="expedition-outcome" id="expedition-outcome">'+ending+'</p>':'')+
     '<div class="battle-settlement-actions"><button type="button" data-act="replay"'+(run.history.length?'':' disabled')+'>回看对局</button>'+
     '<button type="button" class="gold" data-act="advance">'+(finished?(cleared?'查看通关阵容':'查看总结'):'继续')+'</button></div>'+

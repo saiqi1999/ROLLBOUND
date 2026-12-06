@@ -28,7 +28,7 @@
 }
 .battle-result-card {
   flex: none;
-  width: min(100%, clamp(278px, 25vw, 312px));
+  width: min(100%, clamp(310px, 25vw, 326px));
   padding: 10px 13px 7px;
   border: 3px solid var(--ink);
   background: var(--panel);
@@ -36,12 +36,11 @@
   pointer-events: auto;
 }
 .battle-settlement-title {
-  padding-bottom: 6px;
   color: var(--ink);
   text-align: center;
   font-size: clamp(32px, 5vw, 40px);
   font-weight: 900;
-  line-height: 1.16;
+  line-height: 1.08;
   letter-spacing: .06em;
 }
 .battle-settlement-title:focus { outline: none; }
