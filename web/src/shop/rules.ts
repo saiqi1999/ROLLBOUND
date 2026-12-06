@@ -2,7 +2,7 @@ import {scaledHealth,statGain} from '../health.ts';
 import {
   BONE_ATTACK_GAIN,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
-  WARLOCK_EVOLUTION_GOLD,WEREBEAR_RECRUIT_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
+  WEREBEAR_RECRUIT_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,spellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
@@ -80,15 +80,26 @@ function offerGrade(offer:Offer){
   return magicTags[offer.tag].grade;
 }
 
+function keepUnlockedShopOffers(stage:number,offers:readonly (Offer|undefined)[]){
+  const odds=shopGradeOdds(stage);
+  return offers.map(offer=>offer&&(offer.sold||odds[offerGrade(offer)-1]>0)?offer:undefined);
+}
+
 export function updateSavedShopOffers(run:Run){
   if(run.phase!=='shop')return;
   const {offers,refreshes}=run.shop;
-  const odds=shopGradeOdds(run.stage);
-  const keptOffers=offers.map(offer=>offer.sold||odds[offerGrade(offer)-1]>0?offer:undefined);
-  if(keptOffers.includes(undefined))run.shop.offers=shopOffers(run.seed,run.stage,refreshes,keptOffers);
+  const keptOffers=keepUnlockedShopOffers(run.stage,offers);
+  if(!keptOffers.includes(undefined))return;
+  if(run.shop.freeze){
+    const slots=frozenShopSlots(run).filter(index=>keptOffers[index]);
+    if(slots.length)run.shop.freeze.slots=slots;
+    else delete run.shop.freeze;
+  }
+  run.shop.offers=shopOffers(run.seed,run.stage,refreshes,keptOffers);
 }
 
-export function createShop(seed:number,stage:number,roster:UnitInstance[]=[],keptOffers:readonly (Offer|undefined)[]=[]):ShopState{
+export function createShop(seed:number,stage:number,roster:UnitInstance[]=[],carriedOffers:readonly (Offer|undefined)[]=[]):ShopState{
+  const keptOffers=keepUnlockedShopOffers(stage,carriedOffers);
   const slots=keptOffers.flatMap((offer,index)=>offer?[index]:[]);
   return {
     offers:shopOffers(seed,stage,0,keptOffers),refreshes:0,paidSpins:0,openingSpells:[],
@@ -542,10 +553,8 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
         if(next)evolutions.push(evolveOrc(spin,unit,next));
       }
       if(!evolutions.length)break;
-      const gold=evolutions.length*WARLOCK_EVOLUTION_GOLD;
-      run.gold+=gold;
       const text=evolutions.map(evolution=>evolution.text).join(' · ');
-      recordEffect(spin,prefix+name(source)+' · '+text+' · 金币 +'+gold+'。',
+      recordEffect(spin,prefix+name(source)+' · '+text+'。',
         [source.id,...evolutions.flatMap(evolution=>evolution.focus)],evolutions.flatMap(evolution=>evolution.buffed),source.id);
       break;
     }
