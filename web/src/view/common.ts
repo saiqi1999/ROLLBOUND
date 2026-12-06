@@ -13,13 +13,9 @@ export function art(kind:Kind,cls='',animate=true){
   const portrait=animate&&!reducedMotion.matches?kind+'-portrait':kind;
   return '<img class="sprite '+cls+'" src="'+base+'art/'+portrait+'.png" alt="">';
 }
-const circleTints:Partial<Record<SpellKind,string>>={
-  recruit:'',summonSkeletons:'spell-circle-gray',summonOrc:'spell-circle-green',
-};
 export function spellArt(kind:SpellKind,cls=''){
-  const tint=circleTints[kind];
-  const src=base+(tint!==undefined?'art/spell-recruit.png':'spells/'+kind+'.png');
-  return '<img class="sprite '+cls+(tint?' '+tint:'')+'" src="'+src+'" alt="">';
+  const modifier=kind==='demonPact'?' demon-pact-art':'';
+  return '<img class="sprite '+cls+modifier+'" src="'+base+'spells/'+kind+'.png" alt="">';
 }
 export const tagArt=(tag:TagId,cls='')=>tag==='corner'?
   '<i class="tag-icon corner-icon '+cls+'" aria-hidden="true"></i>':

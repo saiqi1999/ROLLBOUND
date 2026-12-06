@@ -1,7 +1,7 @@
 import {scaledHealth,statGain} from '../health.ts';
 import {
   BONE_ATTACK_GAIN,DEMON_ARCHER_PACT_ATTACK,DEMON_IMP_GAIN,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
-  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELLBAT_PACT_COUNT,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
@@ -145,12 +145,15 @@ export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0){
 }
 
 function grantRecruitRewards(run:Run,recruited:UnitInstance){
-  if(recruited.kind==='hellbat')addDemonPacts(run,HELLBAT_PACT_COUNT);
-  if(!hasRace(recruited.kind,'orc'))return;
+  const demon=hasRace(recruited.kind,'demon');
+  const orc=hasRace(recruited.kind,'orc');
+  if(!demon&&!orc)return;
   for(const unit of run.roster){
-    if(unit===recruited||unit.kind!=='werewolf')continue;
-    grantGrowth(unit,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
-    run.gold+=WEREWOLF_RECRUIT_GOLD;
+    if(demon&&unit.kind==='hellbat')addSpell(run,'demonPact');
+    if(orc&&unit.kind==='werewolf'&&unit!==recruited){
+      grantGrowth(unit,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
+      run.gold+=WEREWOLF_RECRUIT_GOLD;
+    }
   }
 }
 
@@ -164,16 +167,6 @@ function addSpell(run:Run,kind:SpellKind){
   const id='spell-'+run.nextId++;
   const spell:SpellInstance=kind==='demonPact'?{id,kind,strength:DEMON_PACT_INITIAL_STRENGTH}:{id,kind};
   run.spells.push(spell);
-}
-
-function addDemonPacts(run:Run,count:number){
-  for(let index=0;index<count;index++)addSpell(run,'demonPact');
-}
-
-export function applyShopEndUnitEffects(run:Run){
-  for(const unit of run.roster){
-    if(unit.kind==='hellhound')addSpell(run,'demonPact');
-  }
 }
 
 export function buy(run:Run,index:number,preferredSlot?:number){
@@ -604,6 +597,12 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       }
       break;
     }
+    case 'hellhound':
+      if(positions.some(position=>board[position]===null)&&takeLinkActivation(spin,source,'hellhound',extra)){
+        addSpell(run,'demonPact');
+        announce('相邻有空格，获得 1 张恶魔契约。',[]);
+      }
+      break;
     case 'demonImp':{
       if(positions.some(position=>board[position]===null)||
         !grantLinkGrowth(spin,source,'demonImp',{attack:DEMON_IMP_GAIN,health:DEMON_IMP_GAIN},extra))break;

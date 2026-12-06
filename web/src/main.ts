@@ -512,7 +512,9 @@ function buyFromHand(index:number,slot?:number){
     shopNotice(offer.title+'已加入轮盘的待抽取法术。');
     return;
   }
-  const bonusSpells=hasRace(offer.kinds[0],'human')?run.spells.length-priorSpells:0;
+  const newSpells=run.spells.slice(priorSpells);
+  const bonusSpells=hasRace(offer.kinds[0],'human')?newSpells.filter(spell=>spell.kind==='surge').length:0;
+  const pacts=newSpells.filter(spell=>spell.kind==='demonPact').length;
   const recruits=run.roster.slice(priorCount);
   const onWheel=recruits.filter(unit=>run.shop.board.some(slot=>slot?.id===unit.id)).length;
   const placement=onWheel===recruits.length?'已上盘':onWheel===0?'轮盘已满，已加入阵容':
@@ -525,8 +527,8 @@ function buyFromHand(index:number,slot?:number){
     return count>0?[magicTags[tag].name+'标签'+(count>1?' ×'+count:'')]:[];
   });
   const extras=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
-    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:
-    kind==='hellbat'?'，获得'+spells.demonPact.name+' ×'+(run.spells.length-priorSpells):'')+
+    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:'')+
+    (pacts?'，获得'+spells.demonPact.name+' ×'+pacts:'')+
     (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'')+
     (rewardTags.length?'，获得'+rewardTags.join('、'):'');
   shopNotice('已招募 '+offer.title+extras+' · '+placement+growth+'。');

@@ -25,7 +25,6 @@ export const WEREBEAR_PURCHASE_MAX_GRADE=2;
 export const FLAME_GOLEM_STAT_PERCENT=50;
 export const DEMON_PACT_INITIAL_STRENGTH=1;
 export const DEMON_PACT_GAIN=2;
-export const HELLBAT_PACT_COUNT=2;
 export const DEMON_ARCHER_PACT_ATTACK=6;
 export const DEMON_IMP_GAIN=3;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
@@ -83,9 +82,9 @@ export const units = {
   felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:
     activation('消灭相邻友方亡灵并触发其死亡效果。自身永久获得它们在激活时的攻击和生命。回合结束时，从本回合被邪能骑士消灭的棋子中，按生命从高到低复制最多 '+FEL_KNIGHT_RETURN_LIMIT+' 名加入战队。') },
   hellbat: { name:'地狱蝙蝠', race:'demon', hp:4, atk:1, text:
-    activation('获得 '+HELLBAT_PACT_COUNT+' 张恶魔契约。','招募时') },
+    activation('获得 1 张恶魔契约。','招募恶魔时') },
   hellhound: { name:'地狱犬', race:'demon', hp:8, atk:3, text:
-    activation('获得 1 张恶魔契约。','回合结束时') },
+    activation('相邻有空格时，获得 1 张恶魔契约。') },
   demonArcher: { name:'弓箭小鬼', race:'demon', hp:5, atk:2, text:
     activation('自身额外永久获得 +'+DEMON_ARCHER_PACT_ATTACK+' 攻击。','吸收恶魔契约时') },
   demonImp: { name:'小恶魔', race:'demon', hp:5, atk:2, text:
