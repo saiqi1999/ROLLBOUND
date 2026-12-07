@@ -3,7 +3,7 @@ import {expeditionProgress} from './expedition.ts';
 import {createBattle} from './battle/resolve.ts';
 import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
 import type {PendingRecruit,ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
-import {createShop,joinPendingRecruits,offersForNextShop} from './shop/rules.ts';
+import {createShop,joinPendingRecruits,offersForNextShop,strengthenDemonPacts} from './shop/rules.ts';
 import {applyShopEndTags} from './shop/tags.ts';
 import {addTag,type TagInventory} from './magic-tags.ts';
 import {COMBAT_TICK_MS} from './timing.ts';
@@ -20,6 +20,7 @@ export type Run = {
   version:typeof RUN_SAVE_VERSION;seed:number;stage:number;gold:number;nextId:number;
   lineupRunId?:string;
   playtest?:PlaytestProgress;
+  demonPactStrength?:number;
   mirrors?:MirrorBundle;
   roster:UnitInstance[];pendingRecruits:PendingRecruit[];spells:SpellInstance[];spellCasts:number;shop:ShopState;tagInventory:TagInventory;
   phase:'shop'|'battle'|'result'|'end';battle:Battle|null;
@@ -81,6 +82,7 @@ function finishBattle(run:Run,battle:Battle,outcome:Outcome){
   }
   run.results.push(outcome);
   for(const tag of battle.tagRewards??[])addTag(run.tagInventory,tag);
+  if(battle.pactStrengthReward)strengthenDemonPacts(run,battle.pactStrengthReward);
   if(earnedRemovalMarker(run.stage,outcome))addTag(run.tagInventory,'remove');
   run.phase='result';
 }

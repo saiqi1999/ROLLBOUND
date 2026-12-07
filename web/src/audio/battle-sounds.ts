@@ -8,14 +8,16 @@ type Hit={sound:HitSound;damage:number};
 type Cue={sound:EffectSound;gain:number;rate?:number};
 
 const unitHits:Record<Kind,HitSound>={
-  soldier:'hitClash',swordsman:'hitClash',lancer:'hitClash',axeman:'hitClash',templar:'hitClash',
+  soldier:'hitClash',swordsman:'hitClash',lancer:'hitClash',axeman:'hitClash',templar:'hitClash',tridentGuard:'hitClash',
   page:'hitClash',armoredSkeleton:'hitClash',greatswordSkeleton:'hitClash',
   orc:'hitClash',armoredOrc:'hitClash',orcRider:'hitClash',eliteOrc:'hitClash',
   guard:'hitImpact',tauren:'hitImpact',slime:'hitImpact',bat:'hitImpact',
+  hammerPunisher:'hitImpact',hellSlime:'hitImpact',flailBearer:'hitImpact',
   werewolf:'hitImpact',werebear:'hitImpact',flameGolem:'hitImpact',hellbat:'hitImpact',hellhound:'hitImpact',
   archer:'hitArrow',bone:'hitArrow',demonArcher:'hitArrow',
   wizard:'hitMagic',medic:'hitMagic',king:'hitMagic',
   warlock:'hitFel',felSquire:'hitFel',felGuard:'hitFel',felKnight:'hitFel',demonImp:'hitFel',
+  succubusReaper:'hitFel',twinbladeLord:'hitFel',bloodMouth:'hitFel',
 };
 const crowdGains=[.86,.52,.41];
 const overlappingArrowRates=[1,.965,1.035];

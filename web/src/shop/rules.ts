@@ -1,9 +1,9 @@
 import {scaledHealth,statGain} from '../health.ts';
 import {
-  BONE_ATTACK_GAIN,DEMON_ARCHER_PACT_ATTACK,DEMON_IMP_GAIN,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
-  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  BONE_ATTACK_GAIN,DEMON_ARCHER_SPELL_ATTACK,DEMON_IMP_GAIN,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
+  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
-  WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
+  TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
@@ -185,8 +185,27 @@ function recruitForShop(run:Run,kind:Kind,attack=0,health=0){
 
 function addSpell(run:Run,kind:SpellKind){
   const id='spell-'+run.nextId++;
-  const spell:SpellInstance=kind==='demonPact'?{id,kind,strength:DEMON_PACT_INITIAL_STRENGTH}:{id,kind};
+  const spell:SpellInstance=kind==='demonPact'?{id,kind,strength:run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH}:{id,kind};
   run.spells.push(spell);
+}
+
+function addDemonPacts(run:Run,count:number){
+  for(let index=0;index<count;index++)addSpell(run,'demonPact');
+}
+
+export function strengthenDemonPacts(run:Run,amount:number,board=run.shop.board){
+  run.demonPactStrength=(run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH)+amount;
+  run.spells=run.spells.map(spell=>spell.kind==='demonPact'?{...spell,strength:spell.strength+amount}:spell);
+  for(const [index,slot] of board.entries()){
+    if(slot?.kind==='demonPact')board[index]={...slot,strength:slot.strength+amount};
+  }
+}
+
+export function rewardHellSlimeRemoval(run:Run){
+  strengthenDemonPacts(run,HELL_SLIME_PACT_STRENGTH);
+  const previousSpells=run.spells.length;
+  addDemonPacts(run,HELL_SLIME_PACT_COUNT);
+  placeSpellPreviews(run.shop.board,run.spells.slice(previousSpells),previewRandom(run.seed,run.stage,run.nextId));
 }
 
 export function buy(run:Run,index:number,preferredSlot?:number){
@@ -439,21 +458,38 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
     }
     case 'demonPact':{
       const neighbors=onBoard(spin,neighborSlots(index));
-      const target=neighbors.find(unit=>hasRace(unit.kind,'demon'))??neighbors[0];
-      if(!target){
+      if(!neighbors.length){
         recordEffect(spin,spells.demonPact.name+' · 周围无棋子，保留到下次抽取。',focus,[],slot.id);
         return;
       }
+      const targets=run.roster.some(unit=>unit.kind==='twinbladeLord')?neighbors:
+        [neighbors.find(unit=>hasRace(unit.kind,'demon'))??neighbors[0]];
       const gain=slot.strength*DEMON_PACT_GAIN;
-      const extraAttack=target.kind==='demonArcher'?DEMON_ARCHER_PACT_ATTACK:0;
-      grantGrowth(target,{attack:gain+extraAttack,health:gain});
-      description='强度 '+slot.strength+' · '+name(target)+'永久获得 '+statGain(gain,gain)+
-        (extraAttack?'，额外 +'+extraAttack+' 攻击。':'。');
-      buffed.push(target.id);
+      for(const target of targets)grantGrowth(target,{attack:gain,health:gain});
+      description='强度 '+slot.strength+' · '+targets.map(name).join('、')+'永久获得 '+statGain(gain,gain)+'。';
+      buffed.push(...targets.map(unit=>unit.id));
       break;
     }
   }
   run.spellCasts++;
+  let tridentGuards=0,archers=0,pactGold=0;
+  for(const unit of run.roster){
+    if(unit.kind==='tridentGuard'){
+      grantGrowth(unit,{attack:TRIDENT_GUARD_SPELL_GAIN,health:TRIDENT_GUARD_SPELL_GAIN});
+      buffed.push(unit.id);
+      tridentGuards++;
+    }else if(unit.kind==='demonArcher'){
+      grantGrowth(unit,{attack:DEMON_ARCHER_SPELL_ATTACK});
+      buffed.push(unit.id);
+      archers++;
+    }else if(slot.kind==='demonPact'&&unit.kind==='succubusReaper')pactGold++;
+  }
+  if(tridentGuards)description+=' '+tridentGuards+' 名持叉侍卫各永久获得 '+statGain(TRIDENT_GUARD_SPELL_GAIN,TRIDENT_GUARD_SPELL_GAIN)+'。';
+  if(archers)description+=' '+archers+' 名弓箭小鬼各永久获得 +'+DEMON_ARCHER_SPELL_ATTACK+' 攻击。';
+  if(pactGold){
+    run.gold+=pactGold;
+    description+=' 魅魔收割者使你获得 '+pactGold+' 金币。';
+  }
   run.spells=run.spells.filter(spell=>spell.id!==slot.id);
   recordEffect(spin,spells[slot.kind].name+' · '+description,[...focus,...buffed],buffed,slot.id);
 }
@@ -480,6 +516,10 @@ function triggerShopDeath(spin:Spin,source:UnitInstance){
       const tag=pick(tagIds,spin.random);
       addTag(spin.run.tagInventory,tag);
       descriptions.push('获得'+magicTags[tag].name+'标签');
+    },
+    strengthenPacts(amount){
+      strengthenDemonPacts(spin.run,amount,spin.board);
+      descriptions.push('恶魔契约强度 +'+amount);
     },
   });
   if(descriptions.length)return {buffed,text:descriptions.join(' · ')};
@@ -623,6 +663,13 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
         announce('相邻有空格，获得 1 张恶魔契约。',[]);
       }
       break;
+    case 'flailBearer':{
+      const demons=neighbors.filter(unit=>hasRace(unit.kind,'demon'));
+      if(!demons.length||!takeLinkActivation(spin,source,'flailBearer',extra))break;
+      addDemonPacts(run,demons.length);
+      announce('获得 '+demons.length+' 张恶魔契约。',demons);
+      break;
+    }
     case 'demonImp':{
       if(positions.some(position=>board[position]===null)||
         !grantLinkGrowth(spin,source,'demonImp',{attack:DEMON_IMP_GAIN,health:DEMON_IMP_GAIN},extra))break;

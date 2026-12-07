@@ -9,7 +9,8 @@ const oldCornerTags=['topLeft','topRight','bottomLeft','bottomRight'] as const;
 const oldCornerTagIds:ReadonlySet<string>=new Set(oldCornerTags);
 
 export const GROWTH_TAG_GAIN=5;
-export const TEAM_TAG_HEALTH_DIVISOR=10;
+const TEAM_TAG_HEALTH_PERCENT=5;
+export const TEAM_TAG_HEALTH_DIVISOR=100/TEAM_TAG_HEALTH_PERCENT;
 export const MIDAS_GOLD_GAIN=5;
 
 export const magicTags={
@@ -22,7 +23,7 @@ export const magicTags={
   lifesteal:{name:'吸血',price:4,grade:2,text:'攻击命中时，恢复等同于伤害的生命，包含超杀。'},
   shield:{name:'护盾',price:5,grade:3,text:'攻击命中时，获得等同于伤害的护盾，包含超杀。'},
   growth:{name:'成长',price:3,grade:2,text:'每次商店结束时，永久获得 '+statGain(GROWTH_TAG_GAIN,GROWTH_TAG_GAIN)+'。'},
-  team:{name:'团队',price:5,grade:3,text:'死亡效果使其他友方按自身每 '+scaledHealth(TEAM_TAG_HEALTH_DIVISOR)+' 点最大生命获得 +1 攻、+'+HEALTH_MULTIPLIER+' 生命，段数向下取整。商店中同盘友方永久获得，战斗中在场友方仅本场获得。'},
+  team:{name:'团队',price:5,grade:4,text:'死亡效果按自身最大生命的 '+TEAM_TAG_HEALTH_PERCENT+'% 提供增益。每 '+scaledHealth(TEAM_TAG_HEALTH_DIVISOR)+' 点最大生命使其他友方获得 +1 攻、+'+HEALTH_MULTIPLIER+' 生命，段数向下取整。商店中同盘友方永久获得，战斗中在场友方仅本场获得。'},
   poisonBurst:{name:'毒爆',price:4,grade:2,text:'每场战斗首次攻击时，自身与攻击目标同时阵亡。'},
   midas:{name:'点金',price:1,grade:3,text:'将一个友方棋子移出队伍，获得 '+MIDAS_GOLD_GAIN+' 金币。'},
 } as const;

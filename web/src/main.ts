@@ -540,6 +540,8 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   if(!run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===id))return;
   const unit=run.roster.find(unit=>unit.id===id);
   if(!unit)return;
+  const previousSpells=run.spells.length;
+  const previousStrength=run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH;
   const result=offerIndex===undefined?applyMagicTag(run,unit.id,tag):buyAndApplyMagicTag(run,offerIndex,unit.id);
   if(!result.ok){
     if(result.reason==='alreadyApplied')shopNotice(units[unit.kind].name+'已经贴有这枚标签。');
@@ -554,7 +556,10 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   const message=result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
     (unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
     name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');
-  shopNotice(offerIndex===undefined?message:'已扣 '+run.shop.offers[offerIndex].price+' 金。'+message);
+  const pacts=run.spells.length-previousSpells;
+  const strength=(run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH)-previousStrength;
+  const reward=(pacts?'获得 '+pacts+' 张恶魔契约。':'')+(strength?'恶魔契约强度 +'+strength+'。':'');
+  shopNotice((offerIndex===undefined?'':'已扣 '+run.shop.offers[offerIndex].price+' 金。')+message+reward);
 }
 
 app.addEventListener('click',event=>{

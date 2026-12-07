@@ -27,8 +27,10 @@ export function battleRewards(run:Run){
   const rewards=new Map<TagId,number>();
   for(const tag of run.battle?.tagRewards??[])rewards.set(tag,(rewards.get(tag)??0)+1);
   if(earnedRemovalMarker(run.stage,run.results.at(-1)))rewards.set('remove',(rewards.get('remove')??0)+1);
-  return rewards.size?'<p class="tag-reward">获得 '+[...rewards].map(([tag,count])=>
-    magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）').join(' · ')+'</p>':'';
+  const prizes=[...rewards].map(([tag,count])=>
+    '获得 '+magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）');
+  if(run.battle?.pactStrengthReward)prizes.push('恶魔契约强度 +'+run.battle.pactStrengthReward);
+  return prizes.length?'<p class="tag-reward">'+prizes.join(' · ')+'</p>':'';
 }
 
 type LineupPiece={kind:Kind;attack:number;health:number;tag?:AppliedTag;note?:string};

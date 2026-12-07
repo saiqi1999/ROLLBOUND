@@ -147,7 +147,8 @@ function paintLinkChanges(host:HTMLElement,before:ShopFrame,after:ShopFrame,buff
     const previous=before.board[index],next=after.board[index];
     const oldStats=previous?.type==='unit'?before.stats[previous.id]:undefined;
     const stats=next?.type==='unit'?after.stats[next.id]:undefined;
-    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag){
+    const strengthChanged=previous?.kind==='demonPact'&&next?.kind==='demonPact'&&previous.strength!==next.strength;
+    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag||strengthChanged){
       container.innerHTML=symbol(next,after.stats);
     }else if(next&&stats&&!buffed?.has(next.id)&&(oldStats?.attack!==stats.attack||oldStats?.health!==stats.health)){
       updateStats(container.firstElementChild as HTMLElement,stats);
