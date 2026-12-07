@@ -46,6 +46,8 @@
   background: var(--panel);
 }
 .wheel-board {
+  --wheel-stat-font-size: clamp(.83rem, 3.6vw, 1.155rem);
+  --wheel-stat-line-height: 1.2;
   position: absolute;
   inset: 0;
   display: grid;
@@ -79,6 +81,12 @@
 .cell:focus-visible { outline-offset: -2px; }
 .cell.empty::before { content: ''; width: 8px; height: 4px; background: var(--edge); }
 .cell .sprite { width: 90%; height: 96%; min-height: 0; object-position: center bottom; }
+.cell.spell { container-type: inline-size; }
+.cell.spell > .sprite {
+  /* Match the portrait area above a row with one attack digit and two health digits. */
+  --stat-size: min(var(--wheel-stat-font-size), calc((100cqi - 7px) / 3.88));
+  height: calc((100% - var(--stat-size) * var(--wheel-stat-line-height)) * .9);
+}
 .cell.unit { grid-template-rows: minmax(0, 1fr) auto; }
 .wheel-portrait {
   width: 100%;
@@ -115,7 +123,7 @@
   gap: 0 .35em;
   max-width: 100%;
   color: var(--ink);
-  font: 750 min(clamp(.83rem, 3.6vw, 1.155rem), calc((100cqi - 7px) / var(--stat-width)))/1.2 "DejaVu Sans Mono", monospace;
+  font: 750 min(var(--wheel-stat-font-size), calc((100cqi - 7px) / var(--stat-width)))/var(--wheel-stat-line-height) "DejaVu Sans Mono", monospace;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
