@@ -15,7 +15,7 @@ import {
   grantGrowth,unitStats,wheelFrame,type ShopEvent,type ShopSlot,type ShopState,
   type PendingRecruit,type SpellInstance,type UnitGrowth,type UnitInstance,
 } from './model.ts';
-import {drawPaidShopBoard,drawShopBoard,neighborSlots,randomOpenSlot,unitSlot} from './wheel.ts';
+import {drawPaidShopBoard,drawShopBoard,neighborSlots,randomOpenSlot,spellSlot,unitSlot} from './wheel.ts';
 
 function shelfRandom(seed:number,stage:number,refreshes:number){
   return {rng:(seed^Math.imul(stage+1,0x9e3779b1)^Math.imul(refreshes+1,0x85ebca6b))>>>0};
@@ -23,6 +23,21 @@ function shelfRandom(seed:number,stage:number,refreshes:number){
 
 function previewRandom(seed:number,stage:number,salt=0){
   return {rng:(seed^Math.imul(stage+1,0x343fd)^Math.imul(salt+1,0x65941))>>>0};
+}
+
+function placePreview(board:ShopSlot[],symbol:NonNullable<ShopSlot>,random:RandomState,preferredSlot?:number){
+  const open=preferredSlot!==undefined&&board[preferredSlot]===null?preferredSlot:randomOpenSlot(board,random);
+  if(open===undefined)return false;
+  board[open]=symbol;
+  return true;
+}
+
+function placeSpellPreviews(board:ShopSlot[],spells:SpellInstance[],random:RandomState,preferredSlot?:number){
+  for(const spell of spells){
+    if(board.some(slot=>slot?.id===spell.id))continue;
+    if(!placePreview(board,spellSlot(spell),random,preferredSlot))break;
+    preferredSlot=undefined;
+  }
 }
 
 const grades=[1,2,3,4] as const;
@@ -99,13 +114,18 @@ export function updateSavedShopOffers(run:Run){
   run.shop.offers=shopOffers(run.seed,run.stage,refreshes,keptOffers);
 }
 
-export function createShop(seed:number,stage:number,roster:UnitInstance[]=[],carriedOffers:readonly (Offer|undefined)[]=[]):ShopState{
+export function createShop(
+  seed:number,stage:number,roster:UnitInstance[]=[],carriedOffers:readonly (Offer|undefined)[]=[],spells:SpellInstance[]=[],
+):ShopState{
   const keptOffers=keepUnlockedShopOffers(stage,carriedOffers);
   const slots=keptOffers.flatMap((offer,index)=>offer?[index]:[]);
+  const random=previewRandom(seed,stage);
+  const board=drawShopBoard(roster,[],random);
+  placeSpellPreviews(board,spells,random);
   return {
     offers:shopOffers(seed,stage,0,keptOffers),refreshes:0,paidSpins:0,openingSpells:[],
     ...(slots.length?{freeze:{throughStage:stage,slots}}:{}),
-    board:drawShopBoard(roster,[],previewRandom(seed,stage)),lastSpin:null,
+    board,lastSpin:null,
   };
 }
 
@@ -172,6 +192,8 @@ function addSpell(run:Run,kind:SpellKind){
 export function buy(run:Run,index:number,preferredSlot?:number){
   const offer=run.shop.offers[index];
   if(run.phase!=='shop'||!offer||offer.sold||run.gold<offer.price)return false;
+  const previousSpells=run.spells.length;
+  const board=run.shop.board;
   run.gold-=offer.price;
   offer.sold=true;
   if(offer.type==='tag')addTag(run.tagInventory,offer.tag);
@@ -186,13 +208,9 @@ export function buy(run:Run,index:number,preferredSlot?:number){
     }
     const recruits=offer.kinds.map(kind=>recruitForShop(run,kind));
     if(kind==='guard')recruits.push(recruitForShop(run,kind));
-    const board=run.shop.board;
     const random=previewRandom(run.seed,run.stage,run.nextId);
     for(const [index,unit] of recruits.entries()){
-      const open=index===0&&preferredSlot!==undefined&&board[preferredSlot]===null?
-        preferredSlot:randomOpenSlot(board,random);
-      if(open===undefined)break;
-      board[open]=unitSlot(unit);
+      if(!placePreview(board,unitSlot(unit),random,index===0?preferredSlot:undefined))break;
     }
     if(hasRace(kind,'human')){
       for(const unit of run.roster){
@@ -205,6 +223,8 @@ export function buy(run:Run,index:number,preferredSlot?:number){
       addSpell(run,pick(shopSpellKinds,rewardRandom));
     }
   }
+  placeSpellPreviews(board,run.spells.slice(previousSpells),previewRandom(run.seed,run.stage,run.nextId),
+    offer.type==='spell'?preferredSlot:undefined);
   return true;
 }
 
@@ -681,6 +701,7 @@ function resolveEvolutions(spin:Spin){
 
 export function resolveSpin(run:Run){
   if(!canSpin(run))return;
+  const previousSpells=new Set(run.spells.map(spell=>spell.id));
   run.gold-=spinCost(run.shop.paidSpins);
   const waiting=joinPendingRecruits(run);
   const seed=(run.seed^Math.imul(run.stage+1,0xb4b82e39)^Math.imul(++run.shop.paidSpins,0x7f4a7c15))>>>0;
@@ -702,6 +723,8 @@ export function resolveSpin(run:Run){
     resolvePendingLinks(spin);
     resolveEvolutions(spin);
   }while(spin.pending.size);
+  // Add newly earned scrolls to the preview once the current links have resolved.
+  placeSpellPreviews(board,run.spells.filter(spell=>!previousSpells.has(spell.id)),previewRandom(run.seed,run.stage,run.nextId));
   const settled=wheelFrame(board,run.roster);
   const result={
     drawn:drawn.board,drawnStats:drawn.stats,settled:settled.board,settledStats:settled.stats,events:spin.events,
