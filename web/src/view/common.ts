@@ -14,8 +14,7 @@ export function art(kind:Kind,cls='',animate=true){
   return '<img class="sprite '+cls+'" src="'+base+'art/'+portrait+'.png" alt="">';
 }
 export function spellArt(kind:SpellKind,cls=''){
-  const modifier=kind==='demonPact'?' demon-pact-art':'';
-  return '<img class="sprite '+cls+modifier+'" src="'+base+'spells/'+kind+'.png" alt="">';
+  return '<img class="sprite '+cls+'" src="'+base+'spells/'+kind+'.png" alt="">';
 }
 export const tagArt=(tag:TagId,cls='')=>tag==='corner'?
   '<i class="tag-icon corner-icon '+cls+'" aria-hidden="true"></i>':
