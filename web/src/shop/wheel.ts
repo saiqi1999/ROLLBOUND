@@ -5,6 +5,7 @@ import type {ShopSlot,SpellInstance,UnitInstance} from './model.ts';
 export const WHEEL_WIDTH=4;
 export const WHEEL_SIZE=WHEEL_WIDTH**2;
 export const unitSlot=({id,kind}:UnitInstance)=>({type:'unit' as const,id,kind});
+export const spellSlot=(spell:SpellInstance)=>({...spell,type:'spell' as const});
 
 export function randomOpenSlot(board:ShopSlot[],random:RandomState){
   const open=[...board.keys()].filter(index=>board[index]===null);
@@ -26,7 +27,7 @@ export function neighborSlots(index:number){
 function symbolPool(roster:UnitInstance[],spells:SpellInstance[]):ShopSlot[]{
   return [
     ...roster.map(unitSlot),
-    ...spells.map(spell=>({...spell,type:'spell' as const})),
+    ...spells.map(spellSlot),
   ];
 }
 

@@ -161,6 +161,7 @@ test('each hellbat gains a pact when a demon is recruited, including its own rec
     assert.ok(buy(run,slot));
     assert.equal(run.spells.length,count);
     assert.ok(run.spells.every(spell=>spell.kind==='demonPact'&&spell.strength===1));
+    assert.ok(run.spells.every(spell=>run.shop.board.some(slot=>slot?.id===spell.id)));
   }
 });
 
@@ -176,6 +177,20 @@ test('hellhounds gain a pact when a neighboring wheel slot is open',()=>{
   });
   assert.ok(blocked.roll.drawn.includes(null));
   assert.equal(blocked.run.spells.length,0);
+});
+
+test('a pact created during a spin fills the remaining vacancy after links resolve',()=>{
+  const {run,roster:[,imp],spells:[surge],roll}=sampleSpin(
+    ['hellhound','demonImp',...Array(13).fill('werebear')],['surge'],
+    (near,[hound,imp],[surge])=>near(hound,surge)&&near(imp,surge),
+  );
+  const [pact]=run.spells;
+  assert.ok(pact?.kind==='demonPact');
+  assert.equal(run.spellCasts,1);
+  assert.ok(roll.events.every(event=>event.source!==imp.id));
+  const open=roll.drawn.findIndex(slot=>slot?.id===surge.id);
+  assert.deepEqual(roll.settled[open],{...pact,type:'spell'});
+  assert.deepEqual(run.shop.board,roll.settled);
 });
 
 test('a four-by-four draw contains distinct symbols and includes diagonal neighbors',()=>{
@@ -359,7 +374,8 @@ test('buying a necromancer creates distinct units, and a bat grants a determinis
     assert.deepEqual(candidate.roster.map(unit=>unit.kind),['king','page','page','bat']);
     assert.equal(new Set(candidate.roster.map(unit=>unit.id)).size,4);
     assert.equal(candidate.spells.length,1);
-    assert.equal(candidate.shop.board.filter(Boolean).length,4);
+    assert.equal(candidate.shop.board.filter(slot=>slot?.type==='unit').length,4);
+    assert.deepEqual(candidate.shop.board.filter(slot=>slot?.type==='spell'),[{...candidate.spells[0],type:'spell'}]);
     assert.ok(candidate.roster.every(unit=>unit.gainedAttack===0&&unit.gainedHealth===0));
     assert.equal(candidate.shop.paidSpins,0);
   }
@@ -461,6 +477,43 @@ test('each axeman grants one magic surge per paid human purchase, including its 
   assert.equal(run.spells.length,0);
 });
 
+test('a purchased spell enters the chosen vacancy and releases on a later spin',t=>{
+  const run=newRun(43);
+  run.shop.offers=[spellOffer('surge'),spellOffer('fireball')];
+  assert.ok(buy(run,0,5));
+  const [surge]=run.spells;
+  assert.deepEqual(run.shop.board[5],{...surge,type:'spell'});
+  assert.ok(buy(run,1,5));
+  const fireball=run.spells[1];
+  assert.equal(run.shop.board[5].id,surge.id);
+  assert.ok(run.shop.board.some(slot=>slot?.id===fireball.id));
+  assert.equal(run.spellCasts,0);
+  assert.equal(run.shop.paidSpins,0);
+
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const saved=loadRun();
+  assert.deepEqual(saved.shop.board,run.shop.board);
+  assert.ok(resolveSpin(saved));
+  assert.equal(saved.spellCasts,2);
+  assert.equal(saved.spells.length,0);
+  assert.deepEqual(saved.shop.openingSpells,[fireball]);
+});
+
+test('uncast spells are visible in vacancies when the next shop opens',()=>{
+  const run=newRun(82);
+  const soldier=recruit(run,'soldier');
+  run.shop.offers=[spellOffer('surge')];
+  assert.ok(buy(run,0));
+  const [spell]=run.spells;
+  run.phase='result';
+  advance(run);
+  assert.ok(run.shop.board.some(slot=>slot?.id===soldier.id));
+  assert.equal(run.shop.board.filter(slot=>slot?.id===spell.id).length,1);
+  assert.deepEqual(run.spells,[spell]);
+  assert.equal(run.spellCasts,0);
+});
+
 test('entering a new shop shows the existing team and a full wheel keeps all its slots on purchase',()=>{
   const run=newRun(4);
   for(let i=0;i<16;i++)recruit(run,i===0?'king':'page');
@@ -470,10 +523,12 @@ test('entering a new shop shows the existing team and a full wheel keeps all its
   assert.ok(run.roster.every(unit=>run.shop.board.some(slot=>slot?.id===unit.id)));
   assert.equal(run.shop.lastSpin,null);
   const previous=structuredClone(run.shop.board);
-  run.shop.offers=[unitOffer('king')];
+  run.shop.offers=[unitOffer('king'),spellOffer('surge')];
   assert.ok(buy(run,0));
+  assert.ok(buy(run,1));
   assert.deepEqual(run.shop.board,previous);
   assert.equal(run.roster.length,19);
+  assert.deepEqual(run.spells.map(spell=>spell.kind),['surge']);
   assert.equal(run.shop.paidSpins,0);
   assert.equal(run.shop.lastSpin,null);
   assert.ok(startBattle(run));

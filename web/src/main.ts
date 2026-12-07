@@ -504,15 +504,16 @@ function buyFromHand(index:number,slot?:number){
   const priorGold=run.gold;
   if(!buy(run,index,slot))return;
   save();
-  if(kind)paintShopBoard(app,run);
+  paintShopBoard(app,run);
   paintShopControls(app,run);
   if(kind)playSound('place');
   playSound('spend');
+  const newSpells=run.spells.slice(priorSpells);
   if(offer.type==='spell'){
-    shopNotice(offer.title+'已加入轮盘的待抽取法术。');
+    const visible=run.shop.board.some(symbol=>symbol?.id===newSpells[0].id);
+    shopNotice(offer.title+(visible?'已上盘，摇中时释放。':'已加入待抽取法术，轮盘已满。'));
     return;
   }
-  const newSpells=run.spells.slice(priorSpells);
   const bonusSpells=hasRace(offer.kinds[0],'human')?newSpells.filter(spell=>spell.kind==='surge').length:0;
   const pacts=newSpells.filter(spell=>spell.kind==='demonPact').length;
   const recruits=run.roster.slice(priorCount);

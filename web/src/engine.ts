@@ -64,7 +64,7 @@ export function advance(run:Run){
   const keptOffers=offersForNextShop(run);
   run.stage++;
   run.gold+=encounters[run.stage].gold;
-  run.shop=createShop(run.seed,run.stage,run.roster,keptOffers);
+  run.shop=createShop(run.seed,run.stage,run.roster,keptOffers,run.spells);
   run.battle=null;
   run.history=[];
   run.log=[];
