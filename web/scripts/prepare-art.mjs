@@ -15,6 +15,8 @@ const names={
   greatswordSkeleton:'Greatsword Skeleton',eliteOrc:'Elite Orc',werebear:'Werebear',werewolf:'Werewolf',
   warlock:'Warlock',felSquire:'Black Knight_A',felGuard:'Black Knight_B',felKnight:'Black Knight_C',flameGolem:'Flame Golem',
   hellbat:'Hellbat',hellhound:'Hellhound',demonArcher:'Demon_B',demonImp:'Demon_A',
+  tridentGuard:'Demon_C',hammerPunisher:'Demon_D',hellSlime:'Lava Slime',
+  succubusReaper:'Demoness_A',flailBearer:'Demoness_B',twinbladeLord:'Demon_E',bloodMouth:'Blood Monster_B',
   tauren:'Minotaur',
 };
 const felUnits=new Set(['warlock','felSquire','felGuard','felKnight']);
@@ -110,12 +112,13 @@ function headRow(sheet,frameWidth){
 
 for(const [order,[id,name]] of Object.entries(names).entries()){
   manifest[id]={};
-  const flying=id==='bat'||id==='hellbat';
+  const flying=id==='bat'||id==='hellbat'||id==='bloodMouth';
   const idle=flying?'Flying':'Idle';
   const walk=flying?'Flying':['lancer','templar'].includes(id)?'Walk01':'Walk';
   const attack=id==='warlock'?'Attack02':['medic','bone'].includes(id)?'Attack':'Attack01';
   for(const [move,suffix] of Object.entries({idle,walk,attack,death:id==='king'?'DEATH':'Death'})){
-    const src=PNG.sync.read(await readFile(path.join(root,name,name+' with shadows',name+'_'+suffix+'.png')));
+    const directory=id==='bloodMouth'?name:name+' with shadows';
+    const src=PNG.sync.read(await readFile(path.join(root,name,directory,name+'_'+suffix+'.png')));
     if(src.height!==100||src.width%100)throw Error('Invalid sheet: '+name+' '+move);
     if(felUnits.has(id))applyFelPalette(src,id);
     const count=src.width/100, frame=80;

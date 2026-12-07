@@ -48,7 +48,7 @@ function enemyRoster(run:Run){
 
 function spellInventory(run:Run){
   const loaded=run.shop.openingSpells.length;
-  if(!run.spells.length&&!loaded)return '';
+  if(!run.spells.length&&!loaded&&!run.demonPactStrength)return '';
   const groups=new Map<string,{spell:SpellInstance;count:number}>();
   for(const spell of run.spells){
     const key=spell.kind==='demonPact'?spell.kind+':'+spell.strength:spell.kind;
@@ -62,7 +62,8 @@ function spellInventory(run:Run){
       (kind==='demonPact'?' data-spell-strength="'+spell.strength+'"':'')+'>'+spellArt(kind)+'<span>'+spells[kind].name+
       (kind==='demonPact'?'<small>强度 '+spell.strength+'</small>':'')+'</span><b>×'+count+'</b></button>';
   }).join('');
-  return '<div class="spell-inventory"><h4>法术</h4><div class="roster">'+cards+
+  const strength=run.demonPactStrength?' · 契约强度 '+run.demonPactStrength:'';
+  return '<div class="spell-inventory"><h4>法术'+strength+'</h4><div class="roster">'+cards+
     (loaded?'<span class="loaded-spell">'+spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
 }
 

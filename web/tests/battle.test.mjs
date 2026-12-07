@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {encounters,hasRace,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
 import {advance,canStartBattle,commitBattleWindow,newRun,RUN_SAVE_VERSION,simulateBattleWindow,startBattle} from '../src/engine.ts';
 import {EXPEDITION_MAX_ROUNDS,expeditionProgress} from '../src/expedition.ts';
-import {addTag,magicTags,tagCount,tagIds} from '../src/magic-tags.ts';
+import {addTag,magicTags,tagCount,tagIds,teamTagGain} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
 import {buy,frozenShopSlots,hasShopAction,recruit,refreshShop,resolveSpin,shopOffers,spinCost,toggleShopFreeze} from '../src/shop/rules.ts';
-import {applyMagicTag} from '../src/shop/tags.ts';
+import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
 import {drawShopBoard,neighborSlots} from '../src/shop/wheel.ts';
 
 function sampleSpin(kinds,spellKinds,condition,prepare=()=>{}){
@@ -15,7 +15,7 @@ function sampleSpin(kinds,spellKinds,condition,prepare=()=>{}){
     const run=newRun(seed);
     const roster=kinds.map(kind=>recruit(run,kind));
     prepare(roster);
-    const spells=spellKinds.map(kind=>({kind,id:'spell-'+run.nextId++}));
+    const spells=spellKinds.map(kind=>({kind,id:'spell-'+run.nextId++,...(kind==='demonPact'?{strength:1}:{})}));
     run.spells.push(...spells);
     const roll=resolveSpin(run);
     const nearby=(left,right)=>neighborSlots(roll.drawn.findIndex(slot=>slot?.id===left.id))
@@ -191,6 +191,120 @@ test('a pact created during a spin fills the remaining vacancy after links resol
   const open=roll.drawn.findIndex(slot=>slot?.id===surge.id);
   assert.deepEqual(roll.settled[open],{...pact,type:'spell'});
   assert.deepEqual(run.shop.board,roll.settled);
+});
+
+test('the trident guard and demon archer grow for every spell cast',()=>{
+  const {run,roster:[guard,archer]}=sampleSpin(
+    ['tridentGuard','demonArcher','succubusReaper'],['fireball','summonSkeletons'],()=>true,
+  );
+  assert.equal(run.spellCasts,2);
+  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[4,4]);
+  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[2,0]);
+  assert.equal(run.gold,19);
+});
+
+test('a pact prefers a demon and a reaper awards gold once per cast',()=>{
+  const {run,roster:[guard,archer]}=sampleSpin(
+    ['guard','demonArcher','succubusReaper'],['demonPact'],
+    (near,[guard,archer,reaper],[pact])=>near(guard,pact)&&near(archer,pact)&&!near(reaper,pact),
+  );
+  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[0,0]);
+  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[3,2]);
+  assert.equal(run.spellCasts,1);
+  assert.equal(run.gold,20);
+});
+
+test('the twinblade lord extends a pact to every neighbor',()=>{
+  const {run,roster:[guard,archer,,,,lord]}=sampleSpin(
+    ['guard','demonArcher','succubusReaper','succubusReaper','werebear','twinbladeLord'],['demonPact'],
+    (near,[guard,archer,,,,lord],[pact])=>near(guard,pact)&&near(archer,pact)&&!near(lord,pact),
+  );
+  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[2,2]);
+  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[3,2]);
+  assert.deepEqual([lord.gainedAttack,lord.gainedHealth],[0,0]);
+  assert.equal(run.spellCasts,1);
+  assert.equal(run.gold,21);
+});
+
+test('a pact with no neighbor has no cast rewards',()=>{
+  const {run,roster}=sampleSpin(
+    ['tridentGuard','demonArcher','succubusReaper','twinbladeLord'],['demonPact'],
+    (near,roster,[pact])=>roster.every(unit=>!near(unit,pact)),
+  );
+  assert.equal(run.spellCasts,0);
+  assert.equal(run.spells.length,1);
+  assert.equal(run.gold,19);
+  assert.ok(roster.every(unit=>!unit.gainedAttack&&!unit.gainedHealth));
+});
+
+test('the flail bearer adds one pact per adjacent demon',()=>{
+  const {run,roll}=sampleSpin(['flailBearer','tridentGuard','succubusReaper','guard'],[],
+    (near,[flail,...others])=>others.every(unit=>near(flail,unit)));
+  assert.equal(run.spells.length,2);
+  assert.ok(run.spells.every(spell=>spell.kind==='demonPact'&&spell.strength===1));
+  assert.equal(roll.settled.filter(slot=>slot?.kind==='demonPact').length,2);
+  assert.equal(run.spellCasts,0);
+});
+
+test('tagging the blood mouth and removing a hell slime strengthen held and future pacts',t=>{
+  const run=newRun(42);
+  run.stage=2;
+  run.shop.offers=[...['hellbat','bloodMouth','hellSlime','demonArcher'].map(unitOffer),tagOffer('growth')];
+  for(const index of [0,1,2])assert.ok(buy(run,index));
+  const [,mouth,slime]=run.roster;
+  const original=run.shop.board.find(slot=>slot?.kind==='demonPact');
+  assert.equal(original.strength,1);
+  addTag(run.tagInventory,'shield');
+  addTag(run.tagInventory,'shield');
+  assert.ok(applyMagicTag(run,mouth.id,'shield').ok);
+  assert.equal(applyMagicTag(run,mouth.id,'shield').ok,false);
+  assert.equal(run.demonPactStrength,2);
+  assert.ok(buyAndApplyMagicTag(run,4,mouth.id).ok);
+  assert.equal(run.demonPactStrength,3);
+
+  addTag(run.tagInventory,'remove');
+  assert.ok(applyMagicTag(run,slime.id,'remove').ok);
+  assert.ok(!run.roster.includes(slime));
+  assert.equal(run.demonPactStrength,5);
+  assert.equal(run.spells.length,6);
+  assert.ok(buy(run,3));
+  assert.equal(run.spells.length,7);
+  assert.ok(run.spells.every(spell=>spell.strength===5&&
+    run.shop.board.some(slot=>slot?.id===spell.id&&slot.strength===5)));
+  assert.equal(original.strength,1);
+
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  assert.equal(loadRun().demonPactStrength,5);
+  assert.deepEqual(loadRun().spells,run.spells);
+});
+
+test('the hammer punisher gives permanent pact strength from death effects and battle settlement',()=>{
+  const {run:shop}=sampleSpin(['medic','hammerPunisher'],[],
+    (near,[priest,hammer])=>near(priest,hammer));
+  assert.equal(shop.demonPactStrength,2);
+
+  const run=newRun(33);
+  const hammer=recruit(run,'hammerPunisher',-4,-8);
+  run.spells.push({id:'spell-'+run.nextId++,kind:'demonPact',strength:1});
+  assert.ok(startBattle(run));
+  let result;
+  while(run.phase==='battle'){
+    result=simulateBattleWindow(run.battle,{captureFrames:false});
+    assert.ok(commitBattleWindow(run,result));
+  }
+  assert.equal(run.battle.units.find(unit=>unit.id===hammer.id).hp,0);
+  assert.equal(run.battle.pactStrengthReward,1);
+  assert.equal(run.demonPactStrength,2);
+  assert.equal(run.spells[0].strength,2);
+  assert.equal(commitBattleWindow(run,result),false);
+  assert.equal(run.demonPactStrength,2);
+});
+
+test('the team tag is grade four and grants five percent before rounding',()=>{
+  assert.equal(magicTags.team.grade,4);
+  assert.match(magicTags.team.text,/5%/);
+  assert.deepEqual([19,20,39,40].map(teamTagGain),[0,1,1,2]);
 });
 
 test('a four-by-four draw contains distinct symbols and includes diagonal neighbors',()=>{
@@ -733,8 +847,8 @@ test('the priest activates the team tag without destroying its wearer',()=>{
   const [priest,skeleton,guard]=roster;
   assert.deepEqual(run.roster,roster);
   assert.deepEqual(run.pendingRecruits,[]);
-  assert.deepEqual([priest.gainedAttack,priest.gainedHealth],[2,2]);
-  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[2,2]);
+  assert.deepEqual([priest.gainedAttack,priest.gainedHealth],[1,1]);
+  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[1,1]);
   assert.equal(skeleton.gainedHealth,12);
 });
 
@@ -744,8 +858,8 @@ test('destruction triggers both the greatsword copy and the wearer’s team tag'
     ([,skeleton])=>Object.assign(skeleton,{tag:'team',gainedHealth:12}));
   const [king,skeleton,guard]=roster;
   assert.deepEqual(run.roster,[king,guard]);
-  assert.deepEqual([king.gainedAttack,king.gainedHealth],[5,5]);
-  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[2,2]);
+  assert.deepEqual([king.gainedAttack,king.gainedHealth],[4,4]);
+  assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[1,1]);
   assert.deepEqual(run.pendingRecruits.map(({kind,tag,gainedAttack,gainedHealth})=>[kind,tag,gainedAttack,gainedHealth]),
     [[skeleton.kind,'team',8,20]]);
 });

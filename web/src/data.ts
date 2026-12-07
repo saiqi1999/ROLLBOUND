@@ -25,7 +25,10 @@ export const WEREBEAR_PURCHASE_MAX_GRADE=2;
 export const FLAME_GOLEM_STAT_PERCENT=50;
 export const DEMON_PACT_INITIAL_STRENGTH=1;
 export const DEMON_PACT_GAIN=2;
-export const DEMON_ARCHER_PACT_ATTACK=6;
+export const DEMON_ARCHER_SPELL_ATTACK=1;
+export const TRIDENT_GUARD_SPELL_GAIN=2;
+export const HELL_SLIME_PACT_COUNT=3;
+export const HELL_SLIME_PACT_STRENGTH=2;
 export const DEMON_IMP_GAIN=3;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 const activation=(effect:string,trigger?:string)=>'【激活'+(trigger?'·'+trigger:'')+'】'+effect;
@@ -86,9 +89,23 @@ export const units = {
   hellhound: { name:'地狱犬', race:'demon', hp:8, atk:3, text:
     activation('相邻有空格时，获得 1 张恶魔契约。') },
   demonArcher: { name:'弓箭小鬼', race:'demon', hp:5, atk:2, text:
-    activation('自身额外永久获得 +'+DEMON_ARCHER_PACT_ATTACK+' 攻击。','吸收恶魔契约时') },
+    activation('自身永久获得 +'+DEMON_ARCHER_SPELL_ATTACK+' 攻击。','释放法术时') },
   demonImp: { name:'小恶魔', race:'demon', hp:5, atk:2, text:
     activation('相邻格均已占用时，获得 1 张恶魔契约，自身永久获得 '+statGain(DEMON_IMP_GAIN,DEMON_IMP_GAIN)+'。') },
+  tridentGuard: { name:'持叉侍卫', race:'demon', hp:8, atk:3, text:
+    activation('自身永久获得 '+statGain(TRIDENT_GUARD_SPELL_GAIN,TRIDENT_GUARD_SPELL_GAIN)+'。','释放法术时') },
+  hammerPunisher: { name:'重锤惩罚者', race:'demon', hp:9, atk:4, text:
+    activation('恶魔契约强度永久 +1。','死亡效果')+' 【阵亡时】恶魔契约强度永久 +1，战后结算。' },
+  hellSlime: { name:'地狱史莱姆', race:'demon', hp:6, atk:2, text:
+    activation('获得 '+HELL_SLIME_PACT_COUNT+' 张恶魔契约，契约强度永久 +'+HELL_SLIME_PACT_STRENGTH+'。','被移除时') },
+  succubusReaper: { name:'魅魔收割者', race:'demon', hp:7, atk:3, text:
+    activation('获得 1 金币。','释放恶魔契约时') },
+  flailBearer: { name:'链枷使者', race:'demon', hp:8, atk:3, text:
+    activation('每有一名相邻友方恶魔，获得 1 张恶魔契约。') },
+  twinbladeLord: { name:'双刀领主', race:'demon', hp:10, atk:5, text:
+    '【在队伍中】你的恶魔契约会对相邻所有友方棋子生效。' },
+  bloodMouth: { name:'浮空血口', race:'demon', hp:6, atk:3, text:
+    activation('恶魔契约强度永久 +1。','自身获得标签时') },
   flameGolem: { name:'熔岩傀儡', race:'demon', hp:7, atk:3, text:
     activation('从相邻友方中选出攻击×'+HEALTH_MULTIPLIER+'与生命之和最高的棋子（熔岩傀儡除外）。自身永久获得其 '+FLAME_GOLEM_STAT_PERCENT+'% 的攻击和生命，攻击向上取整，生命向上取整到 '+HEALTH_MULTIPLIER+' 的倍数。每摇最多一次。') },
 } as const satisfies Record<string,UnitDefinition>;
@@ -137,6 +154,13 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   hellhound:{price:4,grade:2},
   demonArcher:{price:4,grade:2},
   demonImp:{price:3,grade:1},
+  tridentGuard:{price:4,grade:2},
+  hammerPunisher:{price:5,grade:3},
+  hellSlime:{price:4,grade:3},
+  succubusReaper:{price:5,grade:3},
+  flailBearer:{price:5,grade:3},
+  twinbladeLord:{price:8,grade:4},
+  bloodMouth:{price:4,grade:3},
   flameGolem:{price:3,grade:4},
 };
 export const shopKinds=Object.keys(shopUnits) as Kind[];
@@ -154,7 +178,7 @@ const shopSpells = {
 export const spells = {
   ...shopSpells,
   demonPact:{name:'恶魔契约',grade:1,text:'释放时喂给一名相邻友方棋子，优先恶魔。目标永久获得强度 × '+
-    DEMON_PACT_GAIN+' 攻击和强度 × '+scaledHealth(DEMON_PACT_GAIN)+' 生命。没有相邻棋子时，保留到下次抽取。'},
+    DEMON_PACT_GAIN+' 攻击和强度 × '+scaledHealth(DEMON_PACT_GAIN)+' 生命。队伍中有双刀领主时，改为对所有相邻友方生效。没有相邻棋子时，保留到下次抽取。'},
 } as const;
 export type SpellKind = keyof typeof spells;
 export type ShopSpellKind=keyof typeof shopSpells;

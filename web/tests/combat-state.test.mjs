@@ -467,22 +467,23 @@ test('a team-tagged death applies max-health growth before the unit summons its 
   const events=[];
   const effects=createEffects(battle,(phase,text,focus,detail)=>events.push({phase,text,focus,...detail}));
   effects.attack(enemy,[tagged]);
-  assert.equal(currentAttack(ally),7);
-  assert.equal(maxHealth(ally),12);
-  assert.equal(ally.hp,8);
+  assert.equal(currentAttack(ally),5);
+  assert.equal(maxHealth(ally),10);
+  assert.equal(ally.hp,6);
   assert.equal(ally.bonus,0);
   assert.deepEqual(battle.units.filter(unit=>unit.temporary).map(currentAttack),[1,1,1]);
-  assert.ok(events.findIndex(event=>event.value==='+4/+4')<events.findIndex(event=>event.phase==='召唤'));
+  const growth=events.findIndex(event=>event.value==='+2/+2');
+  assert.ok(growth>=0&&growth<events.findIndex(event=>event.phase==='召唤'));
 });
 
 test('new battles triple base health, death buffs and summons while keeping attack gains comparable',()=>{
   const run=newRun(98);
-  recruit(run,'armoredSkeleton').tag='team';
+  recruit(run,'armoredSkeleton',0,8).tag='team';
   const survivor=recruit(run,'guard',0,2);
   assert.ok(startBattle(run));
   const battle=run.battle;
   const [skeleton,guard,...opponents]=battle.units;
-  assert.equal(maxHealth(skeleton),36);
+  assert.equal(maxHealth(skeleton),60);
   assert.equal(maxHealth(guard),42);
   assert.equal(guard.hp,42);
   assert.equal(maxHealth(opponents[0]),24);

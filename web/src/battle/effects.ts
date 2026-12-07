@@ -76,6 +76,11 @@ export function createEffects(battle:Battle,record:RecordMoment){
         (battle.tagRewards??=[]).push(tag);
         record('阵亡',label(unit)+'使你获得'+magicTags[tag].name+'标签。',[unit.id],{source:unit.id});
       },
+      strengthenPacts(amount){
+        if(unit.side!==0)return;
+        battle.pactStrengthReward=(battle.pactStrengthReward??0)+amount;
+        record('阵亡',label(unit)+'使恶魔契约强度 +'+amount+'，战后结算。',[unit.id],{source:unit.id});
+      },
     });
     if(hasRace(unit.kind,'undead')){
       const archers=battle.units.filter(other=>other.side===unit.side&&other.kind==='bone'&&deployed(other));

@@ -2,7 +2,7 @@ import {SLIME_REMOVAL_GAIN,type Offer} from '../data.ts';
 import type {Run} from '../engine.ts';
 import {GROWTH_TAG_GAIN,MIDAS_GOLD_GAIN,isRemovalTag,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {grantGrowth} from './model.ts';
-import {detachShopUnit} from './rules.ts';
+import {detachShopUnit,rewardHellSlimeRemoval,strengthenDemonPacts} from './rules.ts';
 
 type TagActionResult =
   | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;goldGained?:number}
@@ -26,6 +26,7 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   const previous=unit.tag;
   if(!isRemovalTag(tag)){
     unit.tag=tag;
+    if(unit.kind==='bloodMouth')strengthenDemonPacts(run,1);
     return {ok:true,unitId,previous,removed:false};
   }
 
@@ -35,6 +36,7 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   if(unit.kind==='slime'){
     for(const ally of run.roster)grantGrowth(ally,{attack:SLIME_REMOVAL_GAIN,health:SLIME_REMOVAL_GAIN});
   }
+  if(unit.kind==='hellSlime')rewardHellSlimeRemoval(run);
   if(tag==='midas'){
     run.gold+=MIDAS_GOLD_GAIN;
     return {ok:true,unitId,previous,removed:true,goldGained:MIDAS_GOLD_GAIN};

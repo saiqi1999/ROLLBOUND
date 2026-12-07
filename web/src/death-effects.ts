@@ -6,6 +6,7 @@ type DeathEffectActions = {
   growAllies(amount:number,scope:'field'|'humans'|'roster'):void;
   summon(kind:Kind,count:number):void;
   rewardTag():void;
+  strengthenPacts(amount:number):void;
 };
 
 type UnitDeathEffect=(actions:DeathEffectActions,random:RandomState)=>void;
@@ -15,6 +16,7 @@ const unitDeathEffects:Partial<Record<Kind,UnitDeathEffect>>={
   tauren:(actions,random)=>actions.summon(pick(orcKinds,random),1),
   felSquire:actions=>actions.growAllies(FEL_SQUIRE_GAIN,'roster'),
   felGuard:actions=>actions.rewardTag(),
+  hammerPunisher:actions=>actions.strengthenPacts(1),
 };
 
 export function activateDeathEffects(
