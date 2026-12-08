@@ -1,7 +1,8 @@
 import {scaledHealth,statGain} from '../health.ts';
 import {
-  BONE_ATTACK_GAIN,DEMON_ARCHER_SPELL_ATTACK,DEMON_IMP_GAIN,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
-  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  BLOOD_MOUTH_PACT_COUNT,BONE_ATTACK_GAIN,DEMON_ARCHER_SPELL_ATTACK,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
+  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,
+  HELLHOUND_PACT_COUNT,NECROMANCER_GAIN,NECROMANCER_GOLD,
   ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
@@ -659,22 +660,22 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
     }
     case 'hellhound':
       if(positions.some(position=>board[position]===null)&&takeLinkActivation(spin,source,'hellhound',extra)){
-        addSpell(run,'demonPact');
-        announce('相邻有空格，获得 1 张恶魔契约。',[]);
+        addDemonPacts(run,HELLHOUND_PACT_COUNT);
+        announce('相邻有空格，获得 '+HELLHOUND_PACT_COUNT+' 张恶魔契约。',[]);
       }
       break;
     case 'flailBearer':{
       const demons=neighbors.filter(unit=>hasRace(unit.kind,'demon'));
       if(!demons.length||!takeLinkActivation(spin,source,'flailBearer',extra))break;
-      addDemonPacts(run,demons.length);
-      announce('获得 '+demons.length+' 张恶魔契约。',demons);
+      strengthenDemonPacts(run,demons.length,board);
+      announce('恶魔契约强度 +'+demons.length+'。',demons);
       break;
     }
-    case 'demonImp':{
-      if(positions.some(position=>board[position]===null)||
-        !grantLinkGrowth(spin,source,'demonImp',{attack:DEMON_IMP_GAIN,health:DEMON_IMP_GAIN},extra))break;
-      addSpell(run,'demonPact');
-      announce('相邻格已占满，获得 1 张恶魔契约，自身永久 '+statGain(DEMON_IMP_GAIN,DEMON_IMP_GAIN)+'。',[source],[source]);
+    case 'bloodMouth':{
+      const demons=neighbors.filter(unit=>hasRace(unit.kind,'demon'));
+      if(!demons.length||!takeLinkActivation(spin,source,'bloodMouth',extra))break;
+      addDemonPacts(run,BLOOD_MOUTH_PACT_COUNT);
+      announce('相邻有恶魔，获得 '+BLOOD_MOUTH_PACT_COUNT+' 张恶魔契约。',demons);
       break;
     }
     case 'medic':

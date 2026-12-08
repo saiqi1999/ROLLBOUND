@@ -154,6 +154,28 @@ test('werebears earn one free tag per paid shop unit of grade one or two',()=>{
   assert.ok(run.roster.every(unit=>unit.tag===undefined));
 });
 
+test('low-grade demons use the new prices even in a previously frozen shop',t=>{
+  const demons=shopKinds.filter(kind=>hasRace(kind,'demon'));
+  const prices=Object.fromEntries(demons.map(kind=>[kind,unitOffer(kind).price]));
+  assert.deepEqual(prices,{
+    hellbat:2,hellhound:3,demonArcher:3,demonImp:2,tridentGuard:3,hammerPunisher:4,
+    hellSlime:3,succubusReaper:4,flailBearer:4,twinbladeLord:8,bloodMouth:3,flameGolem:3,
+  });
+  assert.equal(unitOffer('werewolf').price,4);
+
+  const run=newRun(57);
+  run.gold=2;
+  run.shop.offers[0]={...unitOffer('demonImp'),price:3};
+  assert.ok(toggleShopFreeze(run));
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  assert.ok(frozenShopSlots(loaded).includes(0));
+  assert.equal(loaded.shop.offers[0].price,2);
+  assert.ok(buy(loaded,0));
+  assert.equal(loaded.gold,0);
+});
+
 test('each hellbat gains a pact when a demon is recruited, including its own recruitment',()=>{
   const run=newRun(57);
   run.shop.offers=['hellbat','guard','hellhound','hellbat'].map(unitOffer);
@@ -165,11 +187,12 @@ test('each hellbat gains a pact when a demon is recruited, including its own rec
   }
 });
 
-test('hellhounds gain a pact when a neighboring wheel slot is open',()=>{
+test('hellhounds gain two pacts when at least one neighboring wheel slot is open',()=>{
   const {run}=sampleSpin(['hellhound'],[],()=>true);
-  assert.deepEqual(run.spells.map(spell=>[spell.kind,spell.strength]),[['demonPact',1]]);
+  assert.deepEqual(run.spells.map(spell=>[spell.kind,spell.strength]),[['demonPact',1],['demonPact',1]]);
+  assert.equal(run.shop.board.filter(slot=>slot?.kind==='demonPact').length,2);
   assert.ok(startBattle(run));
-  assert.equal(run.spells.length,1);
+  assert.equal(run.spells.length,2);
 
   const blocked=sampleSpin(['hellhound',...Array(8).fill('werebear')],[],(_near,[hound],_spells,roll)=>{
     const index=roll.drawn.findIndex(slot=>slot?.id===hound.id);
@@ -179,17 +202,20 @@ test('hellhounds gain a pact when a neighboring wheel slot is open',()=>{
   assert.equal(blocked.run.spells.length,0);
 });
 
-test('a pact created during a spin fills the remaining vacancy after links resolve',()=>{
+test('earned pacts fill the remaining wheel vacancy after all links resolve',()=>{
   const {run,roster:[,imp],spells:[surge],roll}=sampleSpin(
     ['hellhound','demonImp',...Array(13).fill('werebear')],['surge'],
     (near,[hound,imp],[surge])=>near(hound,surge)&&near(imp,surge),
   );
-  const [pact]=run.spells;
+  assert.equal(run.spells.length,2);
+  const [pact,waiting]=run.spells;
   assert.ok(pact?.kind==='demonPact');
+  assert.equal(waiting.kind,'demonPact');
   assert.equal(run.spellCasts,1);
   assert.ok(roll.events.every(event=>event.source!==imp.id));
   const open=roll.drawn.findIndex(slot=>slot?.id===surge.id);
   assert.deepEqual(roll.settled[open],{...pact,type:'spell'});
+  assert.ok(!roll.settled.some(slot=>slot?.id===waiting.id));
   assert.deepEqual(run.shop.board,roll.settled);
 });
 
@@ -199,7 +225,7 @@ test('the trident guard and demon archer grow for every spell cast',()=>{
   );
   assert.equal(run.spellCasts,2);
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[4,4]);
-  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[2,0]);
+  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,0]);
   assert.equal(run.gold,19);
 });
 
@@ -209,7 +235,7 @@ test('a pact prefers a demon and a reaper awards gold once per cast',()=>{
     (near,[guard,archer,reaper],[pact])=>near(guard,pact)&&near(archer,pact)&&!near(reaper,pact),
   );
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[0,0]);
-  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[3,2]);
+  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,2]);
   assert.equal(run.spellCasts,1);
   assert.equal(run.gold,20);
 });
@@ -220,7 +246,7 @@ test('the twinblade lord extends a pact to every neighbor',()=>{
     (near,[guard,archer,,,,lord],[pact])=>near(guard,pact)&&near(archer,pact)&&!near(lord,pact),
   );
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[2,2]);
-  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[3,2]);
+  assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,2]);
   assert.deepEqual([lord.gainedAttack,lord.gainedHealth],[0,0]);
   assert.equal(run.spellCasts,1);
   assert.equal(run.gold,21);
@@ -237,16 +263,46 @@ test('a pact with no neighbor has no cast rewards',()=>{
   assert.ok(roster.every(unit=>!unit.gainedAttack&&!unit.gainedHealth));
 });
 
-test('the flail bearer adds one pact per adjacent demon',()=>{
-  const {run,roll}=sampleSpin(['flailBearer','tridentGuard','succubusReaper','guard'],[],
-    (near,[flail,...others])=>others.every(unit=>near(flail,unit)));
-  assert.equal(run.spells.length,2);
-  assert.ok(run.spells.every(spell=>spell.kind==='demonPact'&&spell.strength===1));
-  assert.equal(roll.settled.filter(slot=>slot?.kind==='demonPact').length,2);
+test('the flail bearer strengthens held and future pacts once per adjacent demon',()=>{
+  const {run,spells:[pact],roll}=sampleSpin(['flailBearer','tridentGuard','succubusReaper','guard'],['demonPact'],
+    (near,roster,[pact])=>roster.slice(1).every(unit=>near(roster[0],unit))&&roster.every(unit=>!near(unit,pact)));
+  assert.equal(run.demonPactStrength,3);
+  assert.deepEqual(run.spells,[{...pact,strength:3}]);
+  assert.equal(roll.drawn.find(slot=>slot?.id===pact.id).strength,1);
   assert.equal(run.spellCasts,0);
+  run.shop.offers[0]=unitOffer('hellbat');
+  assert.ok(buy(run,0));
+  assert.deepEqual(run.spells.map(spell=>spell.strength),[3,3]);
 });
 
-test('tagging the blood mouth and removing a hell slime strengthen held and future pacts',t=>{
+test('a blood mouth earns two pacts if any other demon is adjacent',()=>{
+  const active=sampleSpin(['bloodMouth','tridentGuard','succubusReaper','guard'],[],
+    (near,[mouth,...others])=>others.every(unit=>near(mouth,unit)));
+  assert.deepEqual(active.run.spells.map(spell=>[spell.kind,spell.strength]),[['demonPact',1],['demonPact',1]]);
+  assert.equal(active.roll.settled.filter(slot=>slot?.kind==='demonPact').length,2);
+  const inactive=sampleSpin(['bloodMouth','tridentGuard','guard'],[],
+    (near,[mouth,demon,guard])=>!near(mouth,demon)&&near(mouth,guard));
+  assert.equal(inactive.run.spells.length,0);
+});
+
+test('an imp earns gold only at shop end, once for each imp on the team',()=>{
+  assert.equal(unitGrade('demonImp'),1);
+  const {run,roster:[imp]}=sampleSpin(['demonImp',...Array(8).fill('werebear')],[],(_near,[imp],_spells,roll)=>{
+    const index=roll.drawn.findIndex(slot=>slot?.id===imp.id);
+    return neighborSlots(index).every(position=>roll.drawn[position]!==null);
+  });
+  assert.equal(run.gold,19);
+  assert.deepEqual([imp.gainedAttack,imp.gainedHealth],[0,0]);
+  assert.equal(run.spells.length,0);
+  const second=recruit(run,'demonImp');
+  assert.ok(!run.shop.board.some(slot=>slot?.id===second.id));
+  assert.ok(startBattle(run));
+  assert.equal(run.gold,23);
+  assert.equal(startBattle(run),false);
+  assert.equal(run.gold,23);
+});
+
+test('tags leave pact strength alone, while hell slime removal strengthens held and future pacts',t=>{
   const run=newRun(42);
   run.stage=2;
   run.shop.offers=[...['hellbat','bloodMouth','hellSlime','demonArcher'].map(unitOffer),tagOffer('growth')];
@@ -258,24 +314,24 @@ test('tagging the blood mouth and removing a hell slime strengthen held and futu
   addTag(run.tagInventory,'shield');
   assert.ok(applyMagicTag(run,mouth.id,'shield').ok);
   assert.equal(applyMagicTag(run,mouth.id,'shield').ok,false);
-  assert.equal(run.demonPactStrength,2);
+  assert.equal(run.demonPactStrength??1,1);
   assert.ok(buyAndApplyMagicTag(run,4,mouth.id).ok);
-  assert.equal(run.demonPactStrength,3);
+  assert.equal(run.demonPactStrength??1,1);
 
   addTag(run.tagInventory,'remove');
   assert.ok(applyMagicTag(run,slime.id,'remove').ok);
   assert.ok(!run.roster.includes(slime));
-  assert.equal(run.demonPactStrength,5);
+  assert.equal(run.demonPactStrength,3);
   assert.equal(run.spells.length,6);
   assert.ok(buy(run,3));
   assert.equal(run.spells.length,7);
-  assert.ok(run.spells.every(spell=>spell.strength===5&&
-    run.shop.board.some(slot=>slot?.id===spell.id&&slot.strength===5)));
+  assert.ok(run.spells.every(spell=>spell.strength===3&&
+    run.shop.board.some(slot=>slot?.id===spell.id&&slot.strength===3)));
   assert.equal(original.strength,1);
 
   mockStorage(t);
   assert.ok(saveRun(run));
-  assert.equal(loadRun().demonPactStrength,5);
+  assert.equal(loadRun().demonPactStrength,3);
   assert.deepEqual(loadRun().spells,run.spells);
 });
 
