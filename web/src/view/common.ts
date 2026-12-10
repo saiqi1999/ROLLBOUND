@@ -29,9 +29,14 @@ export function unitTags(kind:Kind,temporary=false){
     (temporary?' · 临时':'')+'</span>';
 }
 
+export function fullscreenLabel(){
+  return document.fullscreenElement?'退出全屏':'全屏';
+}
+
 export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
   const round='第 '+(run.stage+1)+' / '+encounters.length;
   const actions='<div class="header-actions">'+audioSettingsButton()+
+    '<button type="button" class="iconbtn" data-act="fullscreen">'+fullscreenLabel()+'</button>'+
     '<button type="button" class="iconbtn" data-act="rules">玩法</button></div>';
   if(view==='shop'){
     return '<header class="screen-header shop-header"><button type="button" class="shop-roster-button" data-act="roster"'+

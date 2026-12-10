@@ -20,7 +20,7 @@ import {loadRun,saveRun} from './save.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
-import {art,spellArt,unitTags} from './view/common.ts';
+import {art,fullscreenLabel,spellArt,unitTags} from './view/common.ts';
 import {audioSettings,bindAudioSettings,paintAudioButtons} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
 import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,renderShop,shopRoster} from './view/shop.ts';
@@ -158,6 +158,28 @@ function modal(title:string,html:string){
   if(!dialog.open)dialog.showModal();
   playSound('confirm');
 }
+
+async function toggleFullscreen(button:HTMLButtonElement){
+  const page=document.documentElement;
+  if(!document.fullscreenElement&&(!document.fullscreenEnabled||typeof page.requestFullscreen!=='function')){
+    modal('全屏游玩','<p>当前浏览器无法将网页切到全屏。可以在系统浏览器打开游戏，或在 iPhone 的 Safari 分享菜单中选择「添加到主屏幕」，开启「作为网页 App 打开」。</p>');
+    return;
+  }
+  button.disabled=true;
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await page.requestFullscreen({navigationUI:'hide'});
+  }catch{
+    modal('全屏游玩','<p>浏览器未能切换全屏。请再点一次，或在系统浏览器打开游戏后重试。</p>');
+  }finally{
+    button.disabled=false;
+  }
+}
+
+document.addEventListener('fullscreenchange',()=>{
+  const button=app.querySelector('[data-act="fullscreen"]');
+  if(button)button.textContent=fullscreenLabel();
+});
 
 dialog.querySelector('#close')!.addEventListener('click',()=>{
   dialog.close();
@@ -574,6 +596,10 @@ app.addEventListener('click',event=>{
   const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button');
   if(!button||button.disabled)return;
   const action=button.dataset.act;
+  if(action==='fullscreen'){
+    void toggleFullscreen(button);
+    return;
+  }
   if(action==='audio'){
     modal('声音设置',audioSettings());
     return;
