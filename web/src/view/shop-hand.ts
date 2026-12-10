@@ -54,6 +54,7 @@ export function bindShopHand(
   let suppressClick=false;
   let previewTimer=0;
   let previewFace:HTMLButtonElement|undefined;
+  let previewDescription='';
   const preview=document.createElement('section');
   preview.id='hand-preview';
   preview.className='hand-preview';
@@ -64,7 +65,7 @@ export function bindShopHand(
   function hidePreview(){
     window.clearTimeout(previewTimer);
     preview.hidden=true;
-    previewFace?.setAttribute('aria-describedby','hand-help');
+    previewFace?.setAttribute('aria-describedby',previewDescription);
     previewFace=undefined;
   }
 
@@ -77,27 +78,22 @@ export function bindShopHand(
     preview.hidden=false;
 
     const card=face.getBoundingClientRect();
-    const next=face.parentElement?.nextElementSibling?.getBoundingClientRect();
-    const visibleRight=next?Math.min(card.right,next.left):card.right;
     const margin=8,gap=10;
     const width=document.documentElement.clientWidth,height=window.innerHeight;
     const {offsetWidth:w,offsetHeight:h}=preview;
-    let left=(card.left+visibleRight-w)/2;
-    let top=card.top-h-gap;
-    if(top<margin){
-      if(card.bottom+gap+h<=height-margin)top=card.bottom+gap;
-      else if(card.right+gap+w<=width-margin){
-        left=card.right+gap;
-        top=(card.top+card.bottom-h)/2;
-      }else if(card.left-gap-w>=margin){
-        left=card.left-gap-w;
-        top=(card.top+card.bottom-h)/2;
-      }
+    let left=(card.left+card.right-w)/2;
+    let top=(card.top+card.bottom-h)/2;
+    if(card.right+gap+w<=width-margin)left=card.right+gap;
+    else if(card.left-gap-w>=margin)left=card.left-gap-w;
+    else{
+      top=card.top-h-gap;
+      if(top<margin)top=card.bottom+gap;
     }
     preview.style.left=Math.max(margin,Math.min(left,width-w-margin))+'px';
     preview.style.top=Math.max(margin,Math.min(top,height-h-margin))+'px';
+    if(previewFace!==face)previewDescription=face.getAttribute('aria-describedby')??'';
     previewFace=face;
-    face.setAttribute('aria-describedby','hand-help hand-preview');
+    face.setAttribute('aria-describedby',(previewDescription+' hand-preview').trim());
     return true;
   }
 
@@ -206,6 +202,12 @@ export function bindShopHand(
     if(!overlay){
       const dx=Math.abs(x-startX),dy=Math.abs(y-startY);
       if(Math.max(dx,dy)<dragDistance)return;
+      const list=face.closest<HTMLElement>('.shop-hand, .tag-stock');
+      if(event.pointerType==='touch'&&dy>dx&&list&&list.scrollHeight>list.clientHeight){
+        gesture=undefined;
+        hidePreview();
+        return;
+      }
       hidePreview();
       if(face.disabled){gesture=undefined;return;}
       if(selected&&selected!==face)selected.setAttribute('aria-pressed','false');

@@ -1,14 +1,21 @@
-.battle { max-width: 1120px; margin-inline: auto; }
+.battle {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  max-width: 1200px;
+  height: min(calc(100dvh - var(--safe-top) - var(--header-height) - max(10px, var(--safe-bottom))),
+    calc(49vw + 178px), 800px);
+  margin-inline: auto;
+}
 .battle-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 15px 0 12px;
+  margin: clamp(4px,1.65dvh,15px) 0 clamp(3px,1.2dvh,12px);
 }
 .battle-title h1 {
   min-width: 0;
-  font-size: clamp(24px, 3.6vw, 34px);
+  font-size: clamp(18px, min(3.4vw, 5.2dvh), 34px);
   font-weight: 900;
   letter-spacing: .035em;
   overflow-wrap: anywhere;
@@ -20,17 +27,17 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 5px;
-  padding: 7px 8px 8px;
-  border: 3px solid var(--ink);
+  padding: clamp(3px,1dvh,7px) 8px;
+  border: 1px solid #6f5966;
   border-bottom: 0;
-  background: var(--panel);
+  background: #362d3e;
   font-size: clamp(.69rem, 1.9vw, .86rem);
   font-weight: 750;
 }
-.commanders b { color: var(--muted); font: 800 .75rem/1 "DejaVu Sans Mono", monospace; }
+.commanders b { color: var(--cave-muted); font: 800 .75rem/1 "DejaVu Sans Mono", monospace; }
 .commanders span { min-width: 0; font-variant-numeric: tabular-nums; }
-#team0 { color: var(--ally); }
-#team1 { color: var(--enemy); text-align: right; }
+#team0 { color: #b4d6ee; }
+#team1 { color: #efb0a2; text-align: right; }
 .commanders span::before {
   content: '';
   display: inline-block;
@@ -45,12 +52,18 @@
   clip-path: polygon(20% 0, 80% 0, 100% 32%, 100% 68%, 80% 100%, 20% 100%, 0 68%, 0 32%);
 }
 
-.theatre { margin-bottom: 12px; }
+.theatre {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  margin-bottom: clamp(4px,1.3dvh,12px);
+}
 .arena-wrap {
+  grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
-  border: 3px solid var(--ink);
-  background: #c7b08c;
+  border: 1px solid #6f5966;
+  background: #2c2532;
 }
 .arena-backdrop, #arena { position: absolute; inset: 0; }
 .arena-backdrop { pointer-events: none; }
@@ -77,14 +90,14 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 8px;
-  padding: 8px;
-  border: 2px solid var(--ink);
-  background: var(--panel);
-  color: var(--muted);
+  padding: clamp(3px,1dvh,8px);
+  border: 1px solid #6f5966;
+  background: #382f40;
+  color: var(--cave-muted);
   font-size: .75rem;
   line-height: var(--feed-line);
 }
-.feed b { color: var(--ink); white-space: nowrap; }
+.feed b { color: var(--cave-text); white-space: nowrap; }
 .feed #message {
   block-size: calc(2 * var(--feed-line));
   display: -webkit-box;
@@ -95,12 +108,12 @@
 }
 .controls {
   width: min(100%, 490px);
-  margin: 9px 0 0 auto;
+  margin: clamp(4px,1dvh,9px) 0 0 auto;
   display: grid;
   grid-template-columns: 1.03fr .87fr .62fr .87fr 1.32fr;
   gap: 5px;
 }
-.controls button { min-width: 0; padding: 4px 0; font-size: .75rem; font-weight: 800; }
+.controls button { min-width: 0; min-height: clamp(31px,5dvh,44px); padding: 4px 0; font-size: .75rem; font-weight: 800; }
 
 @media (max-width: 355px) {
   .commanders { padding-inline: 5px; font-size: .625rem; }

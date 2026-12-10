@@ -1,25 +1,13 @@
-.battle .theatre {
-  --battlefield-height: clamp(290px, 49vw, 582px);
-  display: grid;
-  grid-template-areas: 'battlefield';
-  grid-template-columns: minmax(0, 1fr);
-}
-.battle .arena-wrap {
-  grid-area: battlefield;
-  align-self: start;
-  height: var(--battlefield-height);
-}
 .battle-settlement {
   --settlement-top: max(8px, env(safe-area-inset-top));
   --settlement-bottom: max(8px, env(safe-area-inset-bottom));
   --settlement-inset: var(--settlement-top) max(8px, env(safe-area-inset-right))
     var(--settlement-bottom) max(8px, env(safe-area-inset-left));
   --settlement-height: calc(100dvh - var(--settlement-top) - var(--settlement-bottom));
-  grid-area: battlefield;
-  align-self: start;
+  grid-area: 1 / 1;
   z-index: 1;
   display: grid;
-  grid-template-rows: var(--battlefield-height);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   gap: 8px;
   min-width: 0;
@@ -42,7 +30,8 @@
   padding: 10px 13px 7px;
   border: 3px solid var(--ink);
   background: var(--panel);
-  box-shadow: 3px 4px var(--ink);
+  box-shadow: 3px 4px #1e1824c9;
+  color: var(--ink);
   pointer-events: auto;
 }
 .battle-settlement-title {
@@ -101,6 +90,7 @@
   padding: 5px;
   border: 3px solid var(--ink);
   background: var(--panel);
+  color: var(--ink);
   pointer-events: auto;
 }
 .battle-stat-tabs {
@@ -251,18 +241,20 @@
 .battle-stat-empty { padding: 9px; color: var(--muted); font-size: .75rem; }
 
 @media (max-width: 760px) {
-  .battle .theatre { --battlefield-height: clamp(280px, 69vw, 460px); }
-  .battle-stat-roster { height: clamp(146px, 20svh, 190px); }
   .battle-stat-name { font-size: .69rem; }
 }
-@media (max-width: 620px) and (orientation: portrait) {
-  .battle .theatre { --battlefield-height: clamp(342px, 88vw, 492px); }
-}
-@media (max-height: 480px) {
-  .battle-settlement {
-    position: fixed;
-    inset: var(--settlement-inset);
-    height: var(--settlement-height);
-    grid-template-rows: minmax(0, 1fr);
+@media (max-height: 520px) and (orientation: landscape) {
+  .battle-settlement:has(.battle-statistics:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(178px, 258px) minmax(0, 650px);
+    align-content: center;
+    justify-content: center;
+    overflow: auto;
   }
+  .battle-result-card { padding: 7px 9px 5px; }
+  .battle-settlement-title { font-size: clamp(25px, 6.5dvh, 34px); }
+  .battle-settlement-actions button, .battle-stat-toggle { min-height: 32px; }
+  .battle-statistics { max-height: 100%; width: 100%; }
+  .battle-stat-lineup { max-height: calc(var(--settlement-height) - 62px); }
+  .battle-stat-roster { height: clamp(58px, 48dvh, 214px); }
 }

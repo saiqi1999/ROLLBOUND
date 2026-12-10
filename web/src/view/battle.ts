@@ -10,8 +10,7 @@ import {unitStats} from '../shop/model.ts';
 import {COMBAT_TICK_MS} from '../timing.ts';
 import {art,header,lineupExport} from './common.ts';
 import {battleRewards,lineupGrid} from './battle-settlement.ts';
-import arenaArt from './pixel/arena.png';
-import wideArenaArt from './pixel/arena-wide.png';
+import arenaArt from './pixel/cavern-arena.png';
 import './battle.css';
 import './expedition-clear.css';
 
@@ -23,8 +22,8 @@ export function renderBattle(root:HTMLElement,run:Run,replay:boolean){
   root.innerHTML=header(run)+'<section class="battle"><div class="battle-title"><h1>'+opponentName(run)+'</h1>'+
     '<span class="round" id="battle-time"></span></div>'+
     '<div class="commanders"><span id="team0"></span><b>VS</b><span id="team1"></span></div>'+
-    '<div class="theatre"><div class="arena-wrap"><picture class="arena-backdrop" aria-hidden="true">'+
-    '<source media="(min-width: 761px)" srcset="'+wideArenaArt+'"><img src="'+arenaArt+'" alt=""></picture>'+
+    '<div class="theatre"><div class="arena-wrap"><div class="arena-backdrop" aria-hidden="true">'+
+    '<img src="'+arenaArt+'" alt=""></div>'+
     '<div id="arena" aria-label="自动战斗场面"></div>'+
     '<p id="arena-notice" role="status">正在载入战斗画面…</p></div>'+
     '<section id="battle-settlement" class="battle-settlement" aria-labelledby="battle-settlement-title" hidden></section></div>'+
@@ -83,8 +82,9 @@ export function renderResult(root:HTMLElement,run:Run){
   const summary=end?run.results.length+' 战 '+trophies+' 胜':seconds(battle!)+'结束 · 我方剩余 '+
     battle!.units.filter(unit=>unit.side===0&&deployed(unit)).length+' 名在场单位';
   const roster=[...new Set(run.roster.map(unit=>unit.kind))].map(kind=>art(kind)).join('');
-  root.innerHTML=header(run)+'<section class="results"><div class="kicker">第 '+(lastStage+1)+' 战 · '+opponentName(run,lastStage)+
-    '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-team">'+roster+'</div>'+report+
+  root.innerHTML=header(run)+'<section class="results"><div class="results-summary"><div class="kicker">第 '+(lastStage+1)+' 战 · '+opponentName(run,lastStage)+
+    '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-team">'+roster+'</div></div>'+
+    '<div class="results-report">'+report+'</div>'+
     '<button class="primary" data-act="'+(end?'reset':'advance')+'">'+
     (end?'再来一局':nextShop?'进入下一间商店 · +'+encounters[run.stage+1].gold+' 金币':'查看本局总结')+'</button></section>';
 }

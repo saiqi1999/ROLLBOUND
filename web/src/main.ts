@@ -32,6 +32,7 @@ import type * as Arena from './arena.ts';
 
 const app=document.querySelector<HTMLElement>('#app')!;
 const dialog=document.querySelector<HTMLDialogElement>('#detail')!;
+const portraitPhone=window.matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)');
 bindAudioSettings(dialog);
 const getSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const loaded=loadRun();
@@ -47,6 +48,13 @@ const mirrorLoads=new WeakMap<Run,{current:Promise<void>;complete:Promise<void>}
 const clearShopHand=bindShopHand(app,playHandCard,shopNotice,face=>{
   const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
   return info?cardDetails(info):undefined;
+});
+portraitPhone.addEventListener('change',()=>{
+  clearShopHand();
+  if(run.phase!=='battle'&&replayIndex===undefined)return;
+  arena?.setArenaPlayback(speed,paused||portraitPhone.matches);
+  if(portraitPhone.matches)stopTimer();
+  else schedule();
 });
 
 if(playtestEnabled){
@@ -163,7 +171,7 @@ dialog.addEventListener('close',()=>{
 const ruleText='<p>每次远征从 '+EXPEDITION_HEARTS+' 颗心开始，最多打 '+EXPEDITION_MAX_ROUNDS+' 战。胜利获得 1 座奖杯，集齐 '+EXPEDITION_TROPHIES+' 座即通关。落败或平局消耗 1 颗心，心耗尽时远征结束。每间商店发放金币，余额结转。'+
   '偶数场战斗获胜时获得 1 枚移除标签。战斗结算可回看对局或查看统计。</p>'+
   '<p>货架提供三枚棋子，第四格提供法术或魔法标签。每一格先按轮次抽等级，再从该等级选一张牌。第三间商店解锁 3 级牌，第五间解锁 4 级牌。刷新花费 1 金。冻结后，未购商品保留到下回合首次手动刷新。若要本回合刷新，先点解冻。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
-  '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。奖励标签显示为 0 金币手牌，也可拖到棋子使用。也可以先点卡再点目标。鼠标悬停或在手机上长按手牌，可查看完整效果。</p>'+
+  '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。已持有的标签在左侧，可直接拖到棋子上使用。也可以先点卡再点目标。鼠标悬停或在手机上长按，可查看完整效果。</p>'+
   '<p>每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
   '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
   '<p>进店与招募后，轮盘实时显示队伍。摇盘从队伍和未用法术中随机抽取并触发联动。横、竖、斜角均算相邻。'+
@@ -262,14 +270,14 @@ async function spinShop(){
 function currentFrame(){return frames[frameIndex-1];}
 function currentState(){return currentFrame()?.state??playbackStart??run.battle!;}
 function paintControls(){
-  arena?.setArenaPlayback(speed,paused);
+  arena?.setArenaPlayback(speed,paused||portraitPhone.matches);
   app.querySelector('#pause')!.textContent=paused?'继续':'暂停';
   app.querySelector('#speed')!.textContent=speed+'×';
 }
 function paint(){
   paintBattle(app,currentState(),currentFrame(),replayIndex!==undefined);
   paintControls();
-  arena?.paintArena(currentState(),currentFrame(),speed,paused);
+  arena?.paintArena(currentState(),currentFrame(),speed,paused||portraitPhone.matches);
 }
 function stopTimer(){
   if(!timer)return;
@@ -282,7 +290,7 @@ function schedule(reset=false){
     stopTimer();
     remaining=currentFrame()?.duration??0;
   }
-  if(!arenaReady||paused||timer)return;
+  if(!arenaReady||paused||portraitPhone.matches||timer)return;
   startedAt=performance.now();
   timer=window.setTimeout(()=>{
     timer=0;
@@ -453,7 +461,7 @@ function mountBattle(){
     if(token!==arenaToken)return;
     arena=module;
     module.mountArena(host,currentState(),ready);
-    module.paintArena(currentState(),currentFrame(),speed,paused);
+    module.paintArena(currentState(),currentFrame(),speed,paused||portraitPhone.matches);
   }).catch(error=>{
     if(token!==arenaToken)return;
     console.error('Unable to load the battle arena',error);

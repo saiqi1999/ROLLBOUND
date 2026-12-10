@@ -30,18 +30,14 @@ export function unitTags(kind:Kind,temporary=false){
 }
 
 export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
-  const brand='<span class="wordmark">幸运远征队'+
-    '<span class="wordmark-en" lang="en">The Lucky Company</span></span>';
   const round='第 '+(run.stage+1)+' / '+encounters.length;
-  const rules='<button type="button" class="iconbtn" data-act="rules" aria-label="玩法说明">?</button>';
+  const actions='<div class="header-actions">'+audioSettingsButton()+
+    '<button type="button" class="iconbtn" data-act="rules">玩法</button></div>';
   if(view==='shop'){
     return '<header class="screen-header shop-header"><button type="button" class="shop-roster-button" data-act="roster"'+
       ' aria-haspopup="dialog">阵容 <span id="roster-count">'+run.roster.length+'</span></button>'+
-      '<div class="shop-title">'+brand+'<small>'+round+' 轮</small></div>'+
-      '<div class="shop-hud"><span class="purse">'+coin+'<strong id="shop-gold">'+run.gold+
-      '</strong><span class="sr-only">金币</span></span>'+audioSettingsButton()+rules+'</div></header>';
+      '<span class="battle-round-index">'+round+' 轮</span>'+actions+'</header>';
   }
   const record=view==='expedition'?run.results.length+' 战 '+run.results.filter(result=>result==='胜利').length+' 胜':round+' 战';
-  return '<header class="screen-header'+(view==='expedition'?' expedition-header':'')+'"><span class="battle-round-index">'+record+'</span>'+brand+
-    '<div class="header-actions">'+audioSettingsButton()+rules+'</div></header>';
+  return '<header class="screen-header'+(view==='expedition'?' expedition-header':'')+'"><span class="battle-round-index">'+record+'</span>'+actions+'</header>';
 }

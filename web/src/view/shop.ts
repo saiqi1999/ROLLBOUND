@@ -69,13 +69,13 @@ function spellInventory(run:Run){
 
 function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
   details:string,{disabled=false,count=0,frozen=false}={}){
-  const description=title+'，'+price+' 金币'+(count?'，持有 '+count+' 枚':'')+(frozen?'，已冻结':'');
+  const description=title+(count?'，持有 '+count+' 枚':'，'+price+' 金币')+(frozen?'，已冻结':'');
   return '<article class="hand-card" data-card-type="'+kind+'"'+(frozen?' data-frozen':'')+'>'+
     '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
-    '" aria-describedby="hand-help"'+(disabled?' disabled':'')+'>'+
-    '<span class="hand-price offer-cost">'+coin+price+'</span>'+
+    '" aria-describedby="'+(count?'tag-help':'hand-help')+'"'+(disabled?' disabled':'')+'>'+
+    '<span class="hand-price">'+(count?'×'+count:price+' 金')+'</span>'+
     '<span class="hand-portrait">'+portrait+'</span><strong class="hand-name">'+title+'</strong>'+
-    '<span class="hand-caption">'+caption+'</span></button>'+
+    (caption?'<span class="hand-caption">'+caption+'</span>':'')+'</button>'+
     '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"><span aria-hidden="true">i</span></button></article>';
 }
 
@@ -83,19 +83,11 @@ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function dealOffers(hand:HTMLElement){
   if(reducedMotion.matches||typeof hand.animate!=='function')return;
-  const bounds=hand.getBoundingClientRect();
-  const center=bounds.left+bounds.width/2;
-  const cards=[...hand.querySelectorAll<HTMLElement>('.hand-card:not([data-card-type="held-tag"]):not([data-frozen])')];
-  const offsets=cards.map(card=>{
-    const rect=card.getBoundingClientRect();
-    return center-rect.left-rect.width/2;
-  });
-  cards.forEach((card,index)=>{
-    const offset=offsets[index];
+  const cards=hand.querySelectorAll<HTMLElement>('.hand-card:not([data-frozen])');
+  cards.forEach(card=>{
     card.animate([
-      {transform:'translateX('+offset+'px) scale(.90)',opacity:.24},
-      {transform:'translateX('+(-offset*.06)+'px) scale(1.02)',opacity:1,offset:.83},
-      {transform:'translateX(0) scale(1)',opacity:1},
+      {transform:'translateY(5px)',opacity:.24},
+      {transform:'translateY(0)',opacity:1},
     ],{duration:185,easing:'cubic-bezier(.23,.74,.31,1)'});
   });
 }
@@ -104,12 +96,15 @@ type HandPaintMode='normal'|'deal'|'refresh';
 
 function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:number[]){
   const hand=root.querySelector<HTMLElement>('#shop-hand')!;
-  const tags=tagIds.flatMap(tag=>{
-    const count=tagCount(run.tagInventory,tag);
-    if(!count)return [];
-    return handCard(magicTags[tag].name,'held-tag',0,tagArt(tag),'标签 ×'+count,
-      'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',{count});
-  });
+  if(mode!=='refresh'){
+    const tags=tagIds.flatMap(tag=>{
+      const count=tagCount(run.tagInventory,tag);
+      if(!count)return [];
+      return handCard(magicTags[tag].name,'held-tag',0,tagArt(tag),'',
+        'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',{count});
+    });
+    root.querySelector('#tag-stock')!.innerHTML=tags.join('')||'<p class="hand-empty">暂无标签</p>';
+  }
   const offers=run.shop.offers.flatMap((offer,index)=>{
     if(offer.sold)return [];
     const action='data-hand-offer="'+index+'"';
@@ -120,21 +115,12 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
       spells[offer.spell].grade+' 级法术',action,'data-spell="'+offer.spell+'"',state);
     const kind=offer.kinds[0],unit=units[kind];
     return handCard(offer.title,'unit',offer.price,art(kind),
-      '<span>'+sword+unit.atk+'</span><span class="offer-health">'+heart+scaledHealth(unit.hp)+'</span>',
+      '<span>'+unit.atk+'攻</span><span class="offer-health">'+scaledHealth(unit.hp)+'血</span>',
       action,'data-kind="'+kind+'"',state);
   });
-  const total=offers.length+tags.length;
-  hand.toggleAttribute('data-stacked',total>4);
-  hand.style.setProperty('--hand-steps',String(total-1));
-  if(mode==='refresh'){
-    for(const card of [...hand.children]){
-      if(!card.matches('[data-card-type="held-tag"]'))card.remove();
-    }
-    hand.insertAdjacentHTML('afterbegin',offers.join(''));
-  }else hand.innerHTML=offers.join('')+tags.join('')||'<p class="hand-empty">刷新可补充商品。</p>';
+  hand.innerHTML=offers.join('')||'<p class="hand-empty">刷新可补充商品。</p>';
+  if(mode==='refresh')hand.scrollTop=0;
   if(mode!=='normal')dealOffers(hand);
-  const hasTags=tags.length>0||run.shop.offers.some(offer=>offer.type==='tag'&&!offer.sold);
-  root.querySelector('#hand-help')!.textContent=hasTags?'标签拖向棋子 · 其余拖进轮盘':'拖商品到轮盘购买';
 }
 
 export function shopRoster(run:Run){
@@ -211,7 +197,12 @@ export function paintShopOpponent(root:HTMLElement,run:Run){
 }
 
 export function renderShop(root:HTMLElement,run:Run){
-  root.innerHTML=header(run,'shop')+'<section class="shop" aria-label="商店"><div class="shop-floor">'+
+  root.innerHTML=header(run,'shop')+'<section class="shop" aria-label="备战"><div class="shop-floor">'+
+    '<aside class="wall-stock" aria-label="遗物与持有的标签"><section aria-labelledby="relic-title">'+
+    '<h2 id="relic-title">遗物</h2><div class="relic-slots" aria-label="遗物展示预留">'+
+    '<span aria-hidden="true"></span>'.repeat(4)+'</div></section>'+
+    '<section class="tag-area" aria-labelledby="tag-stock-title"><h2 id="tag-stock-title">标签</h2>'+
+    '<div class="tag-stock" id="tag-stock"></div><p id="tag-help">拖到棋子上使用</p></section></aside>'+
     '<div class="shop-stage">'+
     '<section class="reel-panel" id="wheel-panel" aria-label="4×4 商店轮盘">'+
     '<div id="reels" class="wheel-board" tabindex="-1" role="group" aria-label="轮盘棋格"></div></section>'+
@@ -222,14 +213,14 @@ export function renderShop(root:HTMLElement,run:Run){
     '<button class="primary fight-button" data-act="fight"></button>'+
     '<button class="primary fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div>'+
-    '<section class="shelf-panel" aria-labelledby="shop-offers-title">'+
-    '<div class="shelf-heading"><div><h2 id="shop-offers-title">手牌</h2>'+
-    '<p id="hand-help"></p></div>'+
+    '<section class="shelf-panel" aria-labelledby="shop-offers-title"><div class="shelf-heading">'+
+    '<h2 id="shop-offers-title">商店</h2><span class="shop-purse"><strong id="shop-gold">'+run.gold+'</strong> 金</span></div>'+
+    '<p id="hand-help" class="sr-only">拖商品到轮盘购买，标签拖到棋子上。</p>'+
+    '<div class="shop-hand" id="shop-hand"></div>'+
     '<div class="shelf-actions"><button type="button" class="freeze" data-act="freeze" aria-label="冻结商品" '+
     'title="将当前商品保留到下回合首次刷新">冻结</button>'+
     '<button type="button" class="refresh" data-act="refresh"><span>刷新商品</span>'+
-    '<span class="offer-cost">'+coin+REFRESH_COST+' 金</span></button></div></div>'+
-    '<div class="shop-hand" id="shop-hand"></div></section></div>'+
+    '<span class="offer-cost">'+REFRESH_COST+' 金</span></button></div></section></div>'+
     '<div class="shop-details"><details><summary>下战对手 <small id="shop-enemy-name"></small>'+
     '</summary><div class="roster enemy" id="shop-enemy"></div></details>'+
     '<details id="spin-summary" hidden><summary>停盘记录</summary><ol></ol></details></div></section>';
