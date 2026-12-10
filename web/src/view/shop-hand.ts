@@ -82,12 +82,11 @@ export function bindShopHand(
     const width=document.documentElement.clientWidth,height=window.innerHeight;
     const {offsetWidth:w,offsetHeight:h}=preview;
     let left=(card.left+card.right-w)/2;
-    let top=(card.top+card.bottom-h)/2;
-    if(card.right+gap+w<=width-margin)left=card.right+gap;
-    else if(card.left-gap-w>=margin)left=card.left-gap-w;
-    else{
-      top=card.top-h-gap;
-      if(top<margin)top=card.bottom+gap;
+    let top=card.top-h-gap;
+    if(top<margin){
+      top=(card.top+card.bottom-h)/2;
+      if(card.right+gap+w<=width-margin)left=card.right+gap;
+      else if(card.left-gap-w>=margin)left=card.left-gap-w;
     }
     preview.style.left=Math.max(margin,Math.min(left,width-w-margin))+'px';
     preview.style.top=Math.max(margin,Math.min(top,height-h-margin))+'px';
@@ -131,14 +130,6 @@ export function bindShopHand(
     frame=0;
     if(!gesture||!overlay)return;
     const {card,face,x,y}=gesture;
-    const margin=Math.min(70,innerHeight*.18);
-    const scrollDelta=y<margin?-Math.ceil((margin-y)/5):y>innerHeight-margin?Math.ceil((y-innerHeight+margin)/5):0;
-    if(scrollDelta){
-      const before=window.scrollY;
-      window.scrollBy(0,scrollDelta);
-      if(window.scrollY!==before)queueDragFrame();
-    }
-
     const target=dropZone(card,document.elementFromPoint(x,y));
     if(hovered!==target){
       hovered?.classList.remove('hand-target');
@@ -151,7 +142,8 @@ export function bindShopHand(
       overlay.style.top=y+'px';
     }else{
       const source=face.getBoundingClientRect();
-      const startX=source.left+source.width/2,startY=source.top+source.height/2;
+      const tray=face.closest('.hand-tray')!.getBoundingClientRect();
+      const startX=source.left+source.width/2,startY=(source.top+Math.min(source.bottom,tray.bottom))/2;
       const dx=x-startX,dy=y-startY;
       overlay.style.left=startX+'px';
       overlay.style.top=startY+'px';
@@ -202,12 +194,6 @@ export function bindShopHand(
     if(!overlay){
       const dx=Math.abs(x-startX),dy=Math.abs(y-startY);
       if(Math.max(dx,dy)<dragDistance)return;
-      const list=face.closest<HTMLElement>('.shop-hand, .tag-stock');
-      if(event.pointerType==='touch'&&dy>dx&&list&&list.scrollHeight>list.clientHeight){
-        gesture=undefined;
-        hidePreview();
-        return;
-      }
       hidePreview();
       if(face.disabled){gesture=undefined;return;}
       if(selected&&selected!==face)selected.setAttribute('aria-pressed','false');
