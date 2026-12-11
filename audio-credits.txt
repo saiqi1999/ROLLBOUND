@@ -30,7 +30,7 @@ Effects
 - S15 jingles_NES11.ogg, Kenney
   https://opengameart.org/content/85-short-music-jingles
 
-The victory fanfare, magic impacts, fel attack howls, and summoning circle were synthesized for this game.
+The victory fanfare, magic impacts, fel attack howls, summoning circle, and shop freeze cue were synthesized for this game.
 
 Music uses the complete tracks with playback gain and MP3 encoding adjusted.
 Effect clips were trimmed and gathered into a single PCM file.
