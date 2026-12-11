@@ -36,8 +36,8 @@
 }
 .commanders b { color: var(--cave-muted); font: 800 .75rem/1 "DejaVu Sans Mono", monospace; }
 .commanders span { min-width: 0; font-variant-numeric: tabular-nums; }
-#team0 { color: #b4d6ee; }
-#team1 { color: #efb0a2; text-align: right; }
+#team0 { color: #7fdb73; }
+#team1 { color: #f27076; text-align: right; }
 .commanders span::before {
   content: '';
   display: inline-block;
