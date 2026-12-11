@@ -21,6 +21,7 @@ export const effectSlices={
   hitClash:[[159700,3960],[163900,3960]],
   hitImpact:[[168100,5424],[173764,5424]],
   hitFel:[[179428,4848],[184516,4464],[189220,5160]],
+  freeze:[[194620,4560]],
 } as const;
 
 export type EffectSound=keyof typeof effectSlices;

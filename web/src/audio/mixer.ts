@@ -24,6 +24,7 @@ const soundMix:Record<EffectSound,SoundMix>={
   place:{group:'actions',level:.88,priority:1},
   spend:{group:'actions',level:.48},
   refresh:{group:'actions',level:.70,priority:1},
+  freeze:{group:'actions',level:.57,priority:1},
   tag:{group:'actions',level:.72,priority:1},
   roll:{group:'reels',level:.64},
   stop:{group:'reels',level:.80,priority:1},

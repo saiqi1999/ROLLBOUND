@@ -81,22 +81,36 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
 
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 
-function dealOffers(hand:HTMLElement){
+function dealOffers(hand:HTMLElement,refreshing:boolean){
   if(reducedMotion.matches||typeof hand.animate!=='function')return;
   const cards=hand.querySelectorAll<HTMLElement>('.hand-card:not([data-frozen])');
-  cards.forEach(card=>{
+  cards.forEach((card,index)=>{
     card.animate([
-      {transform:'translateY(5px)',opacity:.24},
-      {transform:'translateY(0)',opacity:1},
-    ],{duration:185,easing:'cubic-bezier(.23,.74,.31,1)'});
+      {transform:refreshing?'translate(9px, 5px)':'translateY(5px)',opacity:refreshing ? .44 : .24},
+      {transform:'translate(0, 0)',opacity:1},
+    ],{duration:185,delay:refreshing?35+index*24:0,fill:'backwards',easing:'cubic-bezier(.23,.74,.31,1)'});
   });
 }
 
-type HandPaintMode='normal'|'deal'|'refresh';
+function clearOffers(hand:HTMLElement,outgoing:HTMLElement,refreshing:boolean){
+  outgoing.replaceChildren();
+  if(!refreshing||reducedMotion.matches||typeof hand.animate!=='function')return;
+  for(const card of hand.querySelectorAll<HTMLElement>('.hand-card')){
+    card.style.left=card.offsetLeft+'px';
+    outgoing.append(card);
+    card.animate([
+      {transform:'translate(0, 0)',opacity:.8},
+      {transform:'translate(-12px, 11px)',opacity:0},
+    ],{duration:135,easing:'ease-in'}).onfinish=()=>card.remove();
+  }
+}
+
+type HandPaintMode='normal'|'deal'|'refresh'|'freeze';
 
 function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:number[]){
   const hand=root.querySelector<HTMLElement>('#shop-hand')!;
   const stock=root.querySelector<HTMLElement>('#tag-stock')!;
+  const outgoing=root.querySelector<HTMLElement>('.hand-outgoing')!;
   if(mode!=='refresh'){
     const tags=tagIds.flatMap(tag=>{
       const count=tagCount(run.tagInventory,tag);
@@ -120,19 +134,33 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
       unit.atk+' 攻击，'+scaledHealth(unit.hp)+' 生命',
       action,'data-kind="'+kind+'"',state);
   });
+  const refreshing=mode==='refresh';
+  clearOffers(hand,outgoing,refreshing);
   hand.innerHTML=offers.join('');
-  root.querySelector('#shop-offers-title')!.textContent=offers.length?'商店':'商品已售出';
-  const cards=root.querySelectorAll<HTMLElement>('.hand-card');
+  const shopTitle=root.querySelector<HTMLElement>('#shop-offers-title')!;
+  const stockTitle=root.querySelector<HTMLElement>('#tag-stock-title')!;
+  shopTitle.textContent=offers.length?'商店':'商品已售出';
+  const cards=root.querySelectorAll<HTMLElement>('#tag-stock .hand-card, #shop-hand .hand-card');
   const middle=(cards.length-1)/2;
-  const pitch=Math.min(9.65,79/Math.max(1,cards.length-1));
+  const shop=root.querySelector<HTMLElement>('.shop')!;
+  shop.style.setProperty('--fan-intervals',String(Math.max(1,cards.length-1)));
+  shop.style.setProperty('--fan-half',String(Math.max(0,middle)));
+  const stockCount=stock.childElementCount;
+  stockTitle.style.setProperty('--group-position',stockCount?
+    'calc(var(--fan-center) + '+((stockCount-1)/2-middle)+' * var(--fan-pitch))':'23%');
+  shopTitle.style.setProperty('--group-position',offers.length?
+    'calc(var(--fan-center) + '+(stockCount/2)+' * var(--fan-pitch))':'75%');
   cards.forEach((card,index)=>{
     const offset=index-middle;
     const arc=offset/Math.max(1,middle);
-    card.style.setProperty('--card-center',(50.85+offset*pitch)+'%');
+    card.style.setProperty('--card-offset',String(offset));
     card.style.setProperty('--card-tilt',(arc*6.4)+'deg');
     card.style.setProperty('--card-rise',(1.45*(1-arc*arc))+'dvh');
   });
-  if(mode!=='normal')dealOffers(hand);
+  if(mode==='freeze'){
+    for(const card of hand.querySelectorAll('.hand-card[data-frozen]'))card.classList.add('hand-frost-in');
+  }
+  if(mode==='deal'||refreshing)dealOffers(hand,refreshing);
 }
 
 export function shopRoster(run:Run){
@@ -143,15 +171,33 @@ export function shopRoster(run:Run){
     (roundEnd?'<p class="muted">'+roundEnd+' 名复制将在回合结束时入队。</p>':'')+spellInventory(run)+lineupExport;
 }
 
+export function paintShopGold(root:HTMLElement,amount:number){
+  const value=root.querySelector<HTMLElement>('#shop-gold')!;
+  const balance=String(amount);
+  if(value.textContent===balance)return;
+  value.textContent=balance;
+  value.style.setProperty('--gold-digits',String(balance.length));
+}
+
+export function showShopSpend(root:HTMLElement,amount:number){
+  const pop=document.createElement('span');
+  pop.className='shop-spend-pop';
+  pop.innerHTML=coin+'−'+amount;
+  pop.addEventListener('animationend',()=>pop.remove(),{once:true});
+  root.querySelector('.shop-spend')!.replaceChildren(pop);
+}
+
 export function paintShopControls(root:HTMLElement,run:Run,mode:HandPaintMode|'spinning'='normal'){
   const spinning=mode==='spinning';
   const frozenSlots=frozenShopSlots(run);
-  root.querySelector('#shop-gold')!.textContent=String(run.gold);
+  paintShopGold(root,run.gold);
   root.querySelector<HTMLButtonElement>('[data-act="refresh"]')!.disabled=spinning||!canRefreshShop(run);
   const freeze=root.querySelector<HTMLButtonElement>('[data-act="freeze"]')!;
   freeze.disabled=spinning||run.shop.offers.every(offer=>offer.sold);
-  freeze.setAttribute('aria-pressed',String(frozenSlots.length>0));
-  freeze.textContent=frozenSlots.length?'解冻':'冻结';
+  const frozen=frozenSlots.length>0;
+  freeze.setAttribute('aria-pressed',String(frozen));
+  freeze.title=frozen?'解冻商品':'将当前商品保留到下回合首次刷新';
+  freeze.querySelector('.shop-tool-caption')!.textContent=frozen?'已冻结':'冻结';
   if(spinning){
     for(const face of root.querySelectorAll<HTMLButtonElement>('.hand-face'))face.disabled=true;
   }else paintHand(root,run,mode,frozenSlots);
@@ -209,6 +255,7 @@ export function paintShopOpponent(root:HTMLElement,run:Run){
 }
 
 export function renderShop(root:HTMLElement,run:Run){
+  const balance=String(run.gold);
   root.innerHTML=header(run,'shop')+'<section class="shop" aria-label="备战"><div class="shop-floor">'+
     '<aside class="wall-stock"><section aria-labelledby="relic-title">'+
     '<h2 id="relic-title">遗物</h2><div class="relic-slots" aria-label="遗物展示预留">'+
@@ -227,17 +274,23 @@ export function renderShop(root:HTMLElement,run:Run){
     '<button class="primary fight-button" data-act="fight"></button>'+
     '<button class="primary fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div></div>'+
+    '<aside class="shop-purse" aria-label="金币余额">'+coin+'<span class="shop-balance" role="status" aria-atomic="true">'+
+    '<strong id="shop-gold" style="--gold-digits:'+balance.length+'">'+balance+'</strong><small>金</small></span>'+
+    '<div class="shop-spend" aria-hidden="true"></div></aside>'+
     '<section class="hand-tray" aria-label="手牌">'+
+    '<div class="hand-outgoing" inert aria-hidden="true"></div>'+
     '<div id="tag-stock" role="group" aria-labelledby="tag-stock-title"></div>'+
     '<div id="shop-hand" role="group" aria-labelledby="shop-offers-title"></div>'+
     '<p id="tag-help" class="sr-only">拖到棋子上使用</p>'+
     '<p id="hand-help" class="sr-only">拖商品到轮盘购买，标签拖到棋子上。</p></section>'+
-    '<div class="hand-dock"><div class="hand-groups"><span id="tag-stock-title">持有标签</span><span id="shop-offers-title">商店</span></div>'+
-    '<span class="shop-purse">余额 <strong id="shop-gold">'+run.gold+'</strong> 金</span>'+
-    '<div class="shelf-actions"><button type="button" class="freeze" data-act="freeze" aria-label="冻结商品" '+
-    'title="将当前商品保留到下回合首次刷新">冻结</button>'+
-    '<button type="button" class="refresh" data-act="refresh"><span>刷新商品</span>'+
-    '<span class="offer-cost">'+REFRESH_COST+' 金</span></button></div></div></section>';
+    '<div class="hand-dock"><div class="hand-groups"><span id="tag-stock-title">持有标签</span><span id="shop-offers-title">商店</span></div></div>'+
+    '<div class="shelf-actions" role="group" aria-label="商品操作">'+
+    '<button type="button" class="shop-tool refresh" data-act="refresh" aria-label="刷新商品，'+REFRESH_COST+' 金币">'+
+    '<span class="shop-orb" aria-hidden="true"><span class="shop-tool-icon"></span><span class="shop-tool-cost">'+REFRESH_COST+' 金</span></span>'+
+    '<span class="shop-tool-caption">刷新</span></button>'+
+    '<button type="button" class="shop-tool freeze" data-act="freeze" aria-label="冻结商品" aria-pressed="false">'+
+    '<span class="shop-orb" aria-hidden="true"><span class="shop-tool-icon"></span></span>'+
+    '<span class="shop-tool-caption">冻结</span></button></div></section>';
   paintShopBoard(root,run);
   paintShopOpponent(root,run);
   paintShopControls(root,run,'deal');

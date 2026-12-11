@@ -3,7 +3,7 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind} from './data.ts';
+import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import {EXPEDITION_HEARTS,EXPEDITION_MAX_ROUNDS,EXPEDITION_TROPHIES} from './expedition.ts';
 import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
@@ -23,7 +23,7 @@ import {recordPlaytestBattle} from './playtest-run.ts';
 import {art,fullscreenLabel,spellArt,unitTags} from './view/common.ts';
 import {audioSettings,bindAudioSettings,paintAudioButtons} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
-import {paintShopBoard,paintShopControls,paintShopOpponent,paintSpinSummary,renderShop,shopRoster} from './view/shop.ts';
+import {paintShopBoard,paintShopControls,paintShopGold,paintShopOpponent,paintSpinSummary,renderShop,shopRoster,showShopSpend} from './view/shop.ts';
 import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
 import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
@@ -258,13 +258,14 @@ document.addEventListener('unit-info',((event:CustomEvent)=>{
 
 async function spinShop(){
   if(!canSpin(run))return;
+  const cost=spinCost(run.shop.paidSpins);
   const controller=spinController=new AbortController();
   const host=app.querySelector<HTMLElement>('#reels')!;
   const message=app.querySelector('#spin-event')!;
   clearShopHand();
   host.setAttribute('aria-busy','true');
   paintShopControls(app,run,'spinning');
-  app.querySelector('#shop-gold')!.textContent=String(run.gold-spinCost(run.shop.paidSpins));
+  paintShopGold(app,run.gold-cost);
   message.textContent='转动中…';
   try{
     await afterNextPaint();
@@ -272,7 +273,7 @@ async function spinShop(){
     const result=resolveSpin(run);
     if(!result)return;
     save();
-    playSound('spend',{gain:.76});
+    shopSpend(cost,.76);
     await playShopSpin(host,previous,result,controller.signal,event=>{message.textContent=event.text;});
   }catch(error){
     console.error('Unable to play the shop reels',error);
@@ -512,6 +513,12 @@ function shopNotice(message:string){
   app.querySelector('#spin-event')!.textContent=message;
 }
 
+function shopSpend(amount:number,gain=1){
+  if(amount<=0)return;
+  showShopSpend(app,amount);
+  playSound('spend',{gain});
+}
+
 function playHandCard(card:HandCard,target:HandTarget){
   if(run.phase!=='shop'||spinController)return;
   const focused=app.contains(document.activeElement);
@@ -537,7 +544,7 @@ function buyFromHand(index:number,slot?:number){
   paintShopBoard(app,run);
   paintShopControls(app,run);
   if(kind)playSound('place');
-  playSound('spend');
+  shopSpend(offer.price);
   const newSpells=run.spells.slice(priorSpells);
   if(offer.type==='spell'){
     const visible=run.shop.board.some(symbol=>symbol?.id===newSpells[0].id);
@@ -581,7 +588,7 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   paintShopBoard(app,run);
   paintShopControls(app,run);
   playSound('tag');
-  if(offerIndex!==undefined)playSound('spend');
+  if(offerIndex!==undefined)shopSpend(run.shop.offers[offerIndex].price);
   const name=units[unit.kind].name;
   const message=result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
     (unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
@@ -620,11 +627,12 @@ app.addEventListener('click',event=>{
     case 'spin':void spinShop();break;
     case 'freeze':
       if(toggleShopFreeze(run)){
+        const frozen=frozenShopSlots(run).length>0;
         save();
         clearShopHand();
-        paintShopControls(app,run);
-        playSound('confirm');
-        shopNotice(frozenShopSlots(run).length?'商品已冻结，将保留到下回合首次刷新。':'商品已解冻。');
+        paintShopControls(app,run,frozen?'freeze':'normal');
+        playSound(frozen?'freeze':'confirm');
+        shopNotice(frozen?'商品已冻结，将保留到下回合首次刷新。':'商品已解冻。');
       }
       break;
     case 'refresh':
@@ -634,8 +642,8 @@ app.addEventListener('click',event=>{
         clearShopHand();
         paintShopControls(app,run,'refresh');
         paintSpinSummary(app,run);
-        playSound('refresh');
-        playSound('spend',{gain:.73});
+        playSound('refresh',{gain:.62});
+        shopSpend(REFRESH_COST);
         if(keepFocus&&button.disabled)app.querySelector<HTMLElement>('[data-act="freeze"]')?.focus({preventScroll:true});
       }
       break;
