@@ -1,5 +1,5 @@
 @font-face {
-  font-family: "Rollbound Shop Pixel";
+  font-family: "Rollbound UI Pixel";
   src: url('./pixel/shop-tool.woff') format('woff');
   font-style: normal;
   font-weight: 400;
@@ -8,34 +8,71 @@
 
 .shop-roster-button { justify-self: start; font-variant-numeric: tabular-nums; }
 #app:has(.shop) { padding-bottom: var(--safe-bottom); }
+.shop-header .header-actions { gap: clamp(4px, .68vw, 10px); }
+.shop-header .header-actions .iconbtn,
+.shop-header .header-actions .iconbtn:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(2px, .4vw, 6px);
+  min-height: clamp(26px, 4.2dvh, 38px);
+  padding: 2px clamp(5px, .6vw, 9px) 4px;
+  background: url('./pixel/shop/header.png') center / 100% 100% no-repeat;
+  color: #fff3d8;
+  font: 400 clamp(11px, 1.25vw, 18px)/1 "Rollbound UI Pixel", system-ui, sans-serif;
+}
+.shop-header .header-actions .iconbtn::before {
+  content: '';
+  width: clamp(12px, 1.9vw, 27px);
+  aspect-ratio: 1;
+  background: var(--header-icon) center / contain no-repeat;
+}
+.shop-header [data-act="audio"] { --header-icon: url('./pixel/shop/audio.png'); }
+.shop-header [data-act="fullscreen"] { --header-icon: url('./pixel/shop/fullscreen.png'); }
+.shop-header [data-act="rules"] { --header-icon: url('./pixel/shop/rules.png'); }
+.shop-header .header-actions .iconbtn:hover:not(:disabled) { filter: brightness(1.14); }
 
 .shop {
+  --shop-font: "Rollbound UI Pixel", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --shop-ink: #fff3d8;
   --stage-top: clamp(2px, calc(9.7dvh - var(--header-height)), 32px);
-  --turn-height: clamp(32px, 7.35dvh, 53px);
   --dock-height: clamp(27px, 5.3dvh, 38px);
   --rail-size: 21.85%;
-  --rail-start: calc(100% - var(--rail-size) + 4vw);
-  --rail-end: .8vw;
-  --purse-top: clamp(6px, 3.8dvh, 26px);
-  --purse-height: clamp(31px, 12.6dvh, 74px);
-  --tool-size: clamp(32px, min(6.05vw, 13.3dvh), 64px);
-  --tool-caption-size: 12px;
+  --rail-gap: 1cqw;
+  --rail-end: .8cqw;
+  --rail-start: calc(100% - var(--rail-size) + var(--rail-gap));
+  --purse-top: clamp(4px, 1dvh, 10px);
+  --purse-height: clamp(47px, 18.9dvh, 111px);
+  --turn-height: clamp(48px, 11.025dvh, 80px);
+  --turn-gap: clamp(5px, 1.2dvh, 10px);
+  --rail-top: max(calc(var(--wheel-height) * .335), calc(var(--purse-top) + var(--purse-height) + 8px));
+  --tool-gap: clamp(3px, .75vw, 12px);
+  --tool-width-limit: calc((21.85cqw - var(--rail-gap) - var(--rail-end) - var(--tool-gap)) / 2);
+  --tool-height-limit: calc(var(--shop-height) - var(--rail-top) - 2 * var(--turn-height) - var(--turn-gap) - var(--tool-bottom) - 5px);
+  --tool-size: min(clamp(64px, min(12.1vw, 26.6dvh), 128px), var(--tool-width-limit), calc(var(--tool-height-limit) * 72 / 74));
   --tool-bottom: calc(var(--dock-height) + clamp(4px, 2.05dvh, 14px));
-  --fan-width: clamp(70px, 11.5vw, 154px);
-  --fan-height: clamp(84px, 23dvh, 164px);
-  --fan-peek: calc(var(--fan-height) / 3);
-  --fan-end: calc(100% - var(--rail-start) + 7px);
-  --fan-clearance: calc(var(--fan-width) / 2 + 7px);
-  --fan-pitch: min(12%, calc((100% - 2 * var(--fan-clearance)) / var(--fan-intervals, 1)));
+  --fan-width: min(clamp(105px, 17.25vw, 210px), 33dvh);
+  --fan-height: calc(var(--fan-width) * 7 / 5);
+  --fan-base: -2.8dvh;
+  --fan-peek: min(calc(var(--fan-height) / 3), calc(var(--shop-height) - var(--dock-height) - var(--wheel-height) - 6px));
+  --hand-header: calc(var(--fan-height) / 3);
+  --fan-end: calc(100% - var(--rail-start) + 5px);
+  --fan-clearance: calc(var(--fan-width) / 2 + .21 * var(--fan-height) * var(--fan-curve, 1) + 4px);
+  --fan-fit-pitch: calc((100% - 2 * var(--fan-clearance)) / var(--fan-intervals, 1));
+  --fan-pitch: min(13.8%, var(--fan-fit-pitch));
   --fan-center: min(62%, calc(100% - var(--fan-clearance) - var(--fan-half, 0) * var(--fan-pitch)));
+  --card-name-size: clamp(10px, min(2.25vw, calc(var(--hand-header) * .41)), 32px);
+  --card-price-size: clamp(8px, min(1.5vw, calc(var(--hand-header) * .31)), 22px);
   --shop-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--header-height) - var(--stage-top));
-  --wheel-height: min(74dvh, calc(var(--shop-height) - var(--dock-height) - var(--fan-peek) - 6px));
+  /* Keep the wheel's height and portrait scale independent of the taller cards. */
+  --wheel-footroom: calc(clamp(84px, 23dvh, 164px) / 3 + 6px);
+  --wheel-height: min(74dvh, calc(var(--shop-height) - var(--dock-height) - var(--wheel-footroom)));
   --stat-height: clamp(12px, 2.35dvh, 21px);
   --stat-gap: clamp(3px, .9dvh, 8px);
   --piece-width: clamp(28px, min(11.15vw, calc((var(--wheel-height) / 4 - var(--stat-height) - 8px) / .88)), 160px);
   --piece-height: calc(var(--piece-width) * .9);
   --spell-size: calc(var(--piece-width) * .51);
   position: relative;
+  container-type: inline-size;
   height: var(--shop-height);
   max-width: 1384px;
   margin: var(--stage-top) auto 0;
@@ -52,6 +89,8 @@
   --fan-window: var(--fan-peek);
   --fan-base: calc(var(--fan-peek) - var(--fan-height));
   --fan-curve: 0;
+  --fan-pitch: min(calc(var(--fan-width) * .90), var(--fan-fit-pitch));
+  --hand-header: var(--fan-peek);
 }
 
 .reel-panel {
@@ -186,38 +225,55 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   min-width: 0;
 }
 .shop-rail {
-  top: max(calc(var(--wheel-height) * .38), calc(var(--purse-top) + var(--purse-height) + 10px));
-  bottom: calc(var(--tool-bottom) + var(--tool-size) + 1.15 * var(--tool-caption-size) + 15px);
+  top: var(--rail-top);
+  bottom: calc(var(--tool-bottom) + var(--tool-size) * 74 / 72 + 5px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
-.shop-actions { display: grid; gap: clamp(6px, 1.5dvh, 11px); }
-.fight-button, .spin-button {
+.shop-actions { display: grid; gap: var(--turn-gap); }
+.shop-actions .fight-button, .shop-actions .spin-button {
+  position: relative;
   min-height: var(--turn-height);
+  height: var(--turn-height);
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 3px 7px;
-  border-color: #302732;
-  box-shadow: inset 0 1px #f7e0b64b, 0 2px #3e2f3699;
-  font-size: clamp(.78rem, 1.4vw, 1.25rem);
-  font-weight: 850;
+  gap: .2em;
+  padding: 0 6% 3px 33%;
+  border: 0;
+  background: var(--turn-skin) center / 100% 100% no-repeat;
+  color: var(--shop-ink);
+  font: 400 clamp(12px, min(2.65vw, calc(var(--turn-height) * .46)), 38px)/1 var(--shop-font);
+  text-shadow: 1px 2px #211b27;
   white-space: nowrap;
 }
-.fight-button {
-  position: relative;
-  gap: 4px;
+.shop-actions [data-act="spin"] { --turn-skin: url('./pixel/shop/roll.png'); }
+.shop-actions [data-act="fight"] { --turn-skin: url('./pixel/shop/fight.png'); }
+.shop-actions [data-act="skip-spin"] { --turn-skin: url('./pixel/shop/skip.png'); }
+.shop-actions [data-act="reset"] { --turn-skin: url('./pixel/shop/reset.png'); }
+.shop-actions :is(.fight-button, .spin-button):hover:not(:disabled) { background-color: transparent; filter: brightness(1.14); }
+.shop-actions :is(.fight-button, .spin-button):active:not(:disabled) { translate: 0 1px; }
+.shop-actions :is(.fight-button, .spin-button):focus-visible { outline-color: #ffe1a5; }
+.shop-actions .fight-button small {
+  min-width: 0;
+  color: #eaf2cb;
+  font-size: .67em;
   line-height: 1.12;
+  text-align: right;
+  white-space: normal;
 }
-.skip-button { justify-content: center; }
-.fight-button small { color: var(--ink); font-size: clamp(.58rem, 1vw, .8rem); }
-.fight-button[data-act="fight"], .fight-button[data-act="reset"] { background: var(--panel); color: var(--ink); }
-.fight-button[data-act="fight"]:hover:not(:disabled) { background: var(--panel-soft); }
-.spin-button .offer-cost { font: 800 clamp(.62rem, 1vw, .82rem)/1 "DejaVu Sans Mono", monospace; }
-.offer-cost { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-.offer-cost .coin { width: 11px; height: 11px; }
+.shop-actions :is([data-act="skip-spin"], [data-act="reset"]) { font-size: clamp(10px, 1.85vw, 25px); }
+.shop-actions [data-act="reset"] small { color: #ffdfb0; }
+.spin-button .offer-cost {
+  position: absolute;
+  inset-inline-end: 7.5%;
+  top: 45%;
+  translate: 0 -50%;
+  color: #ffe8ad;
+  font-size: min(.86em, calc(2.35cqw / (.75 * var(--cost-digits, 1))));
+  font-variant-numeric: tabular-nums;
+}
 .spin-controls { position: relative; min-width: 0; }
 .spin-event {
   display: -webkit-box;
@@ -292,43 +348,38 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 #shop-offers-title { color: #f2dbb6; }
 
 .shop-purse {
-  --purse-coin-size: clamp(16px, 2.8vw, 36px);
-  --purse-unit-size: clamp(9px, 1.38vw, 16px);
-  --purse-gap: clamp(4px, 1.2vw, 12px);
+  --purse-unit-size: clamp(12px, 1.9vw, 29px);
+  --purse-gap: clamp(3px, 1vw, 12px);
   top: var(--purse-top);
   z-index: 5;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 43% minmax(0, 47%) 10%;
   align-items: center;
-  min-height: var(--purse-height);
-  gap: var(--purse-gap);
-  padding: clamp(5px, 1.2dvh, 11px) clamp(7px, 1.2vw, 15px);
-  border: 2px solid #2b2028;
-  border-radius: clamp(14px, 2.5vw, 24px);
-  background: linear-gradient(180deg, #4f3727b8, #2b212ac9), url('./pixel/hand-stone.png') center / cover #4f3e36;
-  box-shadow: inset 0 0 0 1px #ab8357, inset 0 -3px #22182270, 0 3px #21192390;
-  color: #ffe1a0;
-  line-height: 1;
-  text-shadow: 0 2px #271c24, 0 0 7px #4a302b;
+  height: var(--purse-height);
+  padding-bottom: 7px;
+  background: url('./pixel/shop/purse.png') center / 100% 100% no-repeat;
+  color: #ffe5a3;
+  font: 400 1rem/1 var(--shop-font);
+  text-shadow: 1px 2px #211b27;
   container-type: inline-size;
   pointer-events: none;
 }
-.shop-purse > .coin { width: var(--purse-coin-size); height: var(--purse-coin-size); }
 .shop-balance {
+  grid-column: 2;
   justify-self: end;
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--purse-gap);
   white-space: nowrap;
 }
 .shop-balance strong {
-  font-size: min(clamp(21px, min(4.3vw, 9.3dvh), 50px),
-    calc((100cqi - var(--purse-coin-size) - var(--purse-gap) - var(--purse-unit-size) - 4px) / (.68 * var(--gold-digits, 2))));
-  font-weight: 860;
+  font-size: min(calc(var(--purse-height) * .61),
+    calc((47cqi - var(--purse-gap) - var(--purse-unit-size)) / (.77 * var(--gold-digits, 2))));
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   line-height: .97;
 }
-.shop-balance small { font-size: var(--purse-unit-size); font-weight: 740; color: #ead1a4; }
+.shop-balance small { font-size: var(--purse-unit-size); color: var(--shop-ink); }
 .shop-spend { position: absolute; top: 100%; right: 10%; }
 .shop-spend-pop {
   position: relative;
@@ -367,153 +418,108 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, var(--tool-size)));
   justify-content: center;
-  gap: clamp(6px, 1.25vw, 15px);
+  gap: var(--tool-gap);
 }
 .shop-tool {
-  --tool-face: #80583d;
-  --tool-highlight: #d0a36a;
-  --tool-shade: #513630;
-  display: grid;
-  place-items: center;
-  align-content: start;
-  gap: 8px;
+  position: relative;
+  aspect-ratio: 72 / 74;
   min-height: 0;
   padding: 0;
   border: 0;
-  background: none;
-  color: #f7dfbd;
-  font: 400 var(--tool-caption-size)/1.15 "Rollbound Shop Pixel", system-ui, sans-serif;
+  background: var(--tool-skin) center / 100% 100% no-repeat;
+  color: var(--shop-ink);
+  font: 400 clamp(8px, calc(var(--tool-size) * .226), 29px)/1 var(--shop-font);
   text-shadow: 1px 2px #261c28;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
 }
-.shop-tool:hover:not(:disabled) { background: none; color: #ffe5b8; }
+.shop-tool:hover:not(:disabled) { background-color: transparent; filter: brightness(1.14); }
 .shop-tool:focus-visible { outline-color: #f3cb85; }
-.shop-tool:hover:not(:disabled) .shop-orb { filter: brightness(1.14); }
-.shop-tool:active:not(:disabled) .shop-orb { translate: 0 2px; }
-.shop-orb {
-  --pixel-frame: polygon(
-    6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px,
-    calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px),
-    calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px),
-    calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%,
-    6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px),
-    0 calc(100% - 6px), 0 6px, 2px 6px, 2px 2px, 6px 2px
-  );
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  place-items: center;
-  width: min(var(--tool-size), 100%);
-  aspect-ratio: 1;
-}
-.shop-orb::before, .shop-orb::after {
-  content: '';
-  position: absolute;
-  clip-path: var(--pixel-frame);
-  pointer-events: none;
-}
-.shop-orb::before {
-  inset: 0 0 -3px;
-  z-index: -2;
-  background: #2b2029;
-}
-.shop-orb::after {
-  inset: 2px;
-  z-index: -1;
-  background: var(--tool-face);
-  box-shadow: inset 2px 2px var(--tool-highlight), inset -2px -3px var(--tool-shade);
-}
-.shop:has(.hand-outgoing > .hand-card) .refresh {
-  --tool-face: #9a6942;
-  --tool-highlight: #f6cc83;
-}
-.shop-tool.freeze {
-  --tool-face: #4b5968;
-  --tool-highlight: #91a7b3;
-  --tool-shade: #343944;
-}
+.shop-tool:active:not(:disabled) { translate: 0 2px; }
+.shop-tool.refresh { --tool-skin: url('./pixel/shop/refresh.png'); }
+.shop-tool.freeze { --tool-skin: url('./pixel/shop/freeze.png'); }
+.shop:has(.hand-outgoing > .hand-card) .refresh { filter: brightness(1.23); }
 .shop-tool.freeze[aria-pressed='true'] {
-  --tool-face: #366478;
-  --tool-highlight: #acdfed;
-  --tool-shade: #283f52;
-  color: #cbeefa;
+  filter: brightness(1.21) drop-shadow(0 0 5px #85c1dc92);
+  color: #d6f5ff;
 }
-.shop-tool-icon {
-  width: 32px;
-  aspect-ratio: 1;
-  background: center / contain no-repeat;
-  image-rendering: pixelated;
+.shop-tool-caption {
+  position: absolute;
+  top: 84.5%;
+  left: 50%;
+  translate: -50% -50%;
 }
-.refresh .shop-tool-icon { background-image: url('./pixel/shop-refresh.png'); }
-.freeze .shop-tool-icon { background-image: url('./pixel/shop-freeze.png'); }
+.shop-tool.freeze[aria-pressed='true'] .shop-tool-caption { font-size: .89em; }
 .shop-tool-cost {
   position: absolute;
-  bottom: -5px;
-  left: 50%;
-  translate: -50% 0;
-  padding: 1px 3px 2px;
-  border: 1px solid #b58a54;
-  background: #402d31;
-  box-shadow: 0 2px #261c28;
-  color: #ffdc94;
-  line-height: 1;
+  top: 64%;
+  left: 89.5%;
+  translate: -50% -50%;
+  font-size: .66em;
+  color: #ffe5ab;
 }
 
 .hand-tray {
   position: absolute;
   z-index: 4;
   inset: auto var(--fan-end) var(--dock-height) 0;
-  height: var(--fan-window, calc(var(--fan-height) + 2.6dvh));
+  height: var(--fan-window, min(calc(var(--fan-height) + 3dvh + .11 * var(--fan-width)), calc(var(--shop-height) - var(--dock-height))));
   overflow: hidden;
+  overflow: clip;
   pointer-events: none;
 }
 .hand-card {
+  --hand-skin: url('./pixel/shop/card-unit.png');
+  --hand-trim: #9b7158;
+  --hand-art-height: var(--piece-height);
+  --hand-tilt: calc(var(--card-tilt) * var(--fan-curve, 1));
+  --hand-outline: polygon(9% 0, 91% 0, 98% 4%, 100% 7%, 100% 93%, 97% 97%, 91% 100%, 9% 100%, 2% 96%, 0 93%, 0 7%, 3% 3%);
   position: absolute;
   left: calc(var(--fan-center) + var(--card-offset) * var(--fan-pitch));
   bottom: calc(var(--fan-base, 1px) + var(--card-rise) * var(--fan-curve, 1));
   width: var(--fan-width);
   height: var(--fan-height);
   translate: -50% 0;
+  rotate: var(--hand-tilt);
+  transform-origin: 50% 100%;
   isolation: isolate;
   touch-action: none;
-  pointer-events: auto;
+  pointer-events: none;
   -webkit-touch-callout: none;
 }
 .hand-outgoing { position: absolute; inset: 0; pointer-events: none; }
-.hand-outgoing .hand-card { pointer-events: none; }
+.hand-outgoing :is(.hand-face, .hand-info) { pointer-events: none; }
 .hand-card:is(:hover, :focus-within, :has(.hand-face[aria-pressed='true'])) { z-index: 1; }
 .hand-card::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 0;
-  transform: rotate(calc(var(--card-tilt) * var(--fan-curve, 1)));
-  transform-origin: 50% 70%;
-  background:
-    linear-gradient(180deg, #39282063 0, #3928204d 32%, #30211907 33%, #3021194a 100%),
-    url('./pixel/hand-stone.png') center / cover, #7f6d5d;
-  border: 2px solid #36272a;
-  box-shadow: inset 0 0 0 1px #b29a80, inset 0 -4px #2c20234f, 1px 3px 4px #1c151faa;
+  background: var(--hand-skin) center / 100% 100% no-repeat;
   pointer-events: none;
 }
-.hand-card[data-card-type='held-tag']::before {
-  background:
-    linear-gradient(180deg, #30262080 0, #30262066 32%, #281d1840 33%, #281d1860 100%),
-    url('./pixel/hand-stone.png') center / cover, #7f6d5d;
+.hand-card[data-card-type='spell'] {
+  --hand-skin: url('./pixel/shop/card-spell.png');
+  --hand-trim: #7190a2;
+  --hand-art-height: var(--spell-size);
 }
-.hand-card[data-frozen]::before {
-  background: linear-gradient(150deg, #a3d7ed4c, #79a6be21 21%, #2f46557d 90%),
-    url('./pixel/hand-stone.png') center / cover #596574;
-  border-color: #33444f;
-  box-shadow: inset 0 0 0 1px #b8e3ed, inset 0 0 8px #a5def46e, 0 0 5px #85b8cd8f;
+.hand-card[data-card-type='tag'] {
+  --hand-skin: url('./pixel/shop/card-tag.png');
+  --hand-trim: #7f906e;
+  --hand-art-height: var(--tag-icon-size);
 }
+.hand-card[data-card-type='held-tag'] {
+  --hand-skin: url('./pixel/shop/card-held.png');
+  --hand-trim: #978391;
+  --hand-art-height: var(--tag-icon-size);
+}
+.hand-card[data-frozen] { --hand-trim: #a1cddb; }
+.hand-card[data-frozen]::before { filter: saturate(.83) hue-rotate(152deg) brightness(1.12); }
 .hand-frost-in::after {
   content: '';
   position: absolute;
   inset: 2px;
-  transform: rotate(calc(var(--card-tilt) * var(--fan-curve, 1)));
-  transform-origin: 50% 70%;
+  clip-path: var(--hand-outline);
   background: linear-gradient(116deg, transparent 26%, #c7eef38c 48%, transparent 61%) 0 0 / 195% 100% no-repeat;
   animation: shop-frost-sweep 430ms ease-out both;
   pointer-events: none;
@@ -529,13 +535,17 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template: clamp(13px, 3.25dvh, 23px) clamp(11px, 2.8dvh, 19px) minmax(0, 1fr) / minmax(0, 1fr);
-  padding: clamp(3px, .67dvh, 6px) 0 6px;
+  grid-template: calc(var(--hand-header) * .40) calc(var(--hand-header) * .34) minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(2px, calc(var(--hand-header) * .08), 9px) 0 0;
   border: 0;
   background: none;
-  color: var(--cave-text);
+  clip-path: var(--hand-outline);
+  color: var(--shop-ink);
   cursor: grab;
   user-select: none;
+  pointer-events: auto;
+  touch-action: none;
+  font-family: var(--shop-font);
   text-shadow: 0 1px 2px #201824;
 }
 .hand-face:hover:not(:disabled) { background: #e8c89c14; }
@@ -545,45 +555,65 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-card[data-frozen] .hand-name { color: #abdef3; }
 .hand-face:focus-visible, .hand-face[aria-pressed="true"] { outline-offset: -2px; }
 .hand-face[aria-pressed="true"] { outline: 2px solid #94b3ec; }
-.hand-portrait {
-  position: relative;
-  grid-area: 3 / 1;
+.hand-card .hand-portrait {
+  position: absolute;
+  inset: auto 0 20%;
+  height: var(--hand-art-height);
   display: grid;
   place-items: center;
-  min-width: 0;
-  min-height: 0;
+  rotate: calc(-1 * var(--hand-tilt));
+}
+.hand-card .hand-portrait::before {
+  content: '';
+  position: absolute;
+  top: calc(100% - clamp(4px, 1.2dvh, 10px));
+  left: 50%;
+  width: min(57%, calc(var(--piece-width) * .79));
+  aspect-ratio: 3;
+  translate: -50% 0;
+  background: url('./pixel/cavern-ledge.png') center / contain no-repeat;
 }
 .hand-card .hand-portrait .sprite { position: absolute; width: var(--piece-width); height: var(--piece-height); }
 .hand-card[data-card-type="spell"] .hand-portrait .sprite { width: var(--spell-size); height: var(--spell-size); }
+.hand-card .hand-portrait .tag-icon { position: relative; }
 .hand-name {
   grid-area: 1 / 1;
   place-self: center;
-  max-width: 100%;
+  max-width: 95%;
   padding-inline: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: inherit;
-  font-size: clamp(.67rem, 1.22vw, 1.02rem);
-  font-weight: 850;
-  line-height: 1.1;
+  font-size: var(--card-name-size);
+  font-weight: 400;
+  line-height: 1;
   text-align: center;
   white-space: nowrap;
 }
 .hand-price {
   grid-area: 2 / 1;
   place-self: center;
-  color: #ffe0a9;
-  font-size: clamp(.59rem, 1.02vw, .85rem);
-  line-height: 1.12;
-  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: .24em;
+  max-width: 84%;
+  padding: 1px .34em;
+  border-bottom: 1px solid var(--hand-trim);
+  border-radius: 3px;
+  background: #312732;
+  color: #ffe1a4;
+  font-size: var(--card-price-size);
+  line-height: 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.hand-name, .hand-price { rotate: calc(-1 * var(--hand-tilt)); }
+.hand-price .coin { width: .85em; height: .85em; }
 .hand-card[data-card-type='held-tag'] .hand-price { color: #e2ccb1; }
 .hand-info {
   position: absolute;
-  top: clamp(12px, 3.2dvh, 23px);
-  right: 3px;
+  top: calc(var(--hand-header) * .49);
+  right: 5%;
   min-width: 20px;
   min-height: 20px;
   display: grid;
@@ -594,8 +624,10 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   color: var(--cave-muted);
   opacity: 0;
   font: 700 11px/1 monospace;
+  pointer-events: none;
+  rotate: calc(-1 * var(--hand-tilt));
 }
-.hand-card:hover .hand-info, .hand-info:focus-visible { opacity: 1; }
+.hand-card:hover .hand-info, .hand-info:focus-visible { opacity: 1; pointer-events: auto; }
 .hand-info span {
   display: grid;
   place-items: center;
@@ -705,11 +737,11 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 }
 .hand-arrow.on-target { color: var(--green); }
 
-.fight-button[data-act="fight"].fight-cued:enabled { background: #dbeeac; }
 .fight-button.fight-cued:enabled::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 2px 2px 6px;
+  border-radius: 8px;
   box-shadow: inset 0 0 0 2px #75a255, 0 0 8px #7fae6090;
   animation: fight-glow 2.4s ease-in-out infinite alternate;
   pointer-events: none;
@@ -724,9 +756,12 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   .hand-frost-in::after { content: none; }
 }
 
-.hand-ghost .hand-portrait { width: 100%; height: 100%; padding: 0; place-items: center; }
+.hand-ghost .hand-portrait { display: grid; width: 100%; height: 100%; place-items: center; }
 .hand-ghost .sprite { width: 100%; height: 100%; }
 
-@media (max-width: 620px) {
-  .fight-button { flex-wrap: wrap; justify-content: center; gap: 1px 4px; }
+@media (max-height: 340px) {
+  .shop {
+    --purse-height: clamp(37px, 16.4dvh, 58px);
+    --turn-height: clamp(36px, 12.2dvh, 43px);
+  }
 }

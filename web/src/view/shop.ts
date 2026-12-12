@@ -74,7 +74,7 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
   return '<article class="hand-card" data-card-type="'+kind+'"'+(frozen?' data-frozen':'')+'>'+
     '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
     '" aria-describedby="'+(count?'tag-help':'hand-help')+'"'+(disabled?' disabled':'')+'>'+
-    '<span class="hand-price">'+(count?'×'+count:price+' 金')+'</span>'+
+    '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span>'+
     '<span class="hand-portrait">'+portrait+'</span><strong class="hand-name">'+title+'</strong></button>'+
     '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"><span aria-hidden="true">i</span></button></article>';
 }
@@ -154,8 +154,8 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     const offset=index-middle;
     const arc=offset/Math.max(1,middle);
     card.style.setProperty('--card-offset',String(offset));
-    card.style.setProperty('--card-tilt',(arc*6.4)+'deg');
-    card.style.setProperty('--card-rise',(1.45*(1-arc*arc))+'dvh');
+    card.style.setProperty('--card-tilt',(arc*12)+'deg');
+    card.style.setProperty('--card-rise',(2.8*(1-arc*arc))+'dvh');
   });
   if(mode==='freeze'){
     for(const card of hand.querySelectorAll('.hand-card[data-frozen]'))card.classList.add('hand-frost-in');
@@ -212,7 +212,7 @@ export function paintShopControls(root:HTMLElement,run:Run,mode:HandPaintMode|'s
   fight.disabled=spinning||!ready||matching;
   fight.hidden=stranded;
   fight.classList.toggle('fight-cued',!fight.disabled&&!hasShopAction(run));
-  fight.innerHTML='<span>开战</span><small>'+(matching?'匹配中…':ready?'第 '+(run.stage+1)+' 战':'先招募单位')+'</small>';
+  fight.innerHTML='<span>开战</span><small>'+(matching?'匹配中…':ready?'第'+(run.stage+1)+'战':'先招募单位')+'</small>';
   const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
   reset.hidden=!stranded;
   reset.disabled=spinning;
@@ -224,7 +224,8 @@ export function paintShopControls(root:HTMLElement,run:Run,mode:HandPaintMode|'s
   spin.disabled=spinning||!canSpin(run);
   spin.hidden=spinning;
   spin.setAttribute('aria-label','摇盘，'+cost+' 金币');
-  spin.innerHTML='<span>摇盘</span><span class="offer-cost" aria-hidden="true">'+coin+cost+'</span>';
+  spin.innerHTML='<span>摇盘</span><span class="offer-cost" aria-hidden="true" style="--cost-digits:'+
+    String(cost).length+'">'+cost+'</span>';
   root.querySelector<HTMLButtonElement>('[data-act="skip-spin"]')!.hidden=!spinning;
   root.querySelector('#wheel-status')!.textContent=symbols===0?'招募单位或购买法术后可摇盘。':
     run.gold<cost?'还差 '+(cost-run.gold)+' 金。':'';
@@ -268,13 +269,13 @@ export function renderShop(root:HTMLElement,run:Run){
     '<div id="reels" class="wheel-board" tabindex="-1" role="group" aria-label="轮盘棋格"></div></section>'+
     '<div class="shop-rail">'+
     '<div class="shop-actions" role="group" aria-label="回合操作">'+
-    '<div class="spin-controls"><button class="gold spin-button" data-act="spin" aria-describedby="wheel-status"></button>'+
-    '<button class="spin-button skip-button" data-act="skip-spin" hidden>跳过动画</button>'+
+    '<div class="spin-controls"><button class="spin-button" data-act="spin" aria-describedby="wheel-status"></button>'+
+    '<button class="spin-button" data-act="skip-spin" hidden>跳过动画</button>'+
     '<small id="wheel-status" class="sr-only"></small></div>'+
-    '<button class="primary fight-button" data-act="fight"></button>'+
-    '<button class="primary fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
+    '<button class="fight-button" data-act="fight"></button>'+
+    '<button class="fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div></div>'+
-    '<aside class="shop-purse" aria-label="金币余额">'+coin+'<span class="shop-balance" role="status" aria-atomic="true">'+
+    '<aside class="shop-purse" aria-label="金币余额"><span class="shop-balance" role="status" aria-atomic="true">'+
     '<strong id="shop-gold" style="--gold-digits:'+balance.length+'">'+balance+'</strong><small>金</small></span>'+
     '<div class="shop-spend" aria-hidden="true"></div></aside>'+
     '<section class="hand-tray" aria-label="手牌">'+
@@ -286,10 +287,9 @@ export function renderShop(root:HTMLElement,run:Run){
     '<div class="hand-dock"><div class="hand-groups"><span id="tag-stock-title">持有标签</span><span id="shop-offers-title">商店</span></div></div>'+
     '<div class="shelf-actions" role="group" aria-label="商品操作">'+
     '<button type="button" class="shop-tool refresh" data-act="refresh" aria-label="刷新商品，'+REFRESH_COST+' 金币">'+
-    '<span class="shop-orb" aria-hidden="true"><span class="shop-tool-icon"></span><span class="shop-tool-cost">'+REFRESH_COST+' 金</span></span>'+
+    '<span class="shop-tool-cost" aria-hidden="true">'+REFRESH_COST+'</span>'+
     '<span class="shop-tool-caption">刷新</span></button>'+
     '<button type="button" class="shop-tool freeze" data-act="freeze" aria-label="冻结商品" aria-pressed="false">'+
-    '<span class="shop-orb" aria-hidden="true"><span class="shop-tool-icon"></span></span>'+
     '<span class="shop-tool-caption">冻结</span></button></div></section>';
   paintShopBoard(root,run);
   paintShopOpponent(root,run);
