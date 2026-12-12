@@ -11,9 +11,12 @@ export const volumeGroups={
 
 type VolumeGroup=keyof typeof volumeGroups;
 type EffectGroup=Exclude<VolumeGroup,'music'>;
-type SoundOptions={gain?:number;rate?:number;signal?:AbortSignal};
-type Voice={source:AudioBufferSourceNode;group:EffectGroup;priority:number};
-type SoundMix={group:EffectGroup;level:number;priority?:number};
+type SoundOptions={gain?:number;rate?:number;signal?:AbortSignal;delayMs?:number;repeatKey?:string};
+type Voice={
+  source:AudioBufferSourceNode;gain:GainNode;group:EffectGroup;priority:number;
+  startAt:number;availableAt:number;repeatKey?:string;fading?:Voice;
+};
+type SoundMix={group:EffectGroup;level:number;priority?:number;pitchCents?:number};
 type VariantHistory={remaining:number[];last?:number};
 
 const volumesKey='rollbound.audio.volumes.v1';
@@ -30,12 +33,21 @@ const soundMix:Record<EffectSound,SoundMix>={
   stop:{group:'reels',level:.80,priority:1},
   link:{group:'reels',level:.87,priority:1},
   fight:{group:'battle',level:.78,priority:2},
-  hitArrow:{group:'battle',level:.56,priority:1},
-  hitClash:{group:'battle',level:.60,priority:1},
-  hitImpact:{group:'battle',level:.48,priority:1},
-  hitFel:{group:'battle',level:.48,priority:1},
-  hitMagic:{group:'battle',level:.55,priority:1},
-  shield:{group:'battle',level:.82,priority:2},
+  attackSwing:{group:'battle',level:.34,pitchCents:50},
+  attackBow:{group:'battle',level:.37,pitchCents:45},
+  attackCast:{group:'battle',level:.36,pitchCents:50},
+  hitFlesh:{group:'battle',level:.58,priority:2,pitchCents:60},
+  hitGel:{group:'battle',level:.55,priority:2,pitchCents:90},
+  hitBone:{group:'battle',level:.51,priority:2,pitchCents:60},
+  hitArmor:{group:'battle',level:.55,priority:2,pitchCents:45},
+  hitStone:{group:'battle',level:.61,priority:2,pitchCents:45},
+  shieldContact:{group:'battle',level:.51,priority:2,pitchCents:40},
+  shieldBreak:{group:'battle',level:.72,priority:2,pitchCents:35},
+  deathFlesh:{group:'battle',level:.52,priority:2,pitchCents:50},
+  deathGel:{group:'battle',level:.51,priority:2,pitchCents:65},
+  deathBone:{group:'battle',level:.51,priority:2,pitchCents:45},
+  deathArmor:{group:'battle',level:.51,priority:2,pitchCents:40},
+  deathStone:{group:'battle',level:.54,priority:2,pitchCents:40},
   summon:{group:'battle',level:.85,priority:2},
   win:{group:'battle',level:.88,priority:3},
   loss:{group:'battle',level:.83,priority:3},
@@ -44,6 +56,7 @@ const soundMix:Record<EffectSound,SoundMix>={
 
 export const effectVoiceLimit=3;
 const voices=new Set<Voice>();
+const fadingVoices=new Set<Voice>();
 const variants=new Map<EffectSound,VariantHistory>();
 
 function clampVolume(value:number){return Math.max(0,Math.min(100,Math.round(value)));}
@@ -166,12 +179,30 @@ export function storeAudioVolumes(){
 }
 
 function stopVoice(voice:Voice){
+  const reserved=voices.delete(voice);
+  if(fadingVoices.delete(voice)||reserved)voice.source.stop();
+  const fading=voice.fading;
+  if(fading&&fadingVoices.delete(fading))fading.source.stop();
+}
+
+function fadeForReplacement(voice:Voice,now:number):Pick<Voice,'availableAt'|'fading'>{
   voices.delete(voice);
-  voice.source.stop();
+  if(voice.startAt>now){
+    voice.source.stop();
+    return {availableAt:voice.availableAt,fading:voice.fading};
+  }
+  const silenceAt=now+.006;
+  voice.gain.gain.setValueAtTime(voice.gain.gain.value,now);
+  voice.gain.gain.linearRampToValueAtTime(0,silenceAt);
+  voice.source.stop(silenceAt);
+  voice.fading=undefined;
+  fadingVoices.add(voice);
+  // The replacement cannot begin until this same voice has finished fading.
+  return {availableAt:silenceAt,fading:voice};
 }
 
 export function stopEffects(group?:EffectGroup){
-  for(const voice of voices){
+  for(const voice of [...voices,...fadingVoices]){
     if(group===undefined||voice.group===group)stopVoice(voice);
   }
 }
@@ -194,10 +225,13 @@ function effectSlice(sound:EffectSound){
 }
 
 export function playSound(sound:EffectSound,options:SoundOptions={}){
-  const {group,level,priority=0}=soundMix[sound];
+  const {group,level,priority=0,pitchCents=0}=soundMix[sound];
   if(!context||!buses||!effectBuffer||!isAudioReady()||!volumes[group]||
     document.hidden||options.signal?.aborted)return;
 
+  const now=context.currentTime;
+  if(options.repeatKey&&[...voices].some(voice=>voice.repeatKey===options.repeatKey&&now-voice.startAt<.055))return;
+  let slot:Pick<Voice,'availableAt'|'fading'>={availableAt:now};
   if(voices.size>=effectVoiceLimit){
     // Set iteration gives the oldest voice precedence when priorities match.
     let weakest:Voice|undefined;
@@ -205,21 +239,24 @@ export function playSound(sound:EffectSound,options:SoundOptions={}){
       if(!weakest||voice.priority<weakest.priority)weakest=voice;
     }
     if(!weakest||weakest.priority>priority)return;
-    stopVoice(weakest);
+    slot=fadeForReplacement(weakest,now);
   }
   const source=context.createBufferSource();
   const gain=context.createGain();
   gain.gain.value=level*(options.gain??1);
   source.buffer=effectBuffer;
-  source.playbackRate.value=options.rate??1;
+  const cents=pitchCents?(2*Math.random()-1)*pitchCents:0;
+  source.playbackRate.value=(options.rate??1)*2**(cents/1200);
   source.connect(gain).connect(buses[group]);
-  const voice={source,group,priority};
+  const startAt=Math.max(slot.availableAt,now+(options.delayMs??0)/1000);
+  const voice:Voice={source,gain,group,priority,startAt,repeatKey:options.repeatKey,...slot};
   source.onended=()=>{
     voices.delete(voice);
+    fadingVoices.delete(voice);
     source.disconnect();
     gain.disconnect();
   };
   const [offset,length]=effectSlice(sound);
-  source.start(0,offset/effectSampleRate,length/effectSampleRate);
+  source.start(startAt,offset/effectSampleRate,length/effectSampleRate);
   voices.add(voice);
 }

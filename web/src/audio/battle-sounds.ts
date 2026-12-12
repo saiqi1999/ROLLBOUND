@@ -1,74 +1,125 @@
-import type {Battle,Moment} from '../battle/model.ts';
+import type {Battle,Moment,Unit} from '../battle/model.ts';
+import {maxHealth} from '../battle/unit-state.ts';
 import type {Kind} from '../data.ts';
 import type {PlaybackFrame} from '../playback.ts';
+import {ATTACK_MS} from '../timing.ts';
 import type {EffectSound} from './effect-slices.ts';
 
-type HitSound=Extract<EffectSound,`hit${string}`>;
-type Hit={sound:HitSound;damage:number};
-type Cue={sound:EffectSound;gain:number;rate?:number};
+type Cue={sound:EffectSound;gain:number;delayMs?:number;repeatKey?:string};
 
-const unitHits:Record<Kind,HitSound>={
-  soldier:'hitClash',swordsman:'hitClash',lancer:'hitClash',axeman:'hitClash',templar:'hitClash',tridentGuard:'hitClash',
-  page:'hitClash',armoredSkeleton:'hitClash',greatswordSkeleton:'hitClash',
-  orc:'hitClash',armoredOrc:'hitClash',orcRider:'hitClash',eliteOrc:'hitClash',
-  guard:'hitImpact',tauren:'hitImpact',slime:'hitImpact',bat:'hitImpact',
-  hammerPunisher:'hitImpact',hellSlime:'hitImpact',flailBearer:'hitImpact',
-  werewolf:'hitImpact',werebear:'hitImpact',flameGolem:'hitImpact',hellbat:'hitImpact',hellhound:'hitImpact',
-  archer:'hitArrow',bone:'hitArrow',demonArcher:'hitArrow',
-  wizard:'hitMagic',medic:'hitMagic',king:'hitMagic',
-  warlock:'hitFel',felSquire:'hitFel',felGuard:'hitFel',felKnight:'hitFel',demonImp:'hitFel',
-  succubusReaper:'hitFel',twinbladeLord:'hitFel',bloodMouth:'hitFel',
+const materialSounds={
+  flesh:{hit:'hitFlesh',death:'deathFlesh'},
+  gel:{hit:'hitGel',death:'deathGel'},
+  bone:{hit:'hitBone',death:'deathBone'},
+  armor:{hit:'hitArmor',death:'deathArmor'},
+  stone:{hit:'hitStone',death:'deathStone'},
+} as const;
+type Material=keyof typeof materialSounds;
+
+const unitMaterials:Record<Kind,Material>={
+  guard:'armor',archer:'flesh',medic:'flesh',king:'bone',page:'bone',orc:'flesh',bone:'bone',
+  soldier:'armor',swordsman:'flesh',axeman:'armor',lancer:'flesh',templar:'armor',wizard:'flesh',
+  armoredOrc:'armor',tauren:'flesh',slime:'gel',orcRider:'armor',armoredSkeleton:'armor',bat:'flesh',
+  greatswordSkeleton:'bone',eliteOrc:'armor',werebear:'flesh',werewolf:'flesh',warlock:'flesh',
+  felSquire:'armor',felGuard:'armor',felKnight:'armor',hellbat:'flesh',hellhound:'flesh',
+  demonArcher:'flesh',demonImp:'flesh',tridentGuard:'flesh',hammerPunisher:'armor',hellSlime:'gel',
+  succubusReaper:'flesh',flailBearer:'flesh',twinbladeLord:'flesh',bloodMouth:'flesh',flameGolem:'stone',
 };
-const crowdGains=[.86,.52,.41];
-const overlappingArrowRates=[1,.965,1.035];
+
+const releases:Partial<Record<Kind,EffectSound>>={
+  archer:'attackBow',bone:'attackBow',demonArcher:'attackBow',
+  wizard:'attackCast',medic:'attackCast',king:'attackCast',warlock:'attackCast',
+};
+
+type Contact={
+  moment:Moment;
+  target:string;
+  sound:EffectSound;
+  score:number;
+  loss:number;
+  gain:number;
+};
+
+const impactDelayMs=13;
+const secondImpactDelayMs=28;
+const fallDelayMs=52;
+
+function material(unit:Unit|undefined){
+  return materialSounds[unit?unitMaterials[unit.kind]:'flesh'];
+}
+
+function releaseSound(moment:Moment|undefined,units:Map<string,Unit>):EffectSound|undefined{
+  if(moment?.spell==='fireball'&&moment.target)return 'attackCast';
+  if(moment?.action!=='attack'||!moment.source)return;
+  const attacker=units.get(moment.source);
+  return (attacker&&releases[attacker.kind])??'attackSwing';
+}
+
+function compareContacts(a:Contact,b:Contact){
+  return b.score-a.score||b.loss-a.loss;
+}
+
+function impact(contact:Contact,delayMs:number,gain=1):Cue{
+  return {sound:contact.sound,gain:contact.gain*gain,delayMs,repeatKey:contact.target+':'+contact.sound};
+}
 
 export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:number):Cue[]{
+  const units=new Map(before.units.map(unit=>[unit.id,unit]));
+  for(const unit of frame.state.units)if(!units.has(unit.id))units.set(unit.id,unit);
   const shields=new Map(before.units.map(unit=>[unit.id,unit.shield]));
-  const kinds=new Map(frame.state.units.map(unit=>[unit.id,unit.kind]));
-  const hits=new Map<string|Moment,Hit>();
-  let brokeShield=false,summon=0;
+  const contacts=new Map<string|Moment,Contact>();
+  const casualties=new Set<string>();
+  const attackers=new Set<string>();
+  let firstAttack:Moment|undefined,brokeShield=false,summon=0;
+
   for(const moment of frame.moments){
-    const {target,source,phase,spell,healthLost=0,shieldLost=0,shieldGain}=moment;
+    const {target,source,phase,action,healthLost=0,shieldLost=0,shieldGain=0}=moment;
+    if(action==='attack'&&source)attackers.add(source);
+    if((action==='attack'&&source)||(moment.spell==='fireball'&&target))firstAttack??=moment;
+    if(action==='death')for(const casualty of moment.focus)casualties.add(casualty);
+    if(phase==='召唤')summon=1;
+    else if(phase==='补员')summon=Math.max(summon,.62);
+
     let shattered=false;
-    if(target&&shieldLost){
-      const shield=shields.get(target)??0;
+    const shield=target?shields.get(target)??0:0;
+    if(target&&shieldLost>0){
       const remaining=Math.max(0,shield-shieldLost);
       shields.set(target,remaining);
       shattered=shield>0&&remaining===0;
       brokeShield||=shattered;
     }
-    if(source&&shieldGain)shields.set(source,(shields.get(source)??0)+shieldGain);
-    if(phase==='召唤')summon=1;
-    else if(phase==='补员')summon=Math.max(summon,.62);
+    if(source&&shieldGain>0)shields.set(source,(shields.get(source)??0)+shieldGain);
+    if(!target||(healthLost===0&&(shieldLost===0||shattered)))continue;
 
-    if((healthLost===0&&shieldLost===0)||(shattered&&healthLost===0))continue;
-    const damage=healthLost+shieldLost;
-    // A multi-target strike has one contact cue. Independent strikes can overlap.
-    const attack=moment.attackId??moment;
-    if((hits.get(attack)?.damage??0)>=damage)continue;
-    const kind=source?kinds.get(source):undefined;
-    const sound=spell==='fireball'?'hitMagic':kind?unitHits[kind]:'hitClash';
-    hits.set(attack,{sound,damage});
+    const victim=units.get(target);
+    const fraction=Math.min(1,healthLost>0?
+      healthLost/Math.max(1,victim?maxHealth(victim):healthLost):
+      shieldLost/Math.max(1,shield));
+    const contact:Contact={
+      moment,target,sound:healthLost>0?material(victim).hit:'shieldContact',
+      score:Number(healthLost>0)+fraction,loss:healthLost+shieldLost,gain:.85+.25*fraction,
+    };
+    const strike=moment.attackId??moment;
+    const previous=contacts.get(strike);
+    if(!previous||compareContacts(previous,contact)>0)contacts.set(strike,contact);
   }
 
+  const [primary,...others]=[...contacts.values()].sort(compareContacts);
+  const secondary=primary&&(others.find(contact=>contact.sound!==primary.sound)??
+    others.find(contact=>contact.moment.followUp&&contact.moment.source===primary.moment.source&&contact.target!==primary.target));
+  const fallen=primary&&casualties.has(primary.target)?primary.target:casualties.values().next().value;
+  const release=releaseSound(primary?.moment,units)??releaseSound(firstAttack,units);
+
+  // Leave room for the first hit and a casualty before layering extra movements.
   const cues:Cue[]=[];
-  if(brokeShield&&cues.length<voiceLimit)cues.push({sound:'shield',gain:1});
-  if(summon&&cues.length<voiceLimit)cues.push({sound:'summon',gain:summon});
-  if(!hits.size||cues.length===voiceLimit)return cues;
-
-  const foreground:Hit[]=[],background:Hit[]=[];
-  const heard=new Set<HitSound>();
-  for(const hit of [...hits.values()].sort((a,b)=>b.damage-a.damage)){
-    (heard.has(hit.sound)?background:foreground).push(hit);
-    heard.add(hit.sound);
-  }
-  const audible=[...foreground,...background].slice(0,voiceLimit-cues.length);
-  let arrows=0;
-  for(const [index,hit] of audible.entries()){
-    const weight=audible.length===1?1:(crowdGains[index]??crowdGains[2]);
-    const gain=brokeShield?weight*.78:weight;
-    const rate=hit.sound==='hitArrow'?(overlappingArrowRates[arrows++]??1):undefined;
-    cues.push(rate===undefined?{sound:hit.sound,gain}:{sound:hit.sound,gain,rate});
-  }
-  return cues;
+  if(brokeShield)cues.push({sound:'shieldBreak',gain:1,delayMs:impactDelayMs});
+  if(primary)cues.push(impact(primary,impactDelayMs,brokeShield ? .78 : 1));
+  if(fallen)cues.push({
+    sound:material(units.get(fallen)).death,gain:1,
+    delayMs:attackers.has(fallen)?ATTACK_MS/2:fallDelayMs,
+  });
+  if(summon)cues.push({sound:'summon',gain:summon});
+  if(release)cues.push({sound:release,gain:1});
+  if(secondary)cues.push(impact(secondary,secondImpactDelayMs,.55));
+  return cues.slice(0,voiceLimit);
 }

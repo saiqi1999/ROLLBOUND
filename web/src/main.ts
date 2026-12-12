@@ -53,8 +53,10 @@ portraitPhone.addEventListener('change',()=>{
   clearShopHand();
   if(run.phase!=='battle'&&replayIndex===undefined)return;
   arena?.setArenaPlayback(speed,paused||portraitPhone.matches);
-  if(portraitPhone.matches)stopTimer();
-  else schedule();
+  if(portraitPhone.matches){
+    stopTimer();
+    stopEffects('battle');
+  }else schedule();
 });
 
 if(playtestEnabled){
@@ -347,7 +349,9 @@ function tick(){
       const before=currentState();
       frameIndex++;
       paint();
-      for(const {sound,...options} of battleSoundCues(before,currentFrame()!,effectVoiceLimit))playSound(sound,options);
+      for(const {sound,delayMs=0,...options} of battleSoundCues(before,currentFrame()!,effectVoiceLimit)){
+        playSound(sound,{...options,delayMs:delayMs/speed});
+      }
       schedule(true);
       return;
     }
@@ -369,8 +373,10 @@ function tick(){
 
 function togglePause(){
   paused=!paused;
-  if(paused)stopTimer();
-  else schedule();
+  if(paused){
+    stopTimer();
+    stopEffects('battle');
+  }else schedule();
   paintControls();
 }
 
@@ -412,8 +418,8 @@ function finishPlayback(snap=false,announce=false){
   if(snap)arena?.paintArena(battle,undefined,speed,true);
   else arena?.setArenaPlayback(speed,true);
   paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined,announce);
+  if(snap||announce)stopEffects('battle');
   if(announce){
-    stopEffects('battle');
     const result=run.results.at(-1);
     if(result==='胜利')playSound('win');
     else if(result==='落败'||result==='平局')playSound('loss',{gain:result==='平局' ? .62 : 1});
@@ -665,7 +671,7 @@ app.addEventListener('click',event=>{
       break;
     }
     case 'pause':togglePause();break;
-    case 'step':paused=true;stopTimer();tick();break;
+    case 'step':paused=true;stopTimer();stopEffects('battle');tick();break;
     case 'speed':stopTimer();speed=speed===1?2:speed===2?4:1;paintControls();schedule();break;
     case 'skip':void fastFinish();break;
     case 'advance':{
@@ -702,7 +708,7 @@ app.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{
   if(settlingBattle||dialog.open||(replayIndex===undefined&&run.phase!=='battle')||['BUTTON','SELECT'].includes((event.target as HTMLElement).tagName))return;
   if(event.code==='Space'){event.preventDefault();togglePause();}
-  if(event.code==='ArrowRight'&&paused){event.preventDefault();tick();}
+  if(event.code==='ArrowRight'&&paused){event.preventDefault();stopEffects('battle');tick();}
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&(run.phase==='battle'||replayIndex!==undefined)&&!paused)togglePause();
