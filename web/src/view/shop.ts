@@ -67,15 +67,19 @@ function spellInventory(run:Run){
     (loaded?'<span class="loaded-spell">'+spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
 }
 
+type HandCardState={disabled?:boolean;count?:number;frozen?:boolean;stats?:{attack:number;health:number}};
+
 function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
-  details:string,{disabled=false,count=0,frozen=false}={}){
+  details:string,{disabled=false,count=0,frozen=false,stats}:HandCardState={}){
   const description=title+(count?'，持有 '+count+' 枚':'，'+price+' 金币')+
     (caption?'，'+caption:'')+(frozen?'，已冻结':'');
+  const statsLine=stats?'<span class="hand-stats" aria-hidden="true"><span>'+sword+stats.attack+
+    '</span><span>'+heart+stats.health+'</span></span>':'';
   return '<article class="hand-card" data-card-type="'+kind+'"'+(frozen?' data-frozen':'')+'>'+
     '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
     '" aria-describedby="'+(count?'tag-help':'hand-help')+'"'+(disabled?' disabled':'')+'>'+
     '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span>'+
-    '<span class="hand-portrait">'+portrait+'</span><strong class="hand-name">'+title+'</strong></button>'+
+    '<span class="hand-portrait">'+portrait+'</span>'+statsLine+'<strong class="hand-name">'+title+'</strong></button>'+
     '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"><span aria-hidden="true">i</span></button></article>';
 }
 
@@ -130,9 +134,9 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     if(offer.type==='spell')return handCard(offer.title,'spell',offer.price,spellArt(offer.spell),
       spells[offer.spell].grade+' 级法术',action,'data-spell="'+offer.spell+'"',state);
     const kind=offer.kinds[0],unit=units[kind];
+    const attack=unit.atk,health=scaledHealth(unit.hp);
     return handCard(offer.title,'unit',offer.price,art(kind),
-      unit.atk+' 攻击，'+scaledHealth(unit.hp)+' 生命',
-      action,'data-kind="'+kind+'"',state);
+      attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'"',{...state,stats:{attack,health}});
   });
   const refreshing=mode==='refresh';
   clearOffers(hand,outgoing,refreshing);

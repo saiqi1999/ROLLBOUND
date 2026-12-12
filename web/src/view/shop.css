@@ -53,6 +53,7 @@
   --fan-width: min(clamp(105px, 17.25vw, 210px), 33dvh);
   --fan-height: calc(var(--fan-width) * 7 / 5);
   --fan-base: -2.8dvh;
+  --fan-unit-base: -.5dvh;
   --fan-peek: min(calc(var(--fan-height) / 3), calc(var(--shop-height) - var(--dock-height) - var(--wheel-height) - 6px));
   --hand-header: calc(var(--fan-height) / 3);
   --fan-end: calc(100% - var(--rail-start) + 5px);
@@ -88,6 +89,7 @@
 .shop:has(#reels[aria-busy='true']) {
   --fan-window: var(--fan-peek);
   --fan-base: calc(var(--fan-peek) - var(--fan-height));
+  --fan-unit-base: var(--fan-base);
   --fan-curve: 0;
   --fan-pitch: min(calc(var(--fan-width) * .90), var(--fan-fit-pitch));
   --hand-header: var(--fan-peek);
@@ -471,12 +473,14 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-card {
   --hand-skin: url('./pixel/shop/card-unit.png');
   --hand-trim: #9b7158;
-  --hand-art-height: var(--piece-height);
+  --hand-art-scale: 1.2;
+  --hand-art-height: calc(var(--piece-height) * var(--hand-art-scale));
   --hand-tilt: calc(var(--card-tilt) * var(--fan-curve, 1));
+  --hand-card-bottom: calc(var(--fan-base) + var(--card-rise) * var(--fan-curve, 1));
   --hand-outline: polygon(9% 0, 91% 0, 98% 4%, 100% 7%, 100% 93%, 97% 97%, 91% 100%, 9% 100%, 2% 96%, 0 93%, 0 7%, 3% 3%);
   position: absolute;
   left: calc(var(--fan-center) + var(--card-offset) * var(--fan-pitch));
-  bottom: calc(var(--fan-base, 1px) + var(--card-rise) * var(--fan-curve, 1));
+  bottom: var(--hand-card-bottom);
   width: var(--fan-width);
   height: var(--fan-height);
   translate: -50% 0;
@@ -498,21 +502,21 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   background: var(--hand-skin) center / 100% 100% no-repeat;
   pointer-events: none;
 }
+.hand-card[data-card-type='unit'] { bottom: max(var(--hand-card-bottom), var(--fan-unit-base)); }
 .hand-card[data-card-type='spell'] {
   --hand-skin: url('./pixel/shop/card-spell.png');
   --hand-trim: #7190a2;
-  --hand-art-height: var(--spell-size);
+  --hand-art-height: calc(var(--spell-size) * var(--hand-art-scale));
 }
 .hand-card[data-card-type='tag'] {
   --hand-skin: url('./pixel/shop/card-tag.png');
   --hand-trim: #7f906e;
-  --hand-art-height: var(--tag-icon-size);
 }
 .hand-card[data-card-type='held-tag'] {
   --hand-skin: url('./pixel/shop/card-held.png');
   --hand-trim: #978391;
-  --hand-art-height: var(--tag-icon-size);
 }
+.hand-card[data-card-type$='tag'] { --hand-art-height: calc(var(--tag-icon-size) * var(--hand-art-scale)); }
 .hand-card[data-frozen] { --hand-trim: #a1cddb; }
 .hand-card[data-frozen]::before { filter: saturate(.83) hue-rotate(152deg) brightness(1.12); }
 .hand-frost-in::after {
@@ -557,25 +561,51 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-face[aria-pressed="true"] { outline: 2px solid #94b3ec; }
 .hand-card .hand-portrait {
   position: absolute;
-  inset: auto 0 20%;
+  inset: max(calc(var(--hand-header) * .72), calc(74% - var(--hand-art-height))) 0 auto;
   height: var(--hand-art-height);
   display: grid;
   place-items: center;
-  rotate: calc(-1 * var(--hand-tilt));
 }
 .hand-card .hand-portrait::before {
   content: '';
   position: absolute;
   top: calc(100% - clamp(4px, 1.2dvh, 10px));
   left: 50%;
-  width: min(57%, calc(var(--piece-width) * .79));
-  aspect-ratio: 3;
+  width: min(54%, calc(var(--piece-width) * .79));
+  height: clamp(7px, calc(var(--fan-height) * .07), 21px);
   translate: -50% 0;
-  background: url('./pixel/cavern-ledge.png') center / contain no-repeat;
+  background: url('./pixel/cavern-ledge.png') center / 100% 100% no-repeat;
 }
-.hand-card .hand-portrait .sprite { position: absolute; width: var(--piece-width); height: var(--piece-height); }
-.hand-card[data-card-type="spell"] .hand-portrait .sprite { width: var(--spell-size); height: var(--spell-size); }
-.hand-card .hand-portrait .tag-icon { position: relative; }
+.hand-card .hand-portrait .sprite {
+  position: absolute;
+  width: calc(var(--piece-width) * var(--hand-art-scale));
+  height: var(--hand-art-height);
+}
+.hand-card[data-card-type='spell'] .hand-portrait .sprite { width: var(--hand-art-height); }
+.hand-card .hand-portrait .tag-icon {
+  position: relative;
+  width: var(--hand-art-height);
+  height: var(--hand-art-height);
+}
+.hand-stats {
+  position: absolute;
+  inset: auto auto 8.5% 8%;
+  width: max-content;
+  display: flex;
+  justify-content: center;
+  gap: .45em;
+  padding: 2px .30em;
+  border-bottom: 1px solid var(--hand-trim);
+  border-radius: 3px;
+  background: #312732;
+  color: var(--shop-ink);
+  font-size: clamp(10px, min(1.5vw, 4.3dvh), 22px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.hand-stats > span { display: inline-flex; align-items: center; gap: .18em; }
+.hand-stats .sword-icon { width: .88em; height: .88em; }
+.hand-stats .heart-icon { filter: brightness(1.35); }
 .hand-name {
   grid-area: 1 / 1;
   place-self: center;
@@ -656,6 +686,19 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-preview > .sprite { width: 100%; height: clamp(48px, 18dvh, 104px); }
 .hand-preview .tag-details { margin-top: 0; flex-wrap: wrap; gap: 6px; }
 .hand-preview .tag-details p { flex-basis: 100%; }
+.hand-preview[data-compact] {
+  display: block;
+  width: min(500px, calc(100vw - 16px));
+  padding: 6px 9px 7px;
+  font-size: .8rem;
+  line-height: 1.3;
+}
+.hand-preview[data-compact] > .sprite { display: none; }
+.hand-preview[data-compact] > :is(h3:first-child, .unit-tags + p) { display: inline; }
+.hand-preview[data-compact] > :is(.unit-tags, .unit-tags + p) { margin-inline-start: .55em; }
+.hand-preview[data-compact] > p { margin-top: .24em; }
+.hand-preview[data-compact] .tag-details { flex-wrap: nowrap; }
+.hand-preview[data-compact] .tag-details p { flex: 1; font-size: inherit; line-height: inherit; }
 
 .shop-details {
   width: 100%;
