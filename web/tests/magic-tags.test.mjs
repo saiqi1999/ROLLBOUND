@@ -175,13 +175,26 @@ test('all growth tags resolve once at departure, preserving a tag through evolut
   orc.tag='growth';
   for(let index=0;index<15;index++)recruit(run,'guard');
   assert.ok(resolveSpin(run));
-  assert.equal(orc.kind,'armoredOrc');
+  assert.equal(orc.kind,'orc');
   assert.deepEqual([orc.gainedAttack,orc.gainedHealth],[0,0]);
   assert.ok(startBattle(run));
   assert.equal(orc.kind,'armoredOrc');
   assert.equal(orc.tag,'growth');
-  assert.deepEqual([orc.gainedAttack,orc.gainedHealth],[5,5]);
+  assert.deepEqual([orc.gainedAttack,orc.gainedHealth],[7,7]);
+  assert.equal(run.shop.board.find(slot=>slot?.id===orc.id).kind,'armoredOrc');
   assert.equal(run.battle.units.find(unit=>unit.id===orc.id).tag,'growth');
   assert.ok(!startBattle(run));
-  assert.deepEqual([orc.gainedAttack,orc.gainedHealth],[5,5]);
+  assert.deepEqual([orc.gainedAttack,orc.gainedHealth],[7,7]);
+});
+
+test('removing a slime immediately evolves Orcs that cross their attack thresholds',()=>{
+  const run=newRun(7);
+  const slime=recruit(run,'slime'),orc=recruit(run,'orc',2),armor=recruit(run,'armoredOrc',12);
+  run.shop.board[0]=unitSlot(orc);
+  run.shop.board[4]=unitSlot(armor);
+  addTag(run.tagInventory,'remove');
+  assert.ok(applyMagicTag(run,slime.id,'remove').ok);
+  assert.deepEqual([orc.kind,armor.kind],['armoredOrc','orcRider']);
+  assert.deepEqual([run.shop.board[0].kind,run.shop.board[4].kind],[orc.kind,armor.kind]);
+  assert.deepEqual([orc.gainedHealth,armor.gainedHealth],[2,2]);
 });

@@ -1,9 +1,10 @@
 import {scaledHealth,statGain} from '../health.ts';
 import {
+  ARMORED_ORC_EVOLUTION_ATTACK,ARMORED_ORC_NEIGHBOR_GAIN,
   BLOOD_MOUTH_PACT_COUNT,BONE_ATTACK_GAIN,DEMON_ARCHER_SPELL_ATTACK,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
   FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,
   HELLHOUND_PACT_COUNT,NECROMANCER_GAIN,NECROMANCER_GOLD,
-  ORC_RIDER_NEIGHBORS,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
+  ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
@@ -310,10 +311,16 @@ export function joinPendingRecruits(run:Run,timing:'spin'|'roundEnd'='spin'){
   return joined;
 }
 
-type Spin = {
-  run:Run;
+type WheelUnits = {
   board:ShopSlot[];
   units:Map<string,UnitInstance>;
+};
+type EvolutionWheel = WheelUnits & {
+  evolved:Set<string>;
+  cornerActivations?:Set<string>;
+};
+type Spin = EvolutionWheel & {
+  run:Run;
   random:RandomState;
   events:ShopEvent[];
   pending:Set<number>;
@@ -321,7 +328,6 @@ type Spin = {
   joined:Set<string>;
   granted:Set<string>;
   priestTriggers:Set<string>;
-  evolved:Set<string>;
   cornerActivations:Set<string>;
 };
 const name=(unit:UnitInstance)=>units[unit.kind].name;
@@ -330,25 +336,29 @@ const human=(unit:UnitInstance)=>hasRace(unit.kind,'human');
 const orc=(unit:UnitInstance)=>hasRace(unit.kind,'orc');
 const felEvolutions:Partial<Record<Kind,Kind>>={orc:'felSquire',armoredOrc:'felGuard',orcRider:'felKnight'};
 
-function onBoard(spin:Spin,positions:Iterable<number>=spin.board.keys()){
+function onBoard(wheel:WheelUnits,positions:Iterable<number>=wheel.board.keys()){
   const found:UnitInstance[]=[];
   for(const index of positions){
-    const slot=spin.board[index];
+    const slot=wheel.board[index];
     if(slot?.type!=='unit')continue;
-    const unit=spin.units.get(slot.id);
+    const unit=wheel.units.get(slot.id);
     if(unit)found.push(unit);
   }
   return found;
 }
 
-function writeSpinSlot(spin:Spin,index:number,slot:ShopSlot){
-  spin.board[index]=slot;
+function queueSpinLinks(spin:Spin,index:number){
   spin.pending.add(index);
   for(const nearby of neighborSlots(index))spin.pending.add(nearby);
   // Soldiers and swordsmen check every human on the wheel.
   for(const [position,symbol] of spin.board.entries()){
     if(symbol?.type==='unit'&&(symbol.kind==='soldier'||symbol.kind==='swordsman'))spin.pending.add(position);
   }
+}
+
+function writeSpinSlot(spin:Spin,index:number,slot:ShopSlot){
+  spin.board[index]=slot;
+  queueSpinLinks(spin,index);
 }
 
 function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0){
@@ -370,29 +380,30 @@ function recordEffect(spin:Spin,text:string,focus:string[],buffed:string[] = [],
   });
 }
 
-function takeCornerActivation(spin:Spin,unit:UnitInstance,position?:number){
-  if(unit.tag!=='corner'||spin.cornerActivations.has(unit.id))return false;
+function takeCornerActivation(wheel:EvolutionWheel,unit:UnitInstance,position?:number){
+  const used=wheel.cornerActivations;
+  if(!used||unit.tag!=='corner'||used.has(unit.id))return false;
   const onCorner=position===undefined?
-    cornerSlots.some(index=>spin.board[index]?.id===unit.id):cornerSlots.includes(position);
+    cornerSlots.some(index=>wheel.board[index]?.id===unit.id):cornerSlots.includes(position);
   if(!onCorner)return false;
-  spin.cornerActivations.add(unit.id);
+  used.add(unit.id);
   return true;
 }
 
-function evolveOrc(spin:Spin,unit:UnitInstance,next:Kind){
+function evolveOrc(wheel:EvolutionWheel,unit:UnitInstance,next:Kind){
   const original=name(unit);
   unit.kind=next;
-  const slot=spin.board.findIndex(symbol=>symbol?.id===unit.id);
-  if(slot>=0)writeSpinSlot(spin,slot,unitSlot(unit));
-  spin.evolved.add(unit.id);
+  const position=wheel.board.findIndex(symbol=>symbol?.id===unit.id);
+  if(position>=0)wheel.board[position]=unitSlot(unit);
+  wheel.evolved.add(unit.id);
 
   const text=[original+'永久进化为'+name(unit)],focus=[unit.id],buffed=[unit.id];
-  for(const [index,symbol] of spin.board.entries()){
+  for(const [index,symbol] of wheel.board.entries()){
     if(symbol?.type!=='unit'||symbol.kind!=='eliteOrc')continue;
-    const neighbors=onBoard(spin,neighborSlots(index)).filter(orc);
+    const neighbors=onBoard(wheel,neighborSlots(index)).filter(orc);
     if(!neighbors.length)continue;
-    const elite=spin.units.get(symbol.id);
-    const extra=elite&&takeCornerActivation(spin,elite,index);
+    const elite=wheel.units.get(symbol.id);
+    const extra=elite&&takeCornerActivation(wheel,elite,index);
     const additional=extra?3:1;
     focus.push(symbol.id);
     for(const ally of neighbors){
@@ -402,7 +413,7 @@ function evolveOrc(spin:Spin,unit:UnitInstance,next:Kind){
     }
     text.push('精英兽人使 '+neighbors.length+' 名相邻兽人攻血翻倍'+(extra?'，角落额外翻倍一次':''));
   }
-  return {text:text.join(' · '),focus:[...focus,...buffed],buffed};
+  return {position,text:text.join(' · '),focus:[...focus,...buffed],buffed};
 }
 
 function takeLinkActivation(spin:Spin,unit:UnitInstance,ability:Kind,extra:boolean){
@@ -469,11 +480,17 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
       for(const target of targets)grantGrowth(target,{attack:gain,health:gain});
       description='强度 '+slot.strength+' · '+targets.map(name).join('、')+'永久获得 '+statGain(gain,gain)+'。';
       buffed.push(...targets.map(unit=>unit.id));
+      const reapers=neighbors.filter(unit=>unit.kind==='succubusReaper');
+      if(reapers.length){
+        run.gold+=reapers.length;
+        focus.push(...reapers.map(unit=>unit.id));
+        description+=' 相邻的 '+reapers.length+' 名魅魔收割者共使你获得 '+reapers.length+' 金币。';
+      }
       break;
     }
   }
   run.spellCasts++;
-  let tridentGuards=0,archers=0,pactGold=0;
+  let tridentGuards=0,archers=0;
   for(const unit of run.roster){
     if(unit.kind==='tridentGuard'){
       grantGrowth(unit,{attack:TRIDENT_GUARD_SPELL_GAIN,health:TRIDENT_GUARD_SPELL_GAIN});
@@ -483,14 +500,10 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
       grantGrowth(unit,{attack:DEMON_ARCHER_SPELL_ATTACK});
       buffed.push(unit.id);
       archers++;
-    }else if(slot.kind==='demonPact'&&unit.kind==='succubusReaper')pactGold++;
+    }
   }
   if(tridentGuards)description+=' '+tridentGuards+' 名持叉侍卫各永久获得 '+statGain(TRIDENT_GUARD_SPELL_GAIN,TRIDENT_GUARD_SPELL_GAIN)+'。';
   if(archers)description+=' '+archers+' 名弓箭小鬼各永久获得 +'+DEMON_ARCHER_SPELL_ATTACK+' 攻击。';
-  if(pactGold){
-    run.gold+=pactGold;
-    description+=' 魅魔收割者使你获得 '+pactGold+' 金币。';
-  }
   run.spells=run.spells.filter(spell=>spell.id!==slot.id);
   recordEffect(spin,spells[slot.kind].name+' · '+description,[...focus,...buffed],buffed,slot.id);
 }
@@ -632,12 +645,23 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       const evolutions=[];
       for(const unit of neighbors){
         const next=felEvolutions[unit.kind];
-        if(next)evolutions.push(evolveOrc(spin,unit,next));
+        if(!next)continue;
+        const evolution=evolveOrc(spin,unit,next);
+        if(evolution.position>=0)queueSpinLinks(spin,evolution.position);
+        evolutions.push(evolution);
       }
       if(!evolutions.length)break;
       const text=evolutions.map(evolution=>evolution.text).join(' · ');
       recordEffect(spin,prefix+name(source)+' · '+text+'。',
         [source.id,...evolutions.flatMap(evolution=>evolution.focus)],evolutions.flatMap(evolution=>evolution.buffed),source.id);
+      break;
+    }
+    case 'armoredOrc':{
+      if(!takeLinkActivation(spin,source,'armoredOrc',extra))break;
+      const targets=[source,...neighbors.filter(orc)];
+      const gain=ARMORED_ORC_NEIGHBOR_GAIN;
+      for(const unit of targets)grantGrowth(unit,{attack:gain,health:gain});
+      announce('本单位与相邻兽人永久 '+statGain(gain,gain)+'。',targets,targets);
       break;
     }
     case 'archer':{
@@ -722,29 +746,43 @@ function resolvePendingLinks(spin:Spin){
   }
 }
 
-function resolveNaturalEvolution(spin:Spin,unit:UnitInstance,index:number,extra=false){
+function attackEvolution(unit:UnitInstance):Kind|undefined{
   const {kind}=unit;
-  if(kind!=='orc'&&kind!=='armoredOrc')return false;
-  const positions=neighborSlots(index);
-  const nearby=onBoard(spin,positions);
-  const supporters=kind==='orc'?nearby:nearby.filter(orc);
-  if(kind==='orc'){
-    if(positions.some(position=>spin.board[position]===null))return false;
-  }else if(supporters.length<ORC_RIDER_NEIGHBORS)return false;
-  if(extra&&!takeCornerActivation(spin,unit,index))return false;
-  const {text,focus,buffed}=evolveOrc(spin,unit,kind==='orc'?'armoredOrc':'orcRider');
-  recordEffect(spin,(extra?'角落 · ':'')+text+'。',[...focus,...supporters.map(other=>other.id)],buffed,unit.id);
-  return true;
+  if(kind==='orc'&&unitStats(unit).attack>=ORC_EVOLUTION_ATTACK)return 'armoredOrc';
+  if(kind==='armoredOrc'&&unitStats(unit).attack>=ARMORED_ORC_EVOLUTION_ATTACK)return 'orcRider';
 }
 
-function resolveEvolutions(spin:Spin){
-  for(const [index,slot] of spin.board.entries()){
-    if(slot?.type!=='unit'||(slot.kind!=='orc'&&slot.kind!=='armoredOrc')||spin.evolved.has(slot.id))continue;
-    const unit=spin.units.get(slot.id);
-    if(unit&&resolveNaturalEvolution(spin,unit,index)&&unit.tag==='corner'){
-      resolveNaturalEvolution(spin,unit,index,true);
+function resolveEvolutions(wheel:EvolutionWheel,roster:UnitInstance[],
+  onEvolution?:(unit:UnitInstance,evolution:ReturnType<typeof evolveOrc>,extra:boolean)=>void){
+  let changed=false;
+  for(const unit of new Set([...onBoard(wheel),...roster])){
+    if(wheel.evolved.has(unit.id))continue;
+    const next=attackEvolution(unit);
+    if(!next)continue;
+    const evolution=evolveOrc(wheel,unit,next);
+    changed=true;
+    onEvolution?.(unit,evolution,false);
+    const extraForm=attackEvolution(unit);
+    if(extraForm&&takeCornerActivation(wheel,unit,evolution.position)){
+      const extra=evolveOrc(wheel,unit,extraForm);
+      onEvolution?.(unit,extra,true);
     }
   }
+  return changed;
+}
+
+export function resolveShopEvolutions(run:Run){
+  const wheel:EvolutionWheel={board:run.shop.board,units:new Map(run.roster.map(unit=>[unit.id,unit])),evolved:new Set()};
+  while(resolveEvolutions(wheel,run.roster)){
+    // An elite's response can raise a unit checked earlier over its threshold.
+  }
+}
+
+export function applyShopEndOrcs(run:Run){
+  for(const unit of run.roster){
+    if(unit.kind==='orc')grantGrowth(unit,{attack:ORC_ROUND_END_GAIN,health:ORC_ROUND_END_GAIN});
+  }
+  resolveShopEvolutions(run);
 }
 
 export function resolveSpin(run:Run){
@@ -767,10 +805,14 @@ export function resolveSpin(run:Run){
   for(const [index,slot] of drawn.board.entries()){
     if(slot?.type==='spell')resolveSpell(spin,slot,index);
   }
+  let evolved:boolean;
   do{
     resolvePendingLinks(spin);
-    resolveEvolutions(spin);
-  }while(spin.pending.size);
+    evolved=resolveEvolutions(spin,run.roster,(unit,{position,text,focus,buffed},extra)=>{
+      if(position>=0)queueSpinLinks(spin,position);
+      recordEffect(spin,(extra?'角落 · ':'')+text+'。',focus,buffed,unit.id);
+    });
+  }while(spin.pending.size||evolved);
   // Add newly earned scrolls to the preview once the current links have resolved.
   placeSpellPreviews(board,run.spells.filter(spell=>!previousSpells.has(spell.id)),previewRandom(run.seed,run.stage,run.nextId));
   const settled=wheelFrame(board,run.roster);

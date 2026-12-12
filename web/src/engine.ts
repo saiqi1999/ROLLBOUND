@@ -3,7 +3,7 @@ import {expeditionProgress} from './expedition.ts';
 import {createBattle} from './battle/resolve.ts';
 import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
 import type {PendingRecruit,ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
-import {createShop,joinPendingRecruits,offersForNextShop,strengthenDemonPacts} from './shop/rules.ts';
+import {applyShopEndOrcs,createShop,joinPendingRecruits,offersForNextShop,strengthenDemonPacts} from './shop/rules.ts';
 import {applyShopEndTags} from './shop/tags.ts';
 import {addTag,type TagInventory} from './magic-tags.ts';
 import {COMBAT_TICK_MS} from './timing.ts';
@@ -46,6 +46,7 @@ export function startBattle(run:Run){
   if(!canStartBattle(run))return false;
   joinPendingRecruits(run,'roundEnd');
   applyShopEndTags(run);
+  applyShopEndOrcs(run);
   run.gold+=run.roster.filter(unit=>unit.kind==='demonImp').length*DEMON_IMP_ROUND_END_GOLD;
   const encounter=encounters[run.stage];
   const seed=(run.seed^Math.imul(run.stage+1,2654435761))>>>0;

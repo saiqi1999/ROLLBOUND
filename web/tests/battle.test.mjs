@@ -39,7 +39,7 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(unitOffer('page').price,1);
   assert.equal(unitOffer('guard').price,2);
   assert.equal(unitOffer('king').price,5);
-  assert.equal(unitOffer('orcRider').price,9);
+  assert.equal(unitOffer('orcRider').price,6);
   assert.equal(units.armoredOrc.atk,6);
   assert.equal(units.orcRider.atk,9);
   assert.equal(spellOffer('recruit').price,2);
@@ -129,12 +129,11 @@ test('the undead Orc forms can be purchased one grade above their living forms',
   for(const [living,undead] of forms){
     const offer=unitOffer(undead);
     assert.equal(unitGrade(undead),unitGrade(living)+1);
-    assert.equal(offer.price,unitOffer(living).price);
     run.shop.offers=[offer];
     assert.ok(buy(run,0));
     assert.equal(run.roster.at(-1).kind,undead);
   }
-  assert.equal(run.gold,3);
+  assert.equal(run.gold,7);
 });
 
 test('werebears earn one free tag per paid shop unit of grade one or two',()=>{
@@ -229,7 +228,7 @@ test('the trident guard and demon archer grow for every spell cast',()=>{
   assert.equal(run.gold,19);
 });
 
-test('a pact prefers a demon and a reaper awards gold once per cast',()=>{
+test('a pact prefers a demon and pays nothing to a distant reaper',()=>{
   const {run,roster:[guard,archer]}=sampleSpin(
     ['guard','demonArcher','succubusReaper'],['demonPact'],
     (near,[guard,archer,reaper],[pact])=>near(guard,pact)&&near(archer,pact)&&!near(reaper,pact),
@@ -237,13 +236,34 @@ test('a pact prefers a demon and a reaper awards gold once per cast',()=>{
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[0,0]);
   assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,2]);
   assert.equal(run.spellCasts,1);
-  assert.equal(run.gold,20);
+  assert.equal(run.gold,19);
+});
+
+test('each successful pact pays its adjacent reaper, including diagonals',()=>{
+  const {run,roster:[reaper,distant],spells:pacts,roll}=sampleSpin(
+    ['succubusReaper','succubusReaper'],['demonPact','demonPact'],
+    (near,[reaper,distant],pacts,roll)=>{
+      const index=id=>roll.drawn.findIndex(slot=>slot?.id===id);
+      const reaperSlot=index(reaper.id),pactSlot=index(pacts[0].id);
+      const diagonal=Math.abs(reaperSlot%4-pactSlot%4)===1&&Math.abs(Math.floor(reaperSlot/4)-Math.floor(pactSlot/4))===1;
+      return diagonal&&pacts.every(pact=>near(reaper,pact)&&!near(distant,pact));
+    },
+  );
+  assert.equal(run.spellCasts,2);
+  assert.equal(run.gold,21);
+  for(const pact of pacts){
+    const event=roll.events.find(event=>event.source===pact.id);
+    assert.ok(event.focus.includes(reaper.id));
+    assert.ok(!event.focus.includes(distant.id));
+    assert.match(event.text,/共使你获得 1 金币/);
+  }
 });
 
 test('the twinblade lord extends a pact to every neighbor',()=>{
   const {run,roster:[guard,archer,,,,lord]}=sampleSpin(
     ['guard','demonArcher','succubusReaper','succubusReaper','werebear','twinbladeLord'],['demonPact'],
-    (near,[guard,archer,,,,lord],[pact])=>near(guard,pact)&&near(archer,pact)&&!near(lord,pact),
+    (near,[guard,archer,firstReaper,secondReaper,,lord],[pact])=>
+      [guard,archer,firstReaper,secondReaper].every(unit=>near(unit,pact))&&!near(lord,pact),
   );
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[2,2]);
   assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,2]);
@@ -407,12 +427,12 @@ test('a greatsword skeleton destroyed in a corner repeats its copying effect',()
   assert.equal(run.gold,21);
 });
 
-test('a corner Orc can apply its new form’s evolution skill during the extra activation',()=>{
-  const {roster:[orc,...others],roll}=sampleSpin(Array(16).fill('orc'),[],
-    (_near,[unit],_spells,result)=>[0,3,12,15].some(index=>result.drawn[index]?.id===unit.id),
-    ([unit])=>{unit.tag='corner';});
+test('a corner Orc can take a second promotion when its armored attack also meets the threshold',()=>{
+  const {roster:[orc,other],roll}=sampleSpin(['orc','orc'],[],
+    (near,[unit,other],_spells,result)=>!near(unit,other)&&[0,3,12,15].some(index=>result.drawn[index]?.id===unit.id),
+    ([unit,other])=>{unit.tag='corner';unit.gainedAttack=other.gainedAttack=14;});
   assert.equal(orc.kind,'orcRider');
-  assert.ok(others.every(unit=>unit.kind==='armoredOrc'));
+  assert.equal(other.kind,'armoredOrc');
   assert.ok(roll.events.some(event=>event.text.startsWith('角落')&&event.focus.includes(orc.id)));
 });
 
@@ -971,8 +991,11 @@ test('a surviving skeleton archer buffs itself once per allied undead destructio
 
 test('warlock evolves all three adjacent orc tiers without awarding gold',()=>{
   const {run,roster:[warlock,orc,armor,rider],roll}=sampleSpin(
-    ['warlock','orc','armoredOrc','orcRider'],[],(near,[source,light,heavy,rider])=>
-      near(source,light)&&near(source,heavy)&&near(source,rider)&&!near(rider,light)&&!near(rider,heavy),
+    ['warlock','orc','armoredOrc','orcRider'],[],(near,[source,light,heavy,rider],_,roll)=>{
+      const position=unit=>roll.drawn.findIndex(slot=>slot?.id===unit.id);
+      return position(source)<position(heavy)&&near(source,light)&&near(source,heavy)&&near(source,rider)&&
+        !near(rider,light)&&!near(rider,heavy);
+    },
     ([,light,,rider])=>{
       Object.assign(light,{gainedAttack:1,gainedHealth:4,startingArmor:2,tag:'shield'});
       Object.assign(rider,{gainedAttack:5,gainedHealth:8,startingArmor:3,tag:'clone'});
@@ -1113,28 +1136,39 @@ test('a shared target is destroyed by the first necromancer in display order exa
   assert.equal(roll.events.length,1);
 });
 
-test('an Orc with an empty adjacent cell stays an Orc after reaching five attack',()=>{
-  const {roster,roll}=sampleSpin(['orc'],['surge'],(near,[orc],[surge])=>near(orc,surge));
+test('an Orc that reaches six attack stays in its first form',()=>{
+  const {roster,roll}=sampleSpin(['orc'],['surge'],(near,[orc],[surge])=>near(orc,surge),
+    ([orc])=>{orc.gainedAttack=1;});
   assert.equal(roster[0].kind,'orc');
-  assert.equal(roster[0].gainedAttack,2);
-  assert.equal(roll.settledStats[roster[0].id].attack,5);
+  assert.equal(roster[0].gainedAttack,3);
+  assert.equal(roll.settledStats[roster[0].id].attack,6);
 });
 
-test('an Orc with every neighboring cell occupied can evolve at its base attack',()=>{
+test('a full neighborhood no longer promotes a low-attack Orc',()=>{
   const {roster:[orc],roll}=sampleSpin(['orc',...Array(10).fill('guard')],[],(_, [orc],__,result)=>{
     const slot=result.drawn.findIndex(entry=>entry?.id===orc.id);
     return neighborSlots(slot).every(index=>result.drawn[index]!==null);
   });
   assert.equal(roll.drawnStats[orc.id].attack,3);
+  assert.equal(orc.kind,'orc');
+  assert.equal(roll.settledStats[orc.id].attack,3);
+});
+
+test('an Orc evolves at exactly seven attack even beside empty cells',()=>{
+  const {roster:[orc],roll,spells:[surge]}=sampleSpin(['orc'],['surge'],
+    (near,[orc],[surge])=>near(orc,surge),([orc])=>{orc.gainedAttack=2;});
+  assert.equal(roll.events.find(event=>event.source===surge.id).after.stats[orc.id].attack,7);
   assert.equal(orc.kind,'armoredOrc');
-  assert.equal(roll.settledStats[orc.id].attack,6);
+  assert.equal(roll.settled.find(slot=>slot?.id===orc.id).kind,'armoredOrc');
+  assert.match(unitEffectText('orc'),/回合结束时.*\+2\/\+6.*攻击力达到 7/);
 });
 
 test('spells resolve before links and evolution can trigger the same wizard again',()=>{
   const {run,roster,spells,roll}=sampleSpin(['orc','wizard',...Array(13).fill('guard')],['surge'],
-    (near,[orc,wizard],[surge])=>near(wizard,surge)&&near(wizard,orc)&&!near(surge,orc));
+    (near,[orc,wizard],[surge])=>near(wizard,surge)&&near(wizard,orc)&&!near(surge,orc),
+    ([orc])=>{orc.gainedAttack=2;});
   assert.ok(roll.events[0].focus.includes(spells[0].id));
-  assert.equal(roster[0].gainedAttack,4);
+  assert.equal(roster[0].gainedAttack,9);
   assert.equal(roster[0].kind,'armoredOrc');
   assert.equal(run.spellCasts,1);
   assert.equal(run.spells.length,0);
@@ -1142,16 +1176,34 @@ test('spells resolve before links and evolution can trigger the same wizard agai
   assert.equal(roll.events.filter(event=>event.text.includes('法师 · 相邻友方')).length,2);
 });
 
-test('armored orc needs at least three other neighboring Orcs and retains its permanent stats',()=>{
-  const allAdjacent=(near,[armor,...neighbors])=>neighbors.every(unit=>near(armor,unit));
-  const {roster:[twoOrcs]}=sampleSpin(['armoredOrc','orc','werewolf','guard'],[],allAdjacent);
-  assert.equal(twoOrcs.kind,'armoredOrc');
+test('an armored Orc grows itself and adjacent Orcs, including dual-race units',()=>{
+  const {roster:[armor,orc,fel,human,distant]}=sampleSpin(['armoredOrc','orc','felSquire','guard','werewolf'],[],
+    (near,[armor,orc,fel,human,distant])=>[orc,fel,human].every(unit=>near(armor,unit))&&!near(armor,distant));
+  for(const unit of [armor,orc,fel])assert.deepEqual([unit.gainedAttack,unit.gainedHealth],[3,3]);
+  for(const unit of [human,distant])assert.deepEqual([unit.gainedAttack,unit.gainedHealth],[0,0]);
+  assert.equal(armor.kind,'armoredOrc');
+  assert.match(unitEffectText('armoredOrc'),/相邻友方兽人与本单位.*\+3\/\+9.*攻击力达到 20/);
+});
 
-  const {roster:[threeOrcs]}=sampleSpin(['armoredOrc','orc','werewolf','felSquire'],[],allAdjacent,
-    ([armor])=>{armor.gainedHealth=9;});
-  assert.equal(threeOrcs.kind,'orcRider');
-  assert.equal(threeOrcs.gainedHealth,9);
-  assert.match(unitEffectText('armoredOrc'),/至少 3 名其他友方兽人/);
+test('two armored Orcs each grow their shared neighbor once',()=>{
+  const {roster:[first,second,fel],roll}=sampleSpin(['armoredOrc','armoredOrc','felSquire'],[],
+    (near,[first,second,fel])=>near(first,second)&&near(first,fel)&&near(second,fel));
+  for(const unit of [first,second,fel])assert.deepEqual([unit.gainedAttack,unit.gainedHealth],[6,6]);
+  assert.equal(roll.events.length,2);
+});
+
+test('an armored Orc below twenty stays armored and one reaching twenty becomes a rider',()=>{
+  const {roster:[below]}=sampleSpin(['armoredOrc'],[],()=>true,([armor])=>{armor.gainedAttack=10;});
+  assert.equal(below.kind,'armoredOrc');
+  assert.equal(unitStats(below).attack,19);
+  const {roster:[at],roll}=sampleSpin(['armoredOrc'],[],()=>true,([armor])=>{
+    armor.gainedAttack=11;
+    armor.gainedHealth=9;
+  });
+  assert.equal(roll.events[0].after.stats[at.id].attack,20);
+  assert.equal(at.kind,'orcRider');
+  assert.equal(at.gainedHealth,12);
+  assert.equal(roll.settled.find(slot=>slot?.id===at.id).kind,'orcRider');
 });
 
 test('each Orc evolution doubles only the elite’s adjacent Orcs, including undead forms',()=>{
@@ -1172,14 +1224,18 @@ test('each Orc evolution doubles only the elite’s adjacent Orcs, including und
   assert.match(unitEffectText('eliteOrc'),/^【激活·友方兽人进化时】.*相邻.*友方兽人.*翻倍/);
 });
 
-test('Orcs outside the wheel keep their form at departure even with high attack',()=>{
+test('Orcs grow once at departure and can evolve outside the wheel at seven attack',()=>{
   const run=newRun(41);
   const elite=recruit(run,'eliteOrc'),early=recruit(run,'orc',1),late=recruit(run,'orc',2);
   const human=recruit(run,'guard');
   assert.ok(startBattle(run));
   assert.equal(early.kind,'orc');
-  assert.equal(late.kind,'orc');
-  assert.deepEqual([unitStats(early).attack,unitStats(late).attack],[4,5]);
+  assert.equal(late.kind,'armoredOrc');
+  assert.deepEqual([unitStats(early).attack,unitStats(late).attack],[6,10]);
+  assert.deepEqual([early.gainedHealth,late.gainedHealth],[2,2]);
+  assert.equal(run.battle.units.find(unit=>unit.id===late.id).kind,'armoredOrc');
+  assert.ok(!startBattle(run));
+  assert.deepEqual([early.gainedHealth,late.gainedHealth],[2,2]);
   assert.equal(elite.gainedAttack,0);
   assert.equal(human.gainedAttack,0);
 });
@@ -1378,16 +1434,22 @@ test('v6 saves merge retired corner tags and refresh tag offers and displayed sn
   assert.deepEqual(loaded.shop.offers,[{...tagOffer('corner'),sold:true},tagOffer('growth')]);
 });
 
+test('all Orc prices follow their new tiers, including dual-race units and the two overrides',()=>{
+  const prices=Object.fromEntries(shopKinds.filter(kind=>hasRace(kind,'orc')).map(kind=>[kind,unitOffer(kind).price]));
+  assert.deepEqual(prices,{orc:3,armoredOrc:4,tauren:4,orcRider:6,eliteOrc:3,werebear:3,werewolf:4,warlock:3,
+    felSquire:3,felGuard:3,felKnight:7});
+});
+
 test('an unbought rider offer in an existing save uses the updated price',t=>{
   mockStorage(t);
   const run=newRun(69);
   run.stage=3;
-  run.shop.offers=[{...unitOffer('orcRider'),price:6}];
+  run.shop.offers=[{...unitOffer('orcRider'),price:9}];
   assert.ok(saveRun(run));
   const loaded=loadRun();
-  assert.equal(loaded.shop.offers[0].price,9);
+  assert.equal(loaded.shop.offers[0].price,6);
   assert.ok(buy(loaded,0));
-  assert.equal(loaded.gold,11);
+  assert.equal(loaded.gold,14);
 });
 
 test('an early saved shop replaces only unbought cards with newly unavailable grades and drops their freeze',t=>{

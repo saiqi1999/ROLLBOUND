@@ -10,7 +10,10 @@ type UnitDefinition = {
 
 export const TEMPLAR_DEATH_GAIN=8;
 export const SWORDSMAN_HUMANS=10;
-export const ORC_RIDER_NEIGHBORS=3;
+export const ORC_ROUND_END_GAIN=2;
+export const ORC_EVOLUTION_ATTACK=7;
+export const ARMORED_ORC_NEIGHBOR_GAIN=3;
+export const ARMORED_ORC_EVOLUTION_ATTACK=20;
 export const ARMORED_SKELETON_SPAWNS=3;
 export const SLIME_REMOVAL_GAIN=2;
 export const NECROMANCER_GAIN=3;
@@ -42,7 +45,9 @@ export const units = {
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:activation('额外招募 2 名骷髅兵。','招募时')+' '+
     activation('消灭相邻友方亡灵（亡灵法师除外）并触发其死亡效果。每消灭 1 名，自身永久获得 '+statGain(NECROMANCER_GAIN,NECROMANCER_GAIN)+'，并获得 '+NECROMANCER_GOLD+' 金币。') },
   page: { name:'骷髅兵', race:'undead', hp:3, atk:1, text:'' },
-  orc: { name:'兽人', race:'orc', hp:10, atk:3, text:activation('相邻格均已占用时，永久进化为重甲兽人。') },
+  orc: { name:'兽人', race:'orc', hp:10, atk:3, text:
+    activation('自身永久获得 '+statGain(ORC_ROUND_END_GAIN,ORC_ROUND_END_GAIN)+'。','回合结束时')+
+    ' 攻击力达到 '+ORC_EVOLUTION_ATTACK+' 时，永久进化为重甲兽人。' },
   bone: { name:'骷髅弓箭手', race:'undead', hp:7, atk:2, text:
     activation('若自身在盘上，永久获得 +'+BONE_ATTACK_GAIN+' 攻击。','友方亡灵被消灭时')+
     ' 【友方亡灵阵亡时】若自身在场，本场获得 +'+BONE_ATTACK_GAIN+' 攻击。' },
@@ -59,7 +64,8 @@ export const units = {
     return activation('使相邻友方棋子永久获得 '+statGain(gain,gain)+'。每施放 1 个法术，强化此效果。同一摇盘可连锁激活多次。');
   } },
   armoredOrc: { name:'重甲兽人', race:'orc', hp:24, atk:6,
-    text:activation('与至少 '+ORC_RIDER_NEIGHBORS+' 名其他友方兽人相邻时，永久进化为兽人骑兵。') },
+    text:activation('使相邻友方兽人与本单位永久获得 '+statGain(ARMORED_ORC_NEIGHBOR_GAIN,ARMORED_ORC_NEIGHBOR_GAIN)+'。')+
+    ' 攻击力达到 '+ARMORED_ORC_EVOLUTION_ATTACK+' 时，永久进化为兽人骑兵。' },
   tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:
     activation('招募 1 名随机兽人，有空格时上盘。','死亡效果')+' 【阵亡时】召唤 1 名随机临时兽人。' },
   slime: { name:'史莱姆', race:'monster', hp:6, atk:1, text:
@@ -101,7 +107,7 @@ export const units = {
   hellSlime: { name:'地狱史莱姆', race:'demon', hp:6, atk:2, text:
     activation('获得 '+HELL_SLIME_PACT_COUNT+' 张恶魔契约，契约强度永久 +'+HELL_SLIME_PACT_STRENGTH+'。','被移除时') },
   succubusReaper: { name:'魅魔收割者', race:'demon', hp:7, atk:3, text:
-    activation('获得 1 金币。','释放恶魔契约时') },
+    activation('获得 1 金币。','相邻的恶魔契约触发时') },
   flailBearer: { name:'链枷使者', race:'demon', hp:8, atk:3, text:
     activation('每有一名相邻的其他友方恶魔，恶魔契约强度永久 +1。') },
   twinbladeLord: { name:'双刀领主', race:'demon', hp:10, atk:5, text:
@@ -138,20 +144,20 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   lancer:{price:3,grade:1},
   templar:{price:4,grade:4},
   wizard:{price:3,grade:3},
-  armoredOrc:{price:5,grade:2},
+  armoredOrc:{price:4,grade:2},
   tauren:{price:4,grade:2},
   slime:{price:1,grade:1},
-  orcRider:{price:9,grade:3},
+  orcRider:{price:6,grade:3},
   armoredSkeleton:{price:4,grade:2},
   bat:{price:3,grade:2},
   greatswordSkeleton:{price:4,grade:4},
-  eliteOrc:{price:5,grade:4},
-  werebear:{price:5,grade:3},
+  eliteOrc:{price:3,grade:4},
+  werebear:{price:3,grade:3},
   werewolf:{price:4,grade:2},
-  warlock:{price:5,grade:3},
+  warlock:{price:3,grade:3},
   felSquire:{price:3,grade:2},
-  felGuard:{price:5,grade:3},
-  felKnight:{price:9,grade:4},
+  felGuard:{price:3,grade:3},
+  felKnight:{price:7,grade:4},
   hellbat:{price:2,grade:1},
   hellhound:{price:3,grade:2},
   demonArcher:{price:3,grade:2},
