@@ -2,6 +2,7 @@ import {unitRaces,units,type Kind} from '../data.ts';
 import {playSound} from '../audio/mixer.ts';
 import {earnedRemovalMarker,type Run} from '../engine.ts';
 import {expeditionProgress} from '../expedition.ts';
+import {HEALTH_MULTIPLIER} from '../health.ts';
 import {computeSettlement} from '../battle/settlement-client.ts';
 import type {Battle} from '../battle/model.ts';
 import {rebuildBattleStatistics,type summarizeBattleStatistics,type UnitBattleStats} from '../battle/statistics.ts';
@@ -13,7 +14,7 @@ import {renderExpeditionProgress} from './expedition-progress.ts';
 import './battle-settlement.css';
 
 const views=[
-  {key:'opponents',label:'对方阵容'},
+  {key:'opponents',label:'对手阵容'},
   {key:'damageDealt',label:'有效输出'},
   {key:'damageTaken',label:'承担伤害'},
   {key:'attacks',label:'攻击次数'},
@@ -48,16 +49,19 @@ export function lineupGrid(roster:LineupPiece[],label:string,empty:string){
   }).join('')+'</ul>';
 }
 
-function opponentLineup(opening:Battle){
-  const opponents=opening.units.filter(unit=>unit.side===1);
-  const byId=new Map(opponents.map(unit=>[unit.id,unit]));
-  const reserves=new Set(opening.reserves[1]);
-  const roster=[...opponents.filter(unit=>!reserves.has(unit.id)),
-    ...opening.reserves[1].flatMap(id=>byId.get(id)??[])];
-  return lineupGrid(roster.map(unit=>({
-    kind:unit.kind,attack:currentAttack(unit),health:maxHealth(unit),tag:unit.tag,
-    note:reserves.has(unit.id)?' · 候补':unit.cloneOf?' · 分身':'',
-  })),'开战时的对方阵容','无对方棋子');
+function settlementLineup(opening:Battle,side:0|1){
+  const reserves=new Set(opening.reserves[side]);
+  const roster=opening.units.filter(unit=>unit.side===side).map(unit=>{
+    const attack=currentAttack(unit),health=maxHealth(unit);
+    return {
+      kind:unit.kind,attack,health,tag:unit.tag,size:attack*HEALTH_MULTIPLIER+health,
+      note:reserves.has(unit.id)?' · 候补':unit.cloneOf?' · 分身':'',
+    };
+  }).sort((a,b)=>b.size-a.size||b.health-a.health);
+  const label=side===0?'我方阵容':'对手阵容';
+  return '<section class="battle-lineup-side '+(side===0?'lineup-allies':'lineup-opponents')+'" aria-label="'+label+'">'+
+    '<div class="battle-lineup-heading"><strong>'+label+'</strong><small>'+roster.length+' 枚</small></div>'+
+    lineupGrid(roster,'开战时的'+label,'无棋子')+'</section>';
 }
 
 function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,reserves:string[]){
@@ -128,7 +132,8 @@ export function paintBattleSettlement(
     panel.classList.toggle('battle-stat-comparison',key!=='opponents'&&teams!==undefined);
     panel.tabIndex=key==='opponents'?0:-1;
     if(key==='opponents'){
-      panel.innerHTML=opponentLineup(history[0]??battle);
+      const opening=history[0]??battle;
+      panel.innerHTML=settlementLineup(opening,1)+settlementLineup(opening,0);
       return;
     }
     if(!teams){
@@ -150,6 +155,7 @@ export function paintBattleSettlement(
     panel.setAttribute('aria-labelledby',tab.id);
     playSound('confirm');
     paintView();
+    panel.scrollTop=0;
   }
 
   async function calculateStatistics(){
