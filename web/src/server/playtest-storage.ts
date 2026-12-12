@@ -1,30 +1,30 @@
+import {BATTLE_RULESET} from '../battle/model.ts';
 import type {PlaytestRun} from '../playtest-run.ts';
-import {mergeApprovedPlaytests,resolveApprovalBatch,type ApprovalBatch} from './approved-playtests.ts';
+import {buildApprovedPool,simulateShadowScores,type ShadowTask} from './approved-playtests.ts';
 import {
   digestOf,isCompletedPlaytestRun,legacyRunKey,legacyRunPrefix,listRunPages,playtestArchiveKey,readLegacyArchive,
   readRunValue,runKey,type PlaytestKV,
 } from './playtest-archive.ts';
-import {
-  matchMirrors,mirrorRefreshKey,readApprovedMirrors,readMirrorManifest,refreshMirrorPool,type ApprovedMirrors,type MirrorManifest,
-} from './match-mirrors.ts';
+import {approvedMirrorsKey,matchMirrors,mirrorReceipt,readApprovedMirrors,type MirrorPool} from './match-mirrors.ts';
 
+export type PlaytestArchiveBinding={getByName(name:string):{fetch(request:Request):Promise<Response>}};
 type ArchiveState={storage:{get<T>(key:string):Promise<T|undefined>;put(key:string,value:unknown):Promise<void>}};
 type LegacyArchiveProgress={revision:number;offset:number};
 type Receipt=string|{digest:string};
-type ApprovalReceipt={runs:number;lineups:number;manifest:MirrorManifest;replaced?:true};
 const migrationCompleteKey='timestamped-migration-complete';
+const mirrorPoolKey='published-mirror-pool';
 const batchSize=16;
 
 export class PlaytestArchive{
   private state:ArchiveState;
   private kv:PlaytestKV;
-  private approvalBatch?:ApprovalBatch;
+  private archive:PlaytestArchiveBinding;
   private pending=Promise.resolve();
 
-  constructor(state:ArchiveState,env:{PLAYTEST_RUNS:PlaytestKV;PLAYTEST_APPROVAL_BATCH?:ApprovalBatch}){
+  constructor(state:ArchiveState,env:{PLAYTEST_RUNS:PlaytestKV;PLAYTEST_ARCHIVE:PlaytestArchiveBinding}){
     this.state=state;
     this.kv=env.PLAYTEST_RUNS;
-    this.approvalBatch=env.PLAYTEST_APPROVAL_BATCH;
+    this.archive=env.PLAYTEST_ARCHIVE;
   }
 
   async fetch(request:Request){
@@ -46,65 +46,43 @@ export class PlaytestArchive{
         return new Response(null,{status:await this.append(run)});
       }
       case '/migrate':return new Response(null,{status:await this.migrate()});
-      case '/approve-playtests':{
-        const batch=this.approvalBatch;
-        if(!batch||(!batch.entries.length&&batch.mode!=='replace'))return new Response(null,{status:404});
-        return Response.json(await this.approvePlaytests(batch));
+      case '/approve-playtests':return Response.json(await this.approvePlaytests(await request.text()));
+      case '/simulate-shadows':{
+        const task=await request.json() as ShadowTask;
+        return Response.json(simulateShadowScores(task).winRates);
       }
       case '/mirrors':{
-        const ruleset=Number(url.searchParams.get('ruleset'));
-        if(!Number.isSafeInteger(ruleset)||ruleset<1)return new Response(null,{status:400});
-        return Response.json(await this.findMirrors(ruleset));
+        const pool=await this.state.storage.get<MirrorPool>(mirrorPoolKey)??await readApprovedMirrors(this.kv);
+        return Response.json(matchMirrors(pool));
       }
       default:return new Response(null,{status:404});
     }
   }
 
-  private async findMirrors(ruleset:number){
-    const [published,refreshValue]=await Promise.all([
-      this.state.storage.get<MirrorManifest>('mirror-manifest'),this.kv.get(mirrorRefreshKey),
-    ]);
-    let manifest=published??await readMirrorManifest(this.kv);
-    const requestedAt=Number(refreshValue);
-    if(Number.isSafeInteger(requestedAt)&&requestedAt>(manifest?.requestedAt??0)){
-      try{
-        const updated=await refreshMirrorPool(this.kv,requestedAt);
-        await this.state.storage.put('mirror-manifest',updated);
-        manifest=updated;
-      }catch(error){
-        console.warn('Mirror pool refresh failed.',error);
-      }
-    }
-    return matchMirrors(this.kv,ruleset,manifest);
+  private async approvePlaytests(batchId:string){
+    const current=await this.state.storage.get<MirrorPool>(mirrorPoolKey);
+    if(current?.schemaVersion===2&&current.ruleset===BATTLE_RULESET&&current.batchId===batchId)return mirrorReceipt(current);
+
+    const pool=await buildApprovedPool(this.kv,batchId,task=>this.simulateShadows(task));
+    const previous=await this.kv.get(approvedMirrorsKey);
+    const backupKey='mirror-pool-backup:'+batchId;
+    if(previous&&!await this.state.storage.get(backupKey))await this.state.storage.put(backupKey,previous);
+    // The complete pool is written in one operation, after every round has been validated.
+    await this.kv.put(approvedMirrorsKey,JSON.stringify(pool));
+    await this.state.storage.put(mirrorPoolKey,pool);
+    return mirrorReceipt(pool);
   }
 
-  private async approvePlaytests(batch:ApprovalBatch){
-    const digest=await digestOf(JSON.stringify(batch));
-    const key='approved-batch:'+digest;
-    const receipt=await this.state.storage.get<ApprovalReceipt>(key);
-    if(receipt)return receipt;
-
-    const [approvals,current,published,refreshValue]=await Promise.all([
-      resolveApprovalBatch(this.kv,batch),readApprovedMirrors(this.kv),
-      this.state.storage.get<MirrorManifest>('mirror-manifest'),this.kv.get(mirrorRefreshKey),
-    ]);
-    const previous=published??await readMirrorManifest(this.kv);
-    const replaced=batch.mode==='replace';
-    if(replaced){
-      const backupKey='approved-backup:'+digest;
-      if(!await this.state.storage.get(backupKey))await this.state.storage.put(backupKey,{pool:current,manifest:previous});
+  private async simulateShadows(task:ShadowTask){
+    const result=await this.archive.getByName('shadow-simulation:'+task.round+':'+task.start)
+      .fetch(new Request('https://archive.internal/simulate-shadows',{method:'POST',body:JSON.stringify(task)}));
+    if(!result.ok)throw Error('Shadow simulation failed for round '+task.round+'.');
+    const rates:unknown=await result.json();
+    if(!Array.isArray(rates)||rates.length!==task.end-task.start||
+      !rates.every(value=>typeof value==='number'&&value>=0&&value<=1)){
+      throw Error('Invalid shadow simulation results.');
     }
-    const pool:ApprovedMirrors=replaced?{schemaVersion:1,opponents:[]}:current;
-    const changed=mergeApprovedPlaytests(pool,approvals);
-    const refresh=Number(refreshValue);
-    const requestedAt=Math.max(Date.now(),(previous?.requestedAt??0)+1,
-      Number.isSafeInteger(refresh)&&refresh>0?refresh:0);
-    const manifest=await refreshMirrorPool(this.kv,requestedAt,{pool,writePool:replaced||changed});
-    await this.state.storage.put('mirror-manifest',manifest);
-    const result:ApprovalReceipt={runs:new Set(approvals.map(approval=>approval.runId)).size,
-      lineups:approvals.reduce((count,approval)=>count+approval.rounds.length,0),manifest,...(replaced?{replaced:true}:{})};
-    await this.state.storage.put(key,result);
-    return result;
+    return rates as number[];
   }
 
   private async append(run:PlaytestRun){

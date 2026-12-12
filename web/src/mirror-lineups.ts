@@ -2,10 +2,10 @@ import {BATTLE_RULESET,FIELD_LIMIT} from './battle/model.ts';
 import {isLineup,type Lineup} from './lineup-log.ts';
 
 export const mirrorRounds=[1,2,3,4,5,6,7,8,9] as const;
-export const LEGACY_MIRROR_RULESET=4;
-type MirrorRound=(typeof mirrorRounds)[number];
+export type MirrorRound=(typeof mirrorRounds)[number];
 export type MirrorBundle={
   ruleset:number;
+  batchId:string;
   rounds:Partial<Record<MirrorRound,Lineup>>;
   lineupIds?:Partial<Record<MirrorRound,string>>;
 };
@@ -22,8 +22,9 @@ export function isMirrorLineup(value:unknown):value is Lineup{
 
 export function isMirrorBundle(value:unknown):value is MirrorBundle{
   if(!value||typeof value!=='object')return false;
-  const {ruleset,rounds,lineupIds}=value as Partial<MirrorBundle>;
-  return (ruleset===BATTLE_RULESET||ruleset===LEGACY_MIRROR_RULESET)&&rounds!=null&&typeof rounds==='object'&&!Array.isArray(rounds)&&
+  const {ruleset,batchId,rounds,lineupIds}=value as Partial<MirrorBundle>;
+  return ruleset===BATTLE_RULESET&&typeof batchId==='string'&&rounds!=null&&typeof rounds==='object'&&!Array.isArray(rounds)&&
+    (batchId.length>0||Object.keys(rounds).length===0)&&
     Object.entries(rounds).every(([round,lineup])=>
       mirrorRounds.some(candidate=>String(candidate)===round)&&isMirrorLineup(lineup))&&
     (lineupIds===undefined||(lineupIds!==null&&typeof lineupIds==='object'&&!Array.isArray(lineupIds)&&
@@ -36,7 +37,7 @@ type CurrentOpponent={stage:number;mirrors?:MirrorBundle};
 export function mirrorLineup(run:CurrentOpponent,stage=run.stage){
   const round=stage+1;
   const bundle=run.mirrors;
-  return bundle&&(bundle.ruleset===BATTLE_RULESET||bundle.ruleset===LEGACY_MIRROR_RULESET)&&isMirrorRound(round)?
+  return bundle?.ruleset===BATTLE_RULESET&&isMirrorRound(round)?
     bundle.rounds[round]:undefined;
 }
 
@@ -45,8 +46,10 @@ export function needsMirrorLineups(run:CurrentOpponent){
 }
 
 export function saveMissingMirrorLineups(run:CurrentOpponent,bundle:MirrorBundle,firstUpcomingRound:number){
-  const mirrors:MirrorBundle={ruleset:BATTLE_RULESET,rounds:{...run.mirrors?.rounds}};
-  const ids={...run.mirrors?.lineupIds};
+  if(bundle.ruleset!==BATTLE_RULESET||!bundle.batchId)return false;
+  const current=run.mirrors?.batchId===bundle.batchId?run.mirrors:undefined;
+  const mirrors:MirrorBundle={ruleset:BATTLE_RULESET,batchId:bundle.batchId,rounds:{...current?.rounds}};
+  const ids={...current?.lineupIds};
   let changed=false;
   for(const round of mirrorRounds){
     const lineup=bundle.rounds[round];

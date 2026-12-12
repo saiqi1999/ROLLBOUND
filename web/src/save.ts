@@ -3,6 +3,7 @@ import {RUN_SAVE_VERSION,type Run} from './engine.ts';
 import {expeditionProgress} from './expedition.ts';
 import {normalizeAppliedTag,normalizeTag,type AppliedTag,type TagInventory} from './magic-tags.ts';
 import {isMirrorBundle} from './mirror-lineups.ts';
+import {MIRROR_BATCH_ID} from './shadow-selection.ts';
 import {limitFelKnightReturns,updateSavedShopOffers} from './shop/rules.ts';
 import {WHEEL_SIZE} from './shop/wheel.ts';
 
@@ -69,7 +70,7 @@ export function loadRun():Run|undefined{
       migrateSavedTags(run);
       limitFelKnightReturns(run);
       updateSavedShopOffers(run);
-      if(run.mirrors&&!isMirrorBundle(run.mirrors))delete run.mirrors;
+      if(run.mirrors&&(!isMirrorBundle(run.mirrors)||run.mirrors.batchId!==MIRROR_BATCH_ID))delete run.mirrors;
       return run;
     }
   }catch{

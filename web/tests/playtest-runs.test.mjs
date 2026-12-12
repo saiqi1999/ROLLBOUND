@@ -4,12 +4,13 @@ import {encounters} from '../src/data.ts';
 import {advance,currentAttack,maxHealth,newRun,startBattle} from '../src/engine.ts';
 import {EXPEDITION_TROPHIES} from '../src/expedition.ts';
 import {BATTLE_RULESET} from '../src/lineup-log.ts';
-import {isMirrorBundle,LEGACY_MIRROR_RULESET,needsMirrorLineups,opponentName,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
+import {isMirrorBundle,needsMirrorLineups,opponentName,saveMissingMirrorLineups} from '../src/mirror-lineups.ts';
 import {finishedPlaytestRun,recordPlaytestBattle} from '../src/playtest-run.ts';
 import {PlaytestArchive,receivePlaytestRun} from '../src/server/playtest-worker.ts';
 import {digestOf,legacyRunKey,playtestArchiveKey,playtestRunPrefix,runKey} from '../src/server/playtest-archive.ts';
-import {approvedMirrorsKey,matchMirrors,mirrorManifestKey,mirrorRefreshKey} from '../src/server/match-mirrors.ts';
+import {approvedMirrorsKey} from '../src/server/match-mirrors.ts';
 import {recruit} from '../src/shop/rules.ts';
+import {MIRROR_BATCH_ID} from '../src/shadow-selection.ts';
 
 const origin='https://saiqi1999.github.io';
 const endpoint='https://playtest.example/api/lineup-runs';
@@ -88,8 +89,23 @@ function mirrorRequest(ruleset=BATTLE_RULESET){
   return new Request(`https://playtest.example/api/mirrors?ruleset=${ruleset}`,{headers:{origin}});
 }
 
+function approveRequest(batchId=MIRROR_BATCH_ID,source=origin){
+  return new Request('https://playtest.example/api/approve-playtests',{
+    method:'POST',body:batchId,headers:{origin:source},
+  });
+}
+
 function withRunId(report,runId){
   return {...report,runId,battles:report.battles.map(battle=>({...battle,runId}))};
+}
+
+function seedMirrorCandidates(storage,report){
+  const extremes=[[1,'b'],[999,'c']].map(([stat,code])=>withRunId({
+    ...report,battles:report.battles.map(battle=>({
+      ...battle,lineup:{starters:[{id:'0-0',kind:'soldier',atk:stat,hp:stat,armor:0}],reserves:[]},
+    })),
+  },code.repeat(32)));
+  for(const record of [report,...extremes])storage.set(runKey(record),JSON.stringify(record));
 }
 
 test('playtest capture survives an in-progress save and prepares one report at the end',()=>{
@@ -230,34 +246,41 @@ test('concurrent same-timestamp uploads and both legacy formats converge on comp
   assert.equal((await receivePlaytestRun(request({...legacy,finishedAt:legacy.finishedAt+1}),env)).status,409);
 });
 
-test('manual approvals match all seven rounds and restore mirrored stats, tags and reserves',async()=>{
+test('published current mirrors cover all nine rounds with the recorded stats, tags and reserves',async t=>{
   const {env,rows}=storage();
   const base=finishedPlaytestRun(finishedRun());
   const veteran=round=>({id:'0-0',kind:'flameGolem',atk:25+round,hp:47,armor:9,tag:'clone'});
   const reserve={id:'0-1',kind:'soldier',atk:8,hp:17,armor:3,tag:'poisonBurst'};
-  const rounds=[1,2,3,4,5,6,7];
+  const rounds=[1,2,3,4,5,6,7,8,9];
   const report={...base,battles:rounds.map(round=>({
     ...base.battles[0],round,battleId:String(round).padStart(32,'0'),
     lineup:{starters:[veteran(round),{...veteran(round),id:'0-0-clone',tag:undefined,cloneOf:'0-0'}],
       reserves:[reserve]},result:'win',
   }))};
-  rows.set(runKey(report),JSON.stringify(report));
+  seedMirrorCandidates(rows,report);
   const none=await receivePlaytestRun(mirrorRequest(),env);
   assert.deepEqual((await none.json()).rounds,{});
-  const approval=JSON.stringify({schemaVersion:1,opponents:[{runId:report.runId,ruleset:BATTLE_RULESET,rounds}]});
-  rows.set(approvedMirrorsKey,approval);
-  rows.set(mirrorRefreshKey,String(timestamp+100));
+  const published=await receivePlaytestRun(approveRequest(),env);
+  assert.equal(published.status,200);
+  const pool=JSON.parse(rows.get(approvedMirrorsKey)).rounds;
+  assert.deepEqual((await published.json()).rounds,Object.fromEntries(rounds.map(round=>[round,pool[round].length])));
+  const draws=rounds.map(round=>{
+    const index=pool[round].findIndex(opponent=>opponent.runId===report.runId);
+    assert.ok(index>=0);
+    return (index+.5)/pool[round].length;
+  });
+  const random=t.mock.method(Math,'random',()=>draws.shift());
   const mirrors=await (await receivePlaytestRun(mirrorRequest(),env)).json();
+  random.mock.restore();
   assert.ok(isMirrorBundle(mirrors));
+  assert.equal(mirrors.batchId,MIRROR_BATCH_ID);
   assert.deepEqual(mirrors.rounds,Object.fromEntries(rounds.map(round=>[round,{starters:[veteran(round)],reserves:[reserve]}])));
   assert.deepEqual(mirrors.lineupIds,Object.fromEntries(rounds.map(round=>[round,report.runId+'-'+round])));
-  assert.deepEqual((await matchMirrors(env.PLAYTEST_RUNS,BATTLE_RULESET,null)).lineupIds,mirrors.lineupIds);
-  assert.equal(isMirrorBundle({...mirrors,lineupIds:{8:report.runId+'-8'}}),false);
-  assert.deepEqual(JSON.parse(rows.get(mirrorManifestKey)).counts,{[BATTLE_RULESET]:{1:1,2:1,3:1,4:1,5:1,6:1,7:1}});
+  assert.equal(isMirrorBundle({...mirrors,lineupIds:{8:report.runId+'-7'}}),false);
   assert.deepEqual(JSON.parse(rows.get(runKey(report))),JSON.parse(JSON.stringify(report)));
-  assert.deepEqual((await (await receivePlaytestRun(mirrorRequest(BATTLE_RULESET-1),env)).json()).rounds,{});
+  assert.equal((await receivePlaytestRun(mirrorRequest(BATTLE_RULESET-1),env)).status,400);
   assert.equal((await receivePlaytestRun(request(report),env)).status,204);
-  assert.equal(rows.get(approvedMirrorsKey),approval);
+  assert.equal(JSON.parse(rows.get(approvedMirrorsKey)).batchId,MIRROR_BATCH_ID);
 
   for(const round of rounds){
     const run=newRun(90);
@@ -281,7 +304,7 @@ test('legacy corner tags are accepted in mirrored lineups and converted when ent
   run.stage=3;
   recruit(run,'guard');
   const legacy={id:'0-0',kind:'archer',atk:3,hp:7,armor:0,tag:'topLeft'};
-  const bundle={ruleset:BATTLE_RULESET,rounds:{4:{starters:[legacy],reserves:[]}}};
+  const bundle={ruleset:BATTLE_RULESET,batchId:'current',rounds:{4:{starters:[legacy],reserves:[]}}};
   assert.ok(isMirrorBundle(bundle));
   assert.ok(saveMissingMirrorLineups(run,bundle,4));
   assert.ok(startBattle(run));
@@ -290,7 +313,7 @@ test('legacy corner tags are accepted in mirrored lineups and converted when ent
 });
 
 test('empty and partial saved mirror lookups leave missing rounds eligible for a retry',()=>{
-  const empty={ruleset:BATTLE_RULESET,rounds:{}};
+  const empty={ruleset:BATTLE_RULESET,batchId:'current',rounds:{}};
   const third={starters:[{id:'0-0',kind:'guard',atk:4,hp:12,armor:0}],reserves:[]};
   const fourth={starters:[{id:'0-0',kind:'soldier',atk:11,hp:21,armor:0}],reserves:[]};
   const fifth={starters:[{id:'0-0',kind:'axeman',atk:16,hp:29,armor:3}],reserves:[]};
@@ -321,22 +344,21 @@ test('empty and partial saved mirror lookups leave missing rounds eligible for a
   assert.deepEqual(pastFourth.mirrors.rounds,{5:fifth,6:sixth,7:seventh,8:sixth,9:seventh});
 });
 
-test('a saved legacy mirror can join a new battle with scaled health and merge fresh rounds',()=>{
+test('saved mirrors require the current rules and switch to a new batch',()=>{
   const run=newRun(91);
   const lineup={starters:[{id:'0-0',kind:'guard',atk:11,hp:19,armor:2}],reserves:[]};
-  const legacy={ruleset:LEGACY_MIRROR_RULESET,rounds:{4:lineup}};
-  assert.ok(isMirrorBundle(legacy));
-  run.mirrors=legacy;
-  const original=opponentName(run,3);
-  assert.match(original,/^player-[0-9a-f]{8}-4$/);
-  assert.equal(opponentName(JSON.parse(JSON.stringify(run)),3),original);
-  assert.equal(opponentName(run,8),'player-npc-9');
+  const legacy={ruleset:BATTLE_RULESET-1,batchId:'previous-rules',rounds:{4:lineup}};
+  assert.equal(isMirrorBundle(legacy),false);
+  assert.equal(isMirrorBundle({ruleset:BATTLE_RULESET,rounds:{4:lineup}}),false);
+  assert.equal(saveMissingMirrorLineups(run,legacy,4),false);
+  run.mirrors={ruleset:BATTLE_RULESET,batchId:'previous-batch',rounds:{4:lineup,7:lineup}};
   assert.ok(saveMissingMirrorLineups(run,{
-    ruleset:BATTLE_RULESET,rounds:{4:lineup,5:lineup},lineupIds:{4:'b'.repeat(32)+'-4',5:'c'.repeat(32)+'-5'},
+    ruleset:BATTLE_RULESET,batchId:'current',rounds:{4:lineup,5:lineup},
+    lineupIds:{4:'b'.repeat(32)+'-4',5:'c'.repeat(32)+'-5'},
   },4));
-  assert.equal(opponentName(run,3),original);
-  assert.equal(opponentName(run,4),'player-cccccccc-5');
-  assert.deepEqual(run.mirrors.rounds,{4:lineup,5:lineup});
+  assert.equal(run.mirrors.batchId,'current');
+  assert.equal(opponentName(run,3),'player-bbbbbbbb-4');
+  assert.equal(opponentName(run,6),'player-npc-7');
   run.stage=3;
   recruit(run,'guard');
   assert.ok(startBattle(run));
@@ -344,181 +366,56 @@ test('a saved legacy mirror can join a new battle with scaled health and merge f
   assert.deepEqual([currentAttack(enemy),maxHealth(enemy),enemy.shield],[11,57,2]);
 });
 
-test('refresh numbers each round from one and a failed rebuild keeps the previous generation active',async t=>{
-  const {env,rows,reads,rejectPut,restart}=storage();
-  const base=finishedPlaytestRun(finishedRun());
-  const earlier={...base,battles:[{...base.battles[1],round:4}]};
-  const later=withRunId({...earlier,finishedAt:earlier.finishedAt+10},'b'.repeat(32));
-  const seventh=withRunId({...earlier,battles:[{...earlier.battles[0],round:7}]},'c'.repeat(32));
-  for(const run of [earlier,later,seventh])rows.set(runKey(run),JSON.stringify(run));
-  const approved=(...items)=>JSON.stringify({schemaVersion:1,opponents:items.map(([run,round])=>({
-    runId:run.runId,ruleset:BATTLE_RULESET,rounds:[round],
-  }))});
-  rows.set(approvedMirrorsKey,approved([later,4],[earlier,4],[seventh,7]));
-  rows.set(mirrorRefreshKey,String(timestamp+100));
-  t.mock.method(Math,'random',()=>0.99);
-  const match=async()=>await (await receivePlaytestRun(mirrorRequest(),env)).json();
-  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
-  const first=JSON.parse(rows.get(mirrorManifestKey));
-  const fourth='approvedkey_version1:'+BATTLE_RULESET+':4:'+first.generation+':';
-  assert.deepEqual(first.counts,{[BATTLE_RULESET]:{4:2,7:1}});
-  assert.equal(JSON.parse(rows.get(fourth+'1')).runId,earlier.runId);
-  assert.equal(JSON.parse(rows.get(fourth+'2')).runId,later.runId);
-  rows.set(mirrorManifestKey,JSON.stringify({...first,counts:{}}));
-  restart();
-  reads.length=0;
-  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
-  assert.equal(reads.includes(mirrorManifestKey),false);
-  assert.equal(reads.includes(fourth+'2'),true);
-  assert.equal(reads.includes(fourth+'1'),false);
-  assert.equal(reads.some(key=>key.startsWith(playtestRunPrefix)),false);
-  rows.set(mirrorManifestKey,JSON.stringify(first));
-
-  rows.set(approvedMirrorsKey,approved([earlier,4]));
-  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
-  rows.set(mirrorRefreshKey,String(timestamp+200));
-  rejectPut(mirrorManifestKey);
-  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
-  assert.deepEqual(JSON.parse(rows.get(mirrorManifestKey)),first);
-  rejectPut(undefined);
-  assert.deepEqual(Object.keys((await match()).rounds),['4']);
-  const second=JSON.parse(rows.get(mirrorManifestKey));
-  assert.notEqual(first.generation,second.generation);
-  assert.deepEqual(second.counts,{[BATTLE_RULESET]:{4:1}});
-});
-
-test('the Pages button applies the configured batch once, preserving existing approvals',async()=>{
-  const {env,rows,restart,writes}=storage();
-  const base=finishedPlaytestRun(finishedRun());
-  const complete={...base,battles:[4,5,6,7].map(round=>({
-    ...base.battles[0],round,battleId:String(round).padStart(32,'0'),result:'win',
-  }))};
-  const selected=[['b',[4]],['c',[5,6]],['d',[7]]].map(([id,rounds],index)=>({
-    run:withRunId({...complete,finishedAt:complete.finishedAt+index},id.repeat(32)),rounds,
-  }));
-  const previous=withRunId(complete,'e'.repeat(32));
-  const prior={runId:previous.runId,ruleset:BATTLE_RULESET,rounds:[4]};
-  rows.set(runKey(previous),JSON.stringify(previous));
-  rows.set(approvedMirrorsKey,JSON.stringify({schemaVersion:1,opponents:[prior]}));
-  env.PLAYTEST_APPROVAL_BATCH={entries:await Promise.all(selected.map(async({run,rounds})=>({
-    finishedAt:run.finishedAt,keyDigest:await digestOf(runKey(run)),ruleset:BATTLE_RULESET,rounds,
-  })))};
-  const approve=(body,source=origin)=>receivePlaytestRun(new Request('https://playtest.example/api/approve-playtests',{
-    method:'POST',body,duplex:'half',headers:{origin:source},
-  }),env);
-  assert.equal((await approve('arbitrary lineup')).status,400);
-  assert.equal((await approve(null,'https://elsewhere.test')).status,403);
-  assert.equal((await approve()).status,503);
-  assert.equal(writes(),0);
-  for(const {run} of selected)rows.set(runKey(run),JSON.stringify(run));
-  const emptyBody=new ReadableStream({start(controller){controller.close();}});
-  const responses=await Promise.all([approve(),approve(emptyBody)]);
-  assert.deepEqual(responses.map(response=>response.status),[200,200]);
-  const [result,repeated]=await Promise.all(responses.map(response=>response.json()));
-  assert.deepEqual(repeated,result);
-  assert.equal(result.runs,3);
-  assert.equal(result.lineups,4);
-  assert.deepEqual(result.manifest.counts,{[BATTLE_RULESET]:{4:2,5:1,6:1,7:1}});
-  assert.deepEqual(JSON.parse(rows.get(approvedMirrorsKey)).opponents,[prior,...selected.map(({run,rounds})=>({
-    runId:run.runId,ruleset:BATTLE_RULESET,rounds,
-  }))]);
-  for(const {run,rounds} of selected){
-    for(const round of rounds){
-      const slots=[...rows].filter(([key])=>key.startsWith(`approvedkey_version1:${BATTLE_RULESET}:${round}:${result.manifest.generation}:`));
-      assert.ok(slots.some(([,value])=>JSON.parse(value).runId===run.runId));
-    }
-  }
-  restart();
-  assert.deepEqual(await (await approve()).json(),result);
-  assert.equal(writes(),7);
-  const live=await (await receivePlaytestRun(mirrorRequest(),env)).json();
-  assert.deepEqual(Object.keys(live.rounds),['4','5','6','7']);
-});
-
-test('rebuilding the approved pool keeps a backup and publishes exactly the selected rounds once',async()=>{
+test('Cloudflare computes and publishes the full pool once and rejects stale release IDs',async()=>{
   const {env,rows,states,restart,rejectPut,writes}=storage();
   const base=finishedPlaytestRun(finishedRun());
-  const complete={...base,battles:[4,5,6,7].map(round=>({
-    ...base.battles[0],round,battleId:String(round).padStart(32,'0'),result:'win',
+  const lineup={starters:[{id:'0-0',kind:'soldier',atk:20,hp:50,armor:0}],reserves:[]};
+  const report={...base,battles:[5,6,7].map(round=>({
+    ...base.battles[0],round,lineup,battleId:String(round).padStart(32,'0'),result:'win',
   }))};
-  const oldRun=withRunId(complete,'b'.repeat(32));
-  const newRunRecord=withRunId({...complete,finishedAt:complete.finishedAt+1},'c'.repeat(32));
-  for(const run of [oldRun,newRunRecord])rows.set(runKey(run),JSON.stringify(run));
-  const before={schemaVersion:1,opponents:[{runId:oldRun.runId,ruleset:BATTLE_RULESET,rounds:[4,7]}]};
-  rows.set(approvedMirrorsKey,JSON.stringify(before));
-  rows.set(mirrorRefreshKey,String(timestamp+100));
+  seedMirrorCandidates(rows,report);
+  const previous=JSON.stringify({schemaVersion:2,batchId:'initial',ruleset:BATTLE_RULESET,
+    rounds:{4:[{runId:report.runId,lineup}],7:[{runId:report.runId,lineup}]}});
+  rows.set(approvedMirrorsKey,previous);
+  const approve=()=>receivePlaytestRun(approveRequest(),env);
   const match=async()=> (await receivePlaytestRun(mirrorRequest(),env)).json();
-  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
-  const oldManifest=JSON.parse(rows.get(mirrorManifestKey));
 
-  const batch={mode:'replace',batchId:'rebuild-1',entries:[{
-    finishedAt:newRunRecord.finishedAt,keyDigest:await digestOf(runKey(newRunRecord)),ruleset:BATTLE_RULESET,rounds:[5,6,7],
-  }]};
-  env.PLAYTEST_APPROVAL_BATCH=batch;
-  restart();
-  const approve=()=>receivePlaytestRun(new Request('https://playtest.example/api/approve-playtests',{
-    method:'POST',headers:{origin},
-  }),env);
+  assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
+  assert.equal((await receivePlaytestRun(approveRequest('initial'),env)).status,409);
+  assert.equal((await receivePlaytestRun(approveRequest(MIRROR_BATCH_ID,'https://elsewhere.test'),env)).status,403);
+
   rejectPut(approvedMirrorsKey);
   assert.equal((await approve()).status,503);
-  assert.deepEqual(JSON.parse(rows.get(approvedMirrorsKey)),before);
-  assert.deepEqual(JSON.parse(rows.get(mirrorManifestKey)),oldManifest);
+  assert.equal(rows.get(approvedMirrorsKey),previous);
   assert.deepEqual(Object.keys((await match()).rounds),['4','7']);
-
   rejectPut(undefined);
+
   const response=await approve();
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.replaced,true);
-  assert.equal(result.runs,1);
-  assert.equal(result.lineups,3);
-  assert.deepEqual(result.manifest.counts,{[BATTLE_RULESET]:{5:1,6:1,7:1}});
-  assert.deepEqual(JSON.parse(rows.get(approvedMirrorsKey)),{
-    schemaVersion:1,opponents:[{runId:newRunRecord.runId,ruleset:BATTLE_RULESET,rounds:[5,6,7]}],
-  });
-  const backupKey='approved-backup:'+await digestOf(JSON.stringify(batch));
-  assert.deepEqual(states.get('approved-mirrors').get(backupKey),{pool:before,manifest:oldManifest});
+  assert.deepEqual(result,{batchId:MIRROR_BATCH_ID,ruleset:BATTLE_RULESET,runs:1,lineups:3,rounds:{5:1,6:1,7:1}});
+  assert.equal(states.get('approved-mirrors').get('mirror-pool-backup:'+MIRROR_BATCH_ID),previous);
+  assert.equal(JSON.parse(rows.get(approvedMirrorsKey)).batchId,MIRROR_BATCH_ID);
   const changes=writes();
   restart();
   assert.deepEqual(await (await approve()).json(),result);
   assert.equal(writes(),changes);
   assert.deepEqual(Object.keys((await match()).rounds),['5','6','7']);
-  assert.deepEqual(JSON.parse(rows.get(runKey(oldRun))),oldRun);
-
-  env.PLAYTEST_APPROVAL_BATCH={mode:'replace',batchId:'rebuild-2',entries:[]};
-  restart();
-  const empty=await (await approve()).json();
-  assert.deepEqual([empty.runs,empty.lineups,empty.manifest.counts],[0,0,{}]);
-  assert.deepEqual((await match()).rounds,{});
+  assert.deepEqual(JSON.parse(rows.get(runKey(report))),report);
 });
 
-test('compatible archived lineups can populate one current pool for all seven rounds',async()=>{
-  const {env,rows,restart}=storage();
+test('an archive without eligible current-ruleset lineups cannot replace the active pool',async()=>{
+  const {env,rows,writes}=storage();
   const report=finishedPlaytestRun(finishedRun());
-  const rounds=[1,2,3,4,5,6,7];
-  const complete={...report,battles:rounds.map(round=>({
-    ...report.battles[0],round,battleId:String(round).padStart(32,'0'),result:'win',
-  }))};
-  const current=withRunId(complete,'b'.repeat(32));
-  const legacy=withRunId({...complete,finishedAt:complete.finishedAt+1,battles:complete.battles.map(battle=>({
-    ...battle,ruleset:LEGACY_MIRROR_RULESET,
+  const legacy=withRunId({...report,battles:report.battles.map(battle=>({
+    ...battle,ruleset:BATTLE_RULESET-1,
   }))},'c'.repeat(32));
-  for(const run of [current,legacy])rows.set(runKey(run),JSON.stringify(run));
-  const item=async(run,ruleset,rounds)=>({finishedAt:run.finishedAt,keyDigest:await digestOf(runKey(run)),ruleset,rounds});
-  env.PLAYTEST_APPROVAL_BATCH={mode:'replace',batchId:'match-current',matchRuleset:BATTLE_RULESET,entries:[
-    await item(legacy,LEGACY_MIRROR_RULESET,rounds),await item(current,BATTLE_RULESET,[5]),
-  ]};
-  restart();
-  const response=await receivePlaytestRun(new Request('https://playtest.example/api/approve-playtests',{
-    method:'POST',headers:{origin},
-  }),env);
-  assert.equal(response.status,200);
-  const receipt=await response.json();
-  assert.equal(receipt.lineups,8);
-  assert.deepEqual(receipt.manifest.counts,{[BATTLE_RULESET]:{1:1,2:1,3:1,4:1,5:2,6:1,7:1}});
-  assert.deepEqual(Object.keys((await (await receivePlaytestRun(mirrorRequest(),env)).json()).rounds),rounds.map(String));
-  assert.deepEqual((await (await receivePlaytestRun(mirrorRequest(LEGACY_MIRROR_RULESET),env)).json()).rounds,{});
-  assert.equal(JSON.parse(rows.get(approvedMirrorsKey)).opponents[0].ruleset,LEGACY_MIRROR_RULESET);
+  rows.set(runKey(legacy),JSON.stringify(legacy));
+  assert.equal((await receivePlaytestRun(approveRequest(),env)).status,503);
+  rows.set(runKey(report),JSON.stringify(report));
+  assert.equal((await receivePlaytestRun(approveRequest(),env)).status,503);
+  assert.equal(rows.get(approvedMirrorsKey),undefined);
+  assert.equal(writes(),0);
 });
 
 test('the Worker rejects foreign origins, read requests, and payloads with unrelated fields',async()=>{

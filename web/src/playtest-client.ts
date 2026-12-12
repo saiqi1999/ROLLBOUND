@@ -1,7 +1,8 @@
 import type {Run} from './engine.ts';
 import {BATTLE_RULESET} from './battle/model.ts';
 import {lineupLogging} from './lineup-client.ts';
-import {isMirrorBundle,LEGACY_MIRROR_RULESET,mirrorRounds,type MirrorBundle} from './mirror-lineups.ts';
+import {isMirrorBundle} from './mirror-lineups.ts';
+import {MIRROR_BATCH_ID} from './shadow-selection.ts';
 import {finishedPlaytestRun} from './playtest-run.ts';
 
 const endpoint=import.meta.env.VITE_PLAYTEST_RUNS_URL?.trim();
@@ -32,27 +33,28 @@ export async function approvePlaytestBatch(){
   if(!playtestEnabled||!endpoint)throw Error('Playtest approval is unavailable.');
   const url=new URL('approve-playtests',new URL(endpoint,window.location.href));
   const response=await fetch(url,{
-    method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30000),
+    method:'POST',body:MIRROR_BATCH_ID,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(180000),
   });
   if(!response.ok)throw Error('Unable to publish the approved playtests.');
   const result=await response.json() as {
-    runs:number;lineups:number;replaced?:true;manifest?:{counts:Record<number,Record<number,number>>};
+    batchId:string;ruleset:number;runs:number;lineups:number;rounds:Record<number,number>;
   };
-  if(!Number.isSafeInteger(result.runs)||result.runs<(result.replaced?0:1)||
+  if(result.batchId!==MIRROR_BATCH_ID||result.ruleset!==BATTLE_RULESET||
+    !Number.isSafeInteger(result.runs)||result.runs<1||
     !Number.isSafeInteger(result.lineups)||result.lineups<result.runs)throw Error('Invalid approval result.');
-  return {...result,rounds:result.manifest?.counts?.[BATTLE_RULESET]??result.manifest?.counts?.[LEGACY_MIRROR_RULESET]??{}};
+  return result;
 }
 
-async function loadMirrorVersion(address:string,ruleset:number){
+async function loadCurrentMirrors(address:string){
   try{
     const url=new URL('mirrors',new URL(address,window.location.href));
-    url.searchParams.set('ruleset',String(ruleset));
+    url.searchParams.set('ruleset',String(BATTLE_RULESET));
     const response=await fetch(url,{
       credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000),
     });
     if(!response.ok)return;
     const bundle:unknown=await response.json();
-    if(isMirrorBundle(bundle)&&bundle.ruleset===ruleset)return bundle;
+    if(isMirrorBundle(bundle)&&bundle.batchId===MIRROR_BATCH_ID)return bundle;
   }catch{
     // A run can continue with its built-in encounters while the mirror service is unavailable.
   }
@@ -60,19 +62,7 @@ async function loadMirrorVersion(address:string,ruleset:number){
 
 export function loadMirrors(){
   if(!playtestEnabled||!endpoint)return;
-  const current=loadMirrorVersion(endpoint,BATTLE_RULESET);
-  const legacy=loadMirrorVersion(endpoint,LEGACY_MIRROR_RULESET);
-  const complete=Promise.all([current,legacy]).then(([latest,older])=>{
-    if(!latest&&!older)return;
-    const lineupIds:NonNullable<MirrorBundle['lineupIds']>={};
-    for(const round of mirrorRounds){
-      const chosen=latest?.rounds[round]?latest:older;
-      const id=chosen?.lineupIds?.[round];
-      if(id)lineupIds[round]=id;
-    }
-    return {ruleset:BATTLE_RULESET,rounds:{...older?.rounds,...latest?.rounds},lineupIds};
-  });
-  return {current,complete};
+  return loadCurrentMirrors(endpoint);
 }
 
 async function sendRun(endpoint:string,body:string,keepalive:boolean){

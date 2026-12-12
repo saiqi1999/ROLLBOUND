@@ -44,7 +44,7 @@ let frames:PlaybackFrame[]=[],frameIndex=0,pending:BattleWindow|undefined,playba
 let replayIndex:number|undefined,resumeAfterDialog=false;
 let settlingBattle=false;
 let battleTotals:BattleTotals|undefined=run.phase==='battle'&&!run.history.length?new Map():undefined;
-const mirrorLoads=new WeakMap<Run,{current:Promise<void>;complete:Promise<void>}>();
+const mirrorLoads=new WeakMap<Run,Promise<void>>();
 const clearShopHand=bindShopHand(app,playHandCard,shopNotice,face=>{
   const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
   return info?cardDetails(info):undefined;
@@ -81,10 +81,9 @@ if(playtestEnabled){
     approve.disabled=true;
     approvalStatus.textContent='正在写入认可名单…';
     try{
-      const {runs,lineups,replaced,rounds}=await approvePlaytestBatch();
-      const counts=replaced?Object.entries(rounds).map(([round,count])=>'第 '+round+' 战 '+count+' 个').join('、'):'';
-      const action=replaced?'已替换认可池':'已写入';
-      approvalStatus.textContent=action+' · '+runs+' 局，共 '+lineups+' 个认可阵容'+(counts?'（'+counts+'）':'')+'。';
+      const {runs,lineups,rounds}=await approvePlaytestBatch();
+      const counts=Object.entries(rounds).map(([round,count])=>'第 '+round+' 战 '+count+' 个').join('、');
+      approvalStatus.textContent='已替换认可池 · '+runs+' 局，共 '+lineups+' 个认可阵容（'+counts+'）。';
       void prepareMirrors();
     }catch{
       approvalStatus.textContent='写入未确认，请稍后重试。';
@@ -127,12 +126,10 @@ function prepareMirrors(){
     saveRun(run);
     paintShopOpponent(app,run);
   };
-  const latest=download.current.then(applyBundle);
-  const complete=download.complete.then(applyBundle).finally(()=>{
+  const load=download.then(applyBundle).finally(()=>{
     mirrorLoads.delete(current);
     if(current===run)paintMirrorStatus();
   });
-  const load={current:latest,complete};
   mirrorLoads.set(current,load);
   paintMirrorStatus();
   return load;
@@ -656,7 +653,7 @@ app.addEventListener('click',event=>{
         button.setAttribute('aria-busy','true');
         button.querySelector('small')!.textContent='匹配中…';
         shopNotice('正在匹配影子对手…');
-        void download.current.then(()=>mirrorLineup(current,stage)?undefined:download.complete).then(()=>{
+        void download.then(()=>{
           if(run!==current||run.stage!==stage||run.phase!=='shop')return;
           button.removeAttribute('aria-busy');
           if(spinController)return;

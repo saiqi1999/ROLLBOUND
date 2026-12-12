@@ -1,5 +1,8 @@
 import {readBody} from './lineups.ts';
-import {matchMirrors} from './match-mirrors.ts';
+import {BATTLE_RULESET} from '../battle/model.ts';
+import {matchMirrors,readApprovedMirrors} from './match-mirrors.ts';
+import {MIRROR_BATCH_ID} from '../shadow-selection.ts';
+import type {PlaytestArchiveBinding} from './playtest-storage.ts';
 import {isCompletedPlaytestRun,readArchive,type PlaytestKV} from './playtest-archive.ts';
 
 export {isCompletedPlaytestRun} from './playtest-archive.ts';
@@ -9,7 +12,7 @@ type Env = {
   PLAYTEST_ORIGIN:string;
   PLAYTEST_RUNS:PlaytestKV;
   PLAYTEST_LIMITER:{limit(options:{key:string}):Promise<{success:boolean}>};
-  PLAYTEST_ARCHIVE:{getByName(name:string):{fetch(request:Request):Promise<Response>}};
+  PLAYTEST_ARCHIVE:PlaytestArchiveBinding;
 };
 
 const maxBytes=512*1024;
@@ -48,9 +51,9 @@ export async function receivePlaytestRun(request:Request,env:Env):Promise<Respon
     const {success}=await env.PLAYTEST_LIMITER.limit({key});
     if(!success)return new Response(null,{status:429,headers:{...headers,'retry-after':'60'}});
     if(approving){
-      if(request.body&&await readBody(request,0)!=='')return new Response(null,{status:400,headers});
+      if(await readBody(request,128)!==MIRROR_BATCH_ID)return new Response(null,{status:409,headers});
       const result=await env.PLAYTEST_ARCHIVE.getByName('approved-mirrors')
-        .fetch(new Request('https://archive.internal/approve-playtests',{method:'POST'}));
+        .fetch(new Request('https://archive.internal/approve-playtests',{method:'POST',body:MIRROR_BATCH_ID}));
       return new Response(result.body,{status:result.status,headers:{...headers,'content-type':'application/json'}});
     }
     if(exporting){
@@ -64,12 +67,11 @@ export async function receivePlaytestRun(request:Request,env:Env):Promise<Respon
       }});
     }
     if(reading){
-      const ruleset=Number(url.searchParams.get('ruleset'));
-      if(!Number.isSafeInteger(ruleset)||ruleset<1)return new Response(null,{status:400,headers});
+      if(Number(url.searchParams.get('ruleset'))!==BATTLE_RULESET)return new Response(null,{status:400,headers});
       const result=await env.PLAYTEST_ARCHIVE?.getByName('approved-mirrors')
-        .fetch(new Request('https://archive.internal/mirrors?ruleset='+ruleset)).catch(()=>undefined);
+        .fetch(new Request('https://archive.internal/mirrors')).catch(()=>undefined);
       if(result?.ok)return new Response(result.body,{headers:{...headers,'content-type':'application/json'}});
-      return Response.json(await matchMirrors(env.PLAYTEST_RUNS,ruleset),{headers});
+      return Response.json(matchMirrors(await readApprovedMirrors(env.PLAYTEST_RUNS)),{headers});
     }
     return await storePlaytestRun(request,env.PLAYTEST_ARCHIVE,headers);
   }catch{
@@ -95,4 +97,8 @@ async function storePlaytestRun(request:Request,archive:Env['PLAYTEST_ARCHIVE'],
   return new Response(null,{status:result.status,headers:retryAfter?{...headers,'retry-after':retryAfter}:headers});
 }
 
-export default {fetch:receivePlaytestRun};
+export default {
+  fetch(request:Request,env:Env){
+    return receivePlaytestRun(request,env);
+  },
+};

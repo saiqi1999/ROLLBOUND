@@ -47,10 +47,11 @@ jobs:
       - name: Verify mirror lookup
         continue-on-error: true
         run: |
-          mirror_url=$(node -p 'new URL("mirrors?ruleset=4", process.env.VITE_PLAYTEST_RUNS_URL).href')
+          mirror_ruleset=$(node --experimental-strip-types --input-type=module -e 'import {BATTLE_RULESET} from "./src/battle/model.ts"; console.log(BATTLE_RULESET)')
+          mirror_url=$(node -e 'console.log(new URL("mirrors?ruleset="+process.argv[1], process.env.VITE_PLAYTEST_RUNS_URL).href)' "$mirror_ruleset")
           curl --proto '=https' --fail --silent --show-error --max-time 12 \
             --header 'Origin: https://saiqi1999.github.io' "$mirror_url" |
-            node -e 'const {ruleset, rounds} = JSON.parse(require("node:fs").readFileSync(0, "utf8")); if (ruleset !== 4 || !rounds || Array.isArray(rounds)) process.exit(1); console.log("Mirror lookup HTTP 200, rounds:", Object.keys(rounds).join(", ") || "empty");'
+            node -e 'const {ruleset, rounds} = JSON.parse(require("node:fs").readFileSync(0, "utf8")); if (ruleset !== Number(process.argv[1]) || !rounds || Array.isArray(rounds)) process.exit(1); console.log("Mirror lookup HTTP 200, rounds:", Object.keys(rounds).join(", ") || "empty");' "$mirror_ruleset"
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
