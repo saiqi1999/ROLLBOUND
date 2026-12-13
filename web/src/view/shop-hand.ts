@@ -45,6 +45,7 @@ export function bindShopHand(
   commit:(card:HandCard,target:HandTarget)=>void,
   describe:(face:HTMLButtonElement)=>CardDetails|undefined,
 ){
+  const coarsePointer=window.matchMedia('(pointer: coarse)');
   let gesture:Gesture|undefined;
   let selected:HTMLButtonElement|undefined;
   let overlay:HTMLElement|undefined;
@@ -270,6 +271,24 @@ export function bindShopHand(
       return;
     }
     const element=event.target as Element;
+    const shop=element.closest('.shop');
+    if(shop&&!shop.querySelector('#reels[aria-busy="true"]')){
+      const collapsed=shop.hasAttribute('data-hand-collapsed');
+      if(collapsed&&element.closest('#shop-hand .hand-card')){
+        clear();
+        shop.removeAttribute('data-hand-collapsed');
+        playSound('confirm');
+        event.stopImmediatePropagation();
+        return;
+      }
+      const touchTap=event.detail!==0&&(coarsePointer.matches||('pointerType' in event&&event.pointerType==='touch'));
+      if(touchTap&&!collapsed&&!selected&&element.closest('#wheel-panel')&&shop.querySelector('#shop-hand .hand-face')){
+        hidePreview();
+        shop.setAttribute('data-hand-collapsed','');
+        event.stopImmediatePropagation();
+        return;
+      }
+    }
     const face=element.closest<HTMLButtonElement>('.hand-face');
     if(face&&!face.disabled){
       const wasSelected=selected===face;

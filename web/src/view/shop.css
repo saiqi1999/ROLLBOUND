@@ -57,6 +57,7 @@
   --offer-footroom: clamp(5px, 1.7dvh, 15px);
   --stock-width: 0px;
   --stock-gap: 0px;
+  --hand-motion: 200ms cubic-bezier(.2, .75, .28, 1);
   --hand-peek: min(clamp(26px, 11dvh, 62px), calc(var(--shop-height) - var(--dock-height) - var(--wheel-height) - 6px));
   --shop-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--header-height) - var(--stage-top));
   /* Keep the wheel's height and portrait scale independent of the taller cards. */
@@ -83,12 +84,12 @@
   align-items: start;
 }
 
-/* The same reserved space keeps the last row reachable for a drag, a selected card, and a spin. */
+/* Slide the cards down into the reserved strip beneath the wheel. */
 #app[data-hand-aiming] .shop,
-.shop:has(#reels[aria-busy='true']) {
+.shop:is([data-hand-collapsed], :has(#reels[aria-busy='true'])) {
   --fan-curve: 0;
-  --hand-limit: var(--hand-peek);
-  --hand-align: start;
+  --hand-fold: 1;
+  --hand-info-visibility: hidden;
 }
 
 .reel-panel {
@@ -484,11 +485,14 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   display: grid;
   grid-template-columns: var(--stock-width) minmax(0, 1fr);
   column-gap: var(--stock-gap);
-  align-items: var(--hand-align, end);
-  max-height: var(--hand-limit, calc(var(--shop-height) - var(--dock-height)));
+  align-items: end;
+  max-height: calc(var(--shop-height) - var(--dock-height));
   overflow: hidden;
   overflow: clip;
   pointer-events: none;
+}
+#shop-hand, .hand-outgoing {
+  --card-slide: calc((100% + var(--offer-footroom) - var(--hand-peek)) * var(--hand-fold, 0));
 }
 #shop-hand {
   display: flex;
@@ -509,6 +513,8 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   grid-auto-rows: clamp(31px, 8.2dvh, 54px);
   gap: clamp(2px, .56vw, 6px);
   min-width: 0;
+  translate: 0 calc(max(0px, 100% - var(--hand-peek)) * var(--hand-fold, 0));
+  transition: translate var(--hand-motion);
 }
 .hand-card {
   --hand-skin: url('./pixel/shop/card-unit.png');
@@ -522,8 +528,9 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   position: relative;
   min-width: 0;
   container-type: inline-size;
-  translate: 0 calc(-1 * var(--card-rise, 0px) * var(--fan-curve, 1));
+  translate: 0 calc(var(--card-slide, 0px) - var(--card-rise, 0px) * var(--fan-curve, 1));
   rotate: calc(var(--card-tilt, 0deg) * var(--fan-curve, 1));
+  transition: translate var(--hand-motion), rotate var(--hand-motion);
   transform-origin: 50% 100%;
   isolation: isolate;
   touch-action: none;
@@ -533,8 +540,9 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-outgoing { position: absolute; inset: 0; pointer-events: none; }
 .hand-outgoing > .hand-card { position: absolute; }
 .hand-outgoing :is(.hand-face, .hand-info) { pointer-events: none; }
-#app[data-hand-aiming] #shop-hand,
-.shop:has(#reels[aria-busy='true']) #shop-hand { padding-block: 0; }
+#app:not(.hand-dragging) .shop[data-hand-collapsed] #shop-hand .hand-card { pointer-events: auto; }
+.shop[data-hand-collapsed] #shop-hand .hand-face:disabled,
+#app.hand-dragging .hand-tray .hand-face { pointer-events: none; }
 .hand-card:is(:hover, :focus-within, :has(.hand-face[aria-pressed='true'])) { z-index: 1; }
 .hand-card::before {
   content: '';
@@ -692,11 +700,10 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   color: #f6e5ce;
   font-size: clamp(9px, 6cqw, 12px);
   line-height: 1;
+  visibility: var(--hand-info-visibility, visible);
   pointer-events: auto;
 }
 .hand-info:hover:not(:disabled) { background: #52404c; }
-#app[data-hand-aiming] .hand-info,
-.shop:has(#reels[aria-busy='true']) .hand-info { visibility: hidden; }
 @container (max-width: 155px) {
   .hand-heading { flex-wrap: wrap; align-content: center; row-gap: 2px; }
   .hand-heading > :is(.hand-name, .hand-values) { flex-basis: 100%; }
@@ -850,6 +857,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   to { opacity: .95; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .shop { --hand-motion: 0s; }
   .fight-button.fight-cued:enabled::after { animation: none; }
   .shop-spend-pop { animation-name: shop-spend-fade; }
   .hand-frost-in::after { content: none; }

@@ -169,6 +169,7 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
   const refreshing=mode==='refresh';
   clearOffers(hand,outgoing,refreshing);
   hand.innerHTML=offers.join('');
+  if(!offers.length)hand.closest('.shop')?.removeAttribute('data-hand-collapsed');
   root.querySelector('#shop-offers-title')!.textContent=offers.length?'商店':'商品已售出';
   const cards=hand.querySelectorAll<HTMLElement>('.hand-card');
   const middle=(cards.length-1)/2;
