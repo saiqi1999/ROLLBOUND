@@ -10,6 +10,7 @@ import {
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
+import {allocateUnitName} from '../unit-names.ts';
 import type {Run} from '../engine.ts';
 import {pick,rng,type RandomState} from '../battle/random.ts';
 import {addTag,cornerSlots,magicTags,tagCount,tagIds,type TagId} from '../magic-tags.ts';
@@ -160,8 +161,14 @@ export function offersForNextShop(run:Run){
 
 const nextUnitId=(run:Run)=>'0-'+run.nextId++;
 
+function newRecruitIdentity(run:Run,kind:Kind){
+  const id=nextUnitId(run);
+  const occupied=new Set([...run.roster,...run.pendingRecruits].map(unit=>unit.personalName??''));
+  return {id,personalName:allocateUnitName(id,kind,occupied)};
+}
+
 export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0){
-  const unit:UnitInstance={id:nextUnitId(run),kind,gainedAttack,gainedHealth,startingArmor:0};
+  const unit:UnitInstance={...newRecruitIdentity(run,kind),kind,gainedAttack,gainedHealth,startingArmor:0};
   run.roster.push(unit);
   return unit;
 }
@@ -591,7 +598,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
     if(victim.kind==='greatswordSkeleton'){
       const copies=takeCornerActivation(spin,victim,position)?2:1;
       for(let count=0;count<copies;count++){
-        const copy={...victim,id:nextUnitId(run)};
+        const copy={...victim,...newRecruitIdentity(run,victim.kind)};
         grantGrowth(copy,{attack:GREATSWORD_COPY_GAIN,health:GREATSWORD_COPY_GAIN});
         run.pendingRecruits.push(copy);
       }

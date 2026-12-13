@@ -2,7 +2,7 @@ import {units,type Kind,type Offer,type ShopSpellKind} from '../data.ts';
 import type {AppliedTag} from '../magic-tags.ts';
 
 export type UnitInstance = {
-  id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;
+  id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;
 };
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
 export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});

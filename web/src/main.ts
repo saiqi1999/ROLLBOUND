@@ -16,6 +16,7 @@ import {unitStats,wheelFrame} from './shop/model.ts';
 import {buy,canSpin,frozenShopSlots,refreshShop,resolveSpin,spinCost,toggleShopFreeze} from './shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
 import {loadRun,saveRun} from './save.ts';
+import {unitNames} from './unit-names.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
@@ -202,7 +203,7 @@ function unitDetails(button:HTMLButtonElement,kind:Kind){
   const stats=unit?unitStats(unit):undefined;
   const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
-  return {title:units[kind].name,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
+  return {title:unitNames(unit??{kind}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
     unitEffectMarkup(kind,{spellCasts:run.spellCasts})+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
     (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};
 }
@@ -242,10 +243,10 @@ dialog.addEventListener('click',event=>{
 
 document.addEventListener('unit-info',((event:CustomEvent)=>{
   const unit=event.detail as {
-    kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;
+    kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;
   };
   const effectContext=unit.side===0?{spellCasts:run.spellCasts,inBattle:true}:undefined;
-  modal(units[unit.kind].name+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
+  modal(unitNames(unit).label+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
     '<p>攻击 '+unit.atk+'　生命 '+unit.hp+'/'+unit.maxHp+'　护甲 '+unit.shield+'</p>'+
     unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
 }) as EventListener);

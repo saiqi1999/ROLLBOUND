@@ -627,7 +627,8 @@ test('buying a wooden shield guard adds an independent copy for the same payment
   assert.equal(run.roster.length,3);
   assert.equal(run.gold,gold-offer.price);
   assert.notEqual(copy.id,guard.id);
-  assert.deepEqual(copy,{...guard,id:copy.id});
+  assert.notEqual(copy.personalName,guard.personalName);
+  assert.deepEqual(copy,{...guard,id:copy.id,personalName:copy.personalName});
   assert.ok([guard,copy].every(unit=>run.shop.board.some(slot=>slot?.id===unit.id)));
   assert.deepEqual([wolf.gainedAttack,wolf.gainedHealth],[0,0]);
 });
@@ -836,8 +837,10 @@ test('greatsword copies keep permanent stats and join at checkout even after a r
   assert.match(roll.events[0].text,/下次摇盘或开战前入队/);
   assert.equal(run.roster.length,15);
   const [copy]=run.pendingRecruits;
+  assert.ok(copy.personalName);
+  assert.notEqual(copy.personalName,original.personalName);
   assert.deepEqual(run.pendingRecruits,[{
-    id:'0-16',kind:'greatswordSkeleton',gainedAttack:12,gainedHealth:15,startingArmor:3,
+    id:'0-16',kind:'greatswordSkeleton',gainedAttack:12,gainedHealth:15,startingArmor:3,personalName:copy.personalName,
   }]);
   assert.ok(roll.settled.every(slot=>slot?.id!==original.id&&slot?.id!==copy.id));
   assert.deepEqual([king.gainedAttack,king.gainedHealth],[3,3]);
@@ -852,6 +855,7 @@ test('greatsword copies keep permanent stats and join at checkout even after a r
   assert.ok(startBattle(loaded));
   const fighter=loaded.battle.units.find(unit=>unit.id===copy.id);
   assert.deepEqual([fighter.side,fighter.bonus,fighter.hp,fighter.shield],[0,12,69,3]);
+  assert.equal(fighter.personalName,copy.personalName);
   assert.deepEqual(loaded.pendingRecruits,[]);
   loaded.phase='result';
   advance(loaded);

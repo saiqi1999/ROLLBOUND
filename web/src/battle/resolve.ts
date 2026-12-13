@@ -1,6 +1,7 @@
 import {units} from '../data.ts';
 import {HEALTH_MULTIPLIER} from '../health.ts';
 import {normalizeAppliedTag} from '../magic-tags.ts';
+import {allocateUnitName} from '../unit-names.ts';
 import {advanceCombatTick,deployUnit} from './combat.ts';
 import {createEffects} from './effects.ts';
 import {
@@ -34,9 +35,10 @@ function recordClones(clones:Unit[],record:RecordMoment){
 
 export function createBattle(plan:BattlePlan):Battle{
   const healthScale=plan.healthScale??HEALTH_MULTIPLIER;
-  const allies=plan.allies.map(({id,kind,gainedAttack,gainedHealth,startingArmor,tag})=>{
+  const allies=plan.allies.map(({id,kind,gainedAttack,gainedHealth,startingArmor,tag,personalName})=>{
     const unit=makeUnit(id,kind,0,gainedAttack,gainedHealth,healthScale);
     unit.shield=startingArmor;
+    if(personalName)unit.personalName=personalName;
     if(tag)unit.tag=tag;
     return unit;
   });
@@ -51,6 +53,11 @@ export function createBattle(plan:BattlePlan):Battle{
       if(equippedTag)unit.tag=equippedTag;
       return unit;
     });
+  const enemyNames=new Set<string>();
+  for(const unit of enemies){
+    unit.personalName=allocateUnitName(unit.id,unit.kind,enemyNames);
+    enemyNames.add(unit.personalName);
+  }
   const battle:Battle={
     id:plan.id,ruleset:BATTLE_RULESET,units:[...allies,...enemies],reserves:[[],[]],recruitedDeaths:[0,0],
     openingResolved:false,openingSpells:structuredClone(plan.openingSpells),runtime:createCombat(plan.seed),

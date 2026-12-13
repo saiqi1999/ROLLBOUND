@@ -1,35 +1,28 @@
 import {encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
+import {unitNames} from '../unit-names.ts';
 import {scaledHealth} from '../health.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
-import {unitStats,wheelFrame,type SpellInstance,type UnitInstance} from '../shop/model.ts';
+import {unitStats,wheelFrame,type SpellInstance} from '../shop/model.ts';
 import {canRefreshShop,canSpin,frozenShopSlots,hasShopAction,spinCost} from '../shop/rules.ts';
 import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from './common.ts';
 import {renderReels} from './reels.ts';
 import './shop.css';
 
-function rosterButton(kind:Kind,attack:number,health:number,count:number,id?:string,armor=0,tag?:AppliedTag){
+function rosterButton(kind:Kind,attack:number,health:number,count:number,id?:string,armor=0,tag?:AppliedTag,personalName?:string){
   const shownHealth=scaledHealth(health);
   return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
-    '"'+(id?' data-unit-id="'+id+'"':'')+'>'+art(kind)+'<span>'+units[kind].name+
+    '"'+(id?' data-unit-id="'+id+'"':'')+'>'+art(kind)+'<span>'+unitNames({kind,personalName}).name+
     '<small><span class="sr-only">攻击 </span>'+sword+attack+'　<span class="sr-only">生命 </span>'+
     heart+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
     (count>1?'<b>×'+count+'</b>':'')+(tag?tagBadge(tag):'')+'</button>';
 }
 
 function alliedRoster(run:Run){
-  const groups=new Map<string,{unit:UnitInstance;count:number}>();
-  for(const unit of run.roster){
+  return run.roster.map(unit=>{
     const {attack,health}=unitStats(unit);
-    const key=[unit.kind,attack,health,unit.startingArmor,unit.tag].join(':');
-    const group=groups.get(key);
-    if(group)group.count++;
-    else groups.set(key,{unit,count:1});
-  }
-  return [...groups.values()].map(({unit,count})=>{
-    const {attack,health}=unitStats(unit);
-    return rosterButton(unit.kind,attack,health,count,unit.id,unit.startingArmor,unit.tag);
+    return rosterButton(unit.kind,attack,health,1,unit.id,unit.startingArmor,unit.tag,unit.personalName);
   }).join('');
 }
 

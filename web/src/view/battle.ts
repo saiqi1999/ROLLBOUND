@@ -8,7 +8,7 @@ import type {Battle} from '../battle/model.ts';
 import {frameMessage,type PlaybackFrame} from '../playback.ts';
 import {unitStats} from '../shop/model.ts';
 import {COMBAT_TICK_MS} from '../timing.ts';
-import {art,header,lineupExport} from './common.ts';
+import {header,lineupExport} from './common.ts';
 import {battleRewards,lineupGrid} from './battle-settlement.ts';
 import arenaArt from './pixel/cavern-arena.png';
 import './battle.css';
@@ -45,12 +45,16 @@ export function paintBattle(root:HTMLElement,battle:Battle,frame:PlaybackFrame|u
   if(message.textContent!==status.text)message.textContent=status.text;
 }
 
-function expeditionClear(run:Run,report:string){
-  const roster=run.roster.map(unit=>{
+function finalRoster(run:Run){
+  return run.roster.map(unit=>{
     const {attack,health:baseHealth,tag}=unitStats(unit);
     const health=scaledHealth(baseHealth);
-    return {kind:unit.kind,attack,health,tag,size:attack*HEALTH_MULTIPLIER+health};
+    return {kind:unit.kind,attack,health,tag,personalName:unit.personalName,size:attack*HEALTH_MULTIPLIER+health};
   }).sort((a,b)=>b.size-a.size||b.attack-a.attack);
+}
+
+function expeditionClear(run:Run,report:string){
+  const roster=finalRoster(run);
   return '<section class="expedition-clear">'+header(run,'expedition')+'<h1 tabindex="-1">远征通关</h1>'+
     '<section class="expedition-roster" aria-labelledby="expedition-roster-title"><header class="expedition-roster-heading">'+
     '<div><h2 id="expedition-roster-title">最终阵容</h2><small>'+roster.length+' 枚</small></div>'+
@@ -81,9 +85,9 @@ export function renderResult(root:HTMLElement,run:Run){
   const title=end?'远征结束':result;
   const summary=end?run.results.length+' 战 '+trophies+' 胜':seconds(battle!)+'结束 · 我方剩余 '+
     battle!.units.filter(unit=>unit.side===0&&deployed(unit)).length+' 名在场单位';
-  const roster=[...new Set(run.roster.map(unit=>unit.kind))].map(kind=>art(kind)).join('');
+  const roster=lineupGrid(finalRoster(run),'最终阵容','无棋子');
   root.innerHTML=header(run)+'<section class="results"><div class="results-summary"><div class="kicker">第 '+(lastStage+1)+' 战 · '+opponentName(run,lastStage)+
-    '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-team">'+roster+'</div></div>'+
+    '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-lineup" tabindex="0" aria-label="最终阵容">'+roster+'</div></div>'+
     '<div class="results-report">'+report+'</div>'+
     '<button class="primary" data-act="'+(end?'reset':'advance')+'">'+
     (end?'再来一局':nextShop?'进入下一间商店 · +'+encounters[run.stage+1].gold+' 金币':'查看本局总结')+'</button></section>';

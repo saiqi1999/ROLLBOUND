@@ -1,4 +1,5 @@
-import {unitRaces,units,type Kind} from '../data.ts';
+import {unitRaces,type Kind} from '../data.ts';
+import {unitNames} from '../unit-names.ts';
 import {playSound} from '../audio/mixer.ts';
 import {isRemovalRewardRound,type Run} from '../engine.ts';
 import {expeditionProgress} from '../expedition.ts';
@@ -36,15 +37,15 @@ export function battleRewards(run:Run){
   return prizes.length?'<p class="tag-reward">'+prizes.join(' · ')+'</p>':'';
 }
 
-type LineupPiece={kind:Kind;attack:number;health:number;tag?:AppliedTag;note?:string};
+type LineupPiece={kind:Kind;attack:number;health:number;tag?:AppliedTag;personalName?:string;note?:string};
 
 export function lineupGrid(roster:LineupPiece[],label:string,empty:string){
   if(!roster.length)return '<p class="battle-stat-empty">'+empty+'</p>';
-  return '<ul class="battle-lineup-grid" aria-label="'+label+'">'+roster.map(({kind,attack,health,tag,note})=>{
-    const name=units[kind].name;
-    return '<li class="battle-lineup-unit" data-race="'+unitRaces(kind)[0]+'" title="'+name+(note??'')+'">'+
+  return '<ul class="battle-lineup-grid" aria-label="'+label+'">'+roster.map(({kind,attack,health,tag,personalName,note})=>{
+    const {name,label:unitLabel}=unitNames({kind,personalName});
+    return '<li class="battle-lineup-unit" data-race="'+unitRaces(kind)[0]+'" title="'+unitLabel+(note??'')+'">'+
       '<div class="battle-lineup-portrait">'+art(kind,'',false)+(tag?tagBadge(tag):'')+'</div>'+
-      '<span class="battle-lineup-name">'+name+(note?'<span class="sr-only">'+note+'</span>':'')+'</span>'+
+      '<span class="battle-lineup-name">'+name+(note??'')+'</span>'+
       '<div class="battle-lineup-stats"><span title="攻击 '+attack+'">'+sword+
       '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span title="生命 '+health+'">'+heart+
       '<b aria-label="生命 '+health+'">'+shownStat(health)+'</b></span></div></li>';
@@ -56,7 +57,7 @@ function settlementLineup(opening:Battle,side:0|1){
   const roster=opening.units.filter(unit=>unit.side===side).map(unit=>{
     const attack=currentAttack(unit),health=maxHealth(unit);
     return {
-      kind:unit.kind,attack,health,tag:unit.tag,size:attack*HEALTH_MULTIPLIER+health,
+      kind:unit.kind,attack,health,tag:unit.tag,personalName:unit.personalName,size:attack*HEALTH_MULTIPLIER+health,
       note:reserves.has(unit.id)?' · 候补':unit.cloneOf?' · 分身':'',
     };
   }).sort((a,b)=>b.size-a.size||b.health-a.health);
@@ -67,22 +68,15 @@ function settlementLineup(opening:Battle,side:0|1){
 }
 
 function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,reserves:string[]){
-  const counts=new Map<string,number>(),ordinals=new Map<string,number>();
-  for(const {unit} of rows){
-    const ordinal=(counts.get(unit.kind)??0)+1;
-    counts.set(unit.kind,ordinal);
-    ordinals.set(unit.id,ordinal);
-  }
   const name=side===0?'我方':'敌方';
   const roster=rows.slice().sort((a,b)=>b[metric]-a[metric]).map(row=>{
     const {unit}=row;
     const value=row[metric];
-    const unitName=units[unit.kind].name;
-    const serial=counts.get(unit.kind)!>1?' '+ordinals.get(unit.id):'';
+    const {name:unitName,label}=unitNames(unit);
     const note=unit.cloneOf?'分身':unit.temporary?'召唤':reserves.includes(unit.id)?'未上阵':'';
     const fullNumber=numberFormat.format(value);
-    return '<li class="battle-stat-row" title="'+unitName+serial+(note?' · '+note:'')+'">'+art(unit.kind,'',false)+
-      '<span class="battle-stat-name">'+unitName+serial+(note?' <small>'+note+'</small>':'')+'</span>'+
+    return '<li class="battle-stat-row" title="'+label+(note?' · '+note:'')+'">'+art(unit.kind,'',false)+
+      '<span class="battle-stat-name">'+unitName+(note?' <small>'+note+'</small>':'')+'</span>'+
       '<b title="'+fullNumber+'" aria-label="'+fullNumber+'">'+shownStat(value)+'</b>'+
       '<span class="battle-stat-track" aria-hidden="true"><i style="width:'+(value/max*100)+'%"></i></span></li>';
   }).join('');

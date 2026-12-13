@@ -139,8 +139,7 @@ small { font-size: .86rem; }
 }
 .results h1 { margin: 12px 0; }
 .results p { color: var(--muted); line-height: 1.6; }
-.results-team { margin: 16px 0; }
-.results-team img { width: clamp(50px, 11vw, 95px); }
+.results-lineup { max-height: 38dvh; margin-block: 6px; overflow: auto; }
 .score, .review {
   display: flex;
   flex-wrap: wrap;
@@ -171,8 +170,6 @@ small { font-size: .86rem; }
     overscroll-behavior: contain;
   }
   .results-report { border-left: 1px solid var(--edge); padding-inline-start: 8px; }
-  .results-team { margin: 4px 0; }
-  .results-team img { width: clamp(34px, 15dvh, 68px); }
   .results .score, .results .review { margin: 6px 0; }
   .results .primary { grid-column: 1 / -1; min-height: 36px; margin-top: 0; }
 }
