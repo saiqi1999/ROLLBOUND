@@ -6,5 +6,6 @@
 
 - [玩法、单位数值与工程设计](docs/ROLLBOUND-商店轮盘改造方案.md)
 - [网页源码与本地运行方法](web/)
+- [影子对战模拟与新棋子评估](web/BALANCE.md)
 - [角色与战斗素材](Assets/Game/Art/)
 - [稳定版二](https://github.com/saiqi1999/ROLLBOUND/tree/stable-v2)
