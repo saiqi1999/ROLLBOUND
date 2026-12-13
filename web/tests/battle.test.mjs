@@ -1240,11 +1240,12 @@ test('Orcs grow once at departure and can evolve outside the wheel at seven atta
   assert.equal(human.gainedAttack,0);
 });
 
-test('the wizard explains growth in the shop and shows the current bonus in battle',()=>{
+test('the wizard shows the current bonus in both the shop and battle',()=>{
   assert.equal(unitEffectText('wizard'),'激活时，使相邻单位 +1/+3。\n每释放 1 个法术，提升此效果。');
-  assert.equal(unitEffectText('wizard',{battleSpellCasts:0}),'激活时，使相邻单位 +1/+3。');
-  assert.equal(unitEffectText('wizard',{battleSpellCasts:2}),'激活时，使相邻单位 +3/+9。');
-  assert.equal(unitEffectText('wizard',{battleSpellCasts:9}),'激活时，使相邻单位 +10/+30。');
+  assert.equal(unitEffectText('wizard',{spellCasts:2}),'激活时，使相邻单位 +3/+9。\n每释放 1 个法术，提升此效果。');
+  assert.equal(unitEffectText('wizard',{spellCasts:0,inBattle:true}),'激活时，使相邻单位 +1/+3。');
+  assert.equal(unitEffectText('wizard',{spellCasts:2,inBattle:true}),'激活时，使相邻单位 +3/+9。');
+  assert.equal(unitEffectText('wizard',{spellCasts:9,inBattle:true}),'激活时，使相邻单位 +10/+30。');
 });
 
 test('unit descriptions use at most four lines and distinguish spin and event triggers',()=>{

@@ -3,7 +3,7 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind} from './data.ts';
+import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import type {Battle,BattleWindow} from './battle/model.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
@@ -192,8 +192,8 @@ dialog.addEventListener('close',()=>{
   resumeAfterDialog=false;
 });
 
-function unitEffectMarkup(kind:Kind,battleSpellCasts?:number){
-  const text=unitEffectText(kind,{battleSpellCasts});
+function unitEffectMarkup(kind:Kind,context?:UnitEffectContext){
+  const text=unitEffectText(kind,context);
   return text?'<p class="unit-effect">'+text+'</p>':'';
 }
 
@@ -203,7 +203,7 @@ function unitDetails(button:HTMLButtonElement,kind:Kind){
   const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
   return {title:units[kind].name,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
-    unitEffectMarkup(kind)+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
+    unitEffectMarkup(kind,{spellCasts:run.spellCasts})+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
     (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};
 }
 
@@ -244,10 +244,10 @@ document.addEventListener('unit-info',((event:CustomEvent)=>{
   const unit=event.detail as {
     kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;
   };
-  const battleSpellCasts=unit.side===0?(run.spellCasts??0):undefined;
+  const effectContext=unit.side===0?{spellCasts:run.spellCasts,inBattle:true}:undefined;
   modal(units[unit.kind].name+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
     '<p>攻击 '+unit.atk+'　生命 '+unit.hp+'/'+unit.maxHp+'　护甲 '+unit.shield+'</p>'+
-    unitEffectMarkup(unit.kind,battleSpellCasts)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
+    unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
 }) as EventListener);
 
 async function spinShop(){

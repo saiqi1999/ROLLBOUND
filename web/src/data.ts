@@ -3,7 +3,7 @@ import {scaledHealth,statGain} from './health.ts';
 
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', monster:'怪物', demon:'恶魔'} as const;
 type Race = keyof typeof races;
-type UnitEffectContext = {battleSpellCasts?:number};
+export type UnitEffectContext = {spellCasts?:number;inBattle?:boolean};
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
@@ -59,10 +59,10 @@ export const units = {
   lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:`激活时，若相邻有空格，自身 ${statGain(2,1)}。` },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
     `死亡时，使其他人类获得 ${statGain(TEMPLAR_DEATH_GAIN,TEMPLAR_DEATH_GAIN)}。` },
-  wizard: { name:'法师', race:'human', hp:7, atk:2, text:({battleSpellCasts})=>{
-    const gain=wizardEntryGain(battleSpellCasts);
+  wizard: { name:'法师', race:'human', hp:7, atk:2, text:({spellCasts,inBattle})=>{
+    const gain=wizardEntryGain(spellCasts);
     const activation=`激活时，使相邻单位 ${statGain(gain,gain)}。`;
-    return battleSpellCasts===undefined?effectLines(activation,'每释放 1 个法术，提升此效果。'):activation;
+    return inBattle?activation:effectLines(activation,'每释放 1 个法术，提升此效果。');
   } },
   armoredOrc: { name:'重甲兽人', race:'orc', hp:24, atk:6,
     text:effectLines(
