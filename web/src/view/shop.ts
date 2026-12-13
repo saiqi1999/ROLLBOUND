@@ -174,8 +174,8 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
   const middle=(cards.length-1)/2;
   cards.forEach((card,index)=>{
     const arc=(index-middle)/Math.max(1,middle);
-    card.style.setProperty('--card-tilt',(arc*2.4)+'deg');
-    card.style.setProperty('--card-rise',(4*(1-arc*arc))+'px');
+    card.style.setProperty('--card-tilt',(arc*8)+'deg');
+    card.style.setProperty('--card-rise',(1.3*(1-arc*arc))+'dvh');
   });
   if(mode==='freeze'){
     for(const card of hand.querySelectorAll('.hand-card[data-frozen]'))card.classList.add('hand-frost-in');
@@ -286,7 +286,8 @@ export function renderShop(root:HTMLElement,run:Run){
     '<details name="shop-report" id="spin-summary" hidden><summary>停盘记录</summary>'+
     '<div class="shop-detail-body"><ol></ol></div></details></div></aside>'+
     '<section class="reel-panel" id="wheel-panel" aria-label="4×4 商店轮盘">'+
-    '<div id="reels" class="wheel-board" tabindex="-1" role="group" aria-label="轮盘棋格"></div></section>'+
+    '<div id="reels" class="wheel-board" tabindex="-1" role="group" aria-label="轮盘棋格"></div>'+
+    '<p id="hand-pick-hint" role="status" aria-atomic="true"></p></section>'+
     '<div class="shop-rail">'+
     '<div class="shop-actions" role="group" aria-label="回合操作">'+
     '<div class="spin-controls"><button class="spin-button" data-act="spin" aria-describedby="wheel-status"></button>'+

@@ -43,7 +43,6 @@ function dropTarget(zone:HTMLElement):HandTarget{
 export function bindShopHand(
   root:HTMLElement,
   commit:(card:HandCard,target:HandTarget)=>void,
-  notice:(message:string)=>void,
   describe:(face:HTMLButtonElement)=>CardDetails|undefined,
 ){
   let gesture:Gesture|undefined;
@@ -114,6 +113,11 @@ export function bindShopHand(
     },delay);
   }
 
+  function setPickHint(text:string){
+    const hint=root.querySelector('#hand-pick-hint');
+    if(hint)hint.textContent=text;
+  }
+
   function clear(){
     const pointer=gesture;
     gesture=undefined;
@@ -128,13 +132,15 @@ export function bindShopHand(
     selected=undefined;
     delete root.dataset.handAiming;
     root.classList.remove('hand-dragging');
+    setPickHint('');
     hidePreview();
   }
 
-  function aim(face:HTMLButtonElement,card:HandCard){
+  function aim(face:HTMLButtonElement,card:HandCard,mode:'drag'|'select'){
     selected=face;
     face.setAttribute('aria-pressed','true');
     root.dataset.handAiming=card.type;
+    setPickHint(mode==='drag'?'':card.type==='offer'?'选择一个格子来添加':'选择一个棋子使用标签');
   }
 
   function drawDrag(){
@@ -208,7 +214,7 @@ export function bindShopHand(
       hidePreview();
       if(face.disabled){gesture=undefined;return;}
       if(selected&&selected!==face)selected.setAttribute('aria-pressed','false');
-      aim(face,card);
+      aim(face,card,'drag');
       root.classList.add('hand-dragging');
       face.setPointerCapture(event.pointerId);
       overlay=document.createElement('div');
@@ -241,7 +247,8 @@ export function bindShopHand(
   document.addEventListener('pointercancel',cancel);
   root.addEventListener('lostpointercapture',cancel);
   root.addEventListener('dragstart',event=>{
-    if((event.target as Element).closest('.hand-face'))event.preventDefault();
+    // Folding the hand can expose a wheel portrait beneath the pointer.
+    if(gesture||handTile(event.target))event.preventDefault();
   });
   root.addEventListener('contextmenu',event=>{
     if(handTile(event.target)&&(gesture||(event as PointerEvent).pointerType==='touch'))event.preventDefault();
@@ -269,10 +276,8 @@ export function bindShopHand(
       clear();
       if(!wasSelected){
         const card=handCard(face);
-        aim(face,card);
+        aim(face,card,'select');
         playSound('confirm');
-        notice(card.type==='offer'?'选择轮盘的位置。':card.offerIndex===undefined?
-          '选择轮盘上的棋子。':'选择要贴标签的棋子，落下时扣费。');
         if(event.detail===0){
           root.querySelector<HTMLElement>(card.type==='tag'?'#reels [data-unit-id]':'#reels')?.focus();
         }

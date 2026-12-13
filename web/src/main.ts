@@ -45,7 +45,7 @@ let replayIndex:number|undefined,resumeAfterDialog=false;
 let settlingBattle=false;
 let battleTotals:BattleTotals|undefined=run.phase==='battle'&&!run.history.length?new Map():undefined;
 const mirrorLoads=new WeakMap<Run,Promise<void>>();
-const clearShopHand=bindShopHand(app,playHandCard,shopNotice,face=>{
+const clearShopHand=bindShopHand(app,playHandCard,face=>{
   const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
   return info?cardDetails(info):undefined;
 });
