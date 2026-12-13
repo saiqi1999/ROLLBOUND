@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encounters,hasRace,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitOffer,units} from '../src/data.ts';
+import {encounters,hasRace,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitKinds,unitOffer,units} from '../src/data.ts';
 import {advance,canStartBattle,commitBattleWindow,newRun,RUN_SAVE_VERSION,simulateBattleWindow,startBattle} from '../src/engine.ts';
 import {EXPEDITION_MAX_ROUNDS,expeditionProgress} from '../src/expedition.ts';
 import {addTag,magicTags,tagCount,tagIds,teamTagGain} from '../src/magic-tags.ts';
@@ -1160,7 +1160,7 @@ test('an Orc evolves at exactly seven attack even beside empty cells',()=>{
   assert.equal(roll.events.find(event=>event.source===surge.id).after.stats[orc.id].attack,7);
   assert.equal(orc.kind,'armoredOrc');
   assert.equal(roll.settled.find(slot=>slot?.id===orc.id).kind,'armoredOrc');
-  assert.match(unitEffectText('orc'),/回合结束时.*\+2\/\+6.*攻击力达到 7/);
+  assert.match(unitEffectText('orc'),/^回合结束时.*\+2\/\+6。\n攻击力达到 7/);
 });
 
 test('spells resolve before links and evolution can trigger the same wizard again',()=>{
@@ -1182,7 +1182,7 @@ test('an armored Orc grows itself and adjacent Orcs, including dual-race units',
   for(const unit of [armor,orc,fel])assert.deepEqual([unit.gainedAttack,unit.gainedHealth],[3,3]);
   for(const unit of [human,distant])assert.deepEqual([unit.gainedAttack,unit.gainedHealth],[0,0]);
   assert.equal(armor.kind,'armoredOrc');
-  assert.match(unitEffectText('armoredOrc'),/相邻友方兽人与本单位.*\+3\/\+9.*攻击力达到 20/);
+  assert.match(unitEffectText('armoredOrc'),/^激活时，使自身和相邻友方兽人.*\+3\/\+9。\n攻击力达到 20/);
 });
 
 test('two armored Orcs each grow their shared neighbor once',()=>{
@@ -1221,7 +1221,7 @@ test('each Orc evolution doubles only the elite’s adjacent Orcs, including und
   assert.deepEqual(unitStats(elite),{attack:4,health:16});
   assert.deepEqual(unitStats(bear),{attack:3,health:18});
   assert.ok(roll.events[0].focus.includes(elite.id));
-  assert.match(unitEffectText('eliteOrc'),/^【激活·友方兽人进化时】.*相邻.*友方兽人.*翻倍/);
+  assert.match(unitEffectText('eliteOrc'),/^友方兽人进化时，若自身在盘上，\n相邻友方兽人.*翻倍/);
 });
 
 test('Orcs grow once at departure and can evolve outside the wheel at seven attack',()=>{
@@ -1240,10 +1240,28 @@ test('Orcs grow once at departure and can evolve outside the wheel at seven atta
   assert.equal(human.gainedAttack,0);
 });
 
-test('the wizard description shows the full spell-scaled bonus',()=>{
-  assert.match(unitEffectText('wizard'),/^【激活】.*获得 \+1\/\+3/);
-  assert.match(unitEffectText('wizard',{spellCasts:2}),/获得 \+3\/\+9。每施放 1 个法术，强化此效果/);
-  assert.match(unitEffectText('wizard',{spellCasts:9}),/获得 \+10\/\+30/);
+test('the wizard explains growth in the shop and shows the current bonus in battle',()=>{
+  assert.equal(unitEffectText('wizard'),'激活时，使相邻单位 +1/+3。\n每释放 1 个法术，提升此效果。');
+  assert.equal(unitEffectText('wizard',{battleSpellCasts:0}),'激活时，使相邻单位 +1/+3。');
+  assert.equal(unitEffectText('wizard',{battleSpellCasts:2}),'激活时，使相邻单位 +3/+9。');
+  assert.equal(unitEffectText('wizard',{battleSpellCasts:9}),'激活时，使相邻单位 +10/+30。');
+});
+
+test('unit descriptions use at most four lines and distinguish spin and event triggers',()=>{
+  for(const kind of unitKinds){
+    const text=unitEffectText(kind);
+    assert.ok(text.split('\n').length<=4,kind);
+    assert.doesNotMatch(text,/【激活|商店死亡效果|阵亡时/,kind);
+    if(kind!=='orcRider')assert.doesNotMatch(text,/永久/,kind);
+  }
+  for(const kind of ['guard','bat','king'])assert.match(unitEffectText(kind),/^购买本单位时/);
+  for(const kind of ['templar','felGuard','felSquire','armoredSkeleton','tauren','hammerPunisher']){
+    assert.match(unitEffectText(kind),/^死亡时，[^\n]+。$/);
+  }
+  assert.equal(unitEffectText('templar'),'死亡时，使其他人类获得 +8/+24。');
+  assert.equal(unitEffectText('medic'),'激活时，触发相邻单位的死亡效果。');
+  for(const kind of ['king','felKnight'])assert.doesNotMatch(unitEffectText(kind),/触发.*死亡效果/);
+  assert.equal(unitEffectText('flameGolem'),'激活时，获得相邻最强友方 50% 的攻血。');
 });
 
 test('summoning circle places a boosted human who can trigger links in the same roll',()=>{

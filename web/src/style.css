@@ -188,6 +188,8 @@ small { font-size: .86rem; }
 }
 #detail::backdrop { background: #211e2885; }
 #detail p, #detail li { margin: 12px 0; line-height: 1.65; }
+#detail .unit-effect { font-size: .9rem; line-height: 1.5; }
+.unit-effect { white-space: pre-line; overflow-wrap: anywhere; }
 #detail .sprite { width: 65px; }
 #detail ol { padding-inline-start: 24px; }
 #detail #close { width: 100%; margin-top: 10px; }

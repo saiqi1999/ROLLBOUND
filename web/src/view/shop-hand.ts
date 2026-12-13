@@ -176,7 +176,7 @@ export function bindShopHand(
   });
   root.addEventListener('pointerout',event=>{
     const tile=handTile(event.target);
-    if(event.pointerType==='mouse'&&tile&&handTile(event.relatedTarget)!==tile)hidePreview();
+    if(event.pointerType==='mouse'&&!gesture&&tile&&handTile(event.relatedTarget)!==tile)hidePreview();
   });
   root.addEventListener('focusin',event=>{
     const face=handTile(event.target)?.querySelector<HTMLButtonElement>('.hand-face');

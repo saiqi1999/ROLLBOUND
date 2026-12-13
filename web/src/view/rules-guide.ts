@@ -1,0 +1,98 @@
+import {ARMORED_ORC_NEIGHBOR_GAIN,unitEffectText,unitOffer,units,type Kind} from '../data.ts';
+import {FIELD_LIMIT} from '../battle/model.ts';
+import {EXPEDITION_HEARTS,EXPEDITION_MAX_ROUNDS,EXPEDITION_TROPHIES} from '../expedition.ts';
+import {scaledHealth,statGain} from '../health.ts';
+import {art,coin,heart,sword} from './common.ts';
+import './rules-guide.css';
+
+const example='lancer';
+const name=units[example].name;
+
+function card(){
+  const {atk,hp}=units[example];
+  return `<div class="guide-card">
+    <span class="guide-price">${coin}${unitOffer(example).price}</span>
+    ${art(example,'',false)}
+    <span class="guide-stats"><span>${sword}${atk}</span><span>${heart}${scaledHealth(hp)}</span></span>
+    <strong>${name}</strong>
+  </div>`;
+}
+
+function wheel(pieces:Partial<Record<number,Kind>>,lit:number[]){
+  const cells=Array.from({length:16},(_,index)=>{
+    const kind=pieces[index];
+    return `<span class="guide-cell${lit.includes(index)?' guide-cell-lit':''}">${kind?art(kind,'',false):''}</span>`;
+  });
+  return `<div class="guide-wheel">${cells.join('')}</div>`;
+}
+
+export function rulesGuide(){
+  const orcGain=statGain(ARMORED_ORC_NEIGHBOR_GAIN,ARMORED_ORC_NEIGHBOR_GAIN);
+  return `<div class="rules-guide">
+    <ol class="guide-steps">
+      <li>
+        <h3>拖动卡牌购买</h3>
+        <div class="guide-figure guide-buy-figure" aria-hidden="true">
+          ${card()}
+          <span class="guide-arrow"><span>拖到轮盘</span></span>
+          ${wheel({5:'soldier',11:'archer'},[8])}
+        </div>
+        <p>把下方手牌里的棋子或法术拖到轮盘，松手购买。把棋子拖进空格，就能指定它的上盘位置。也可以先点牌，再点目标格。</p>
+      </li>
+      <li>
+        <h3>查看攻击、生命和效果</h3>
+        <div class="guide-figure guide-preview-figure" aria-hidden="true">
+          <div class="guide-card-tooltip"><strong>${name}</strong><span>${unitEffectText(example)}</span></div>
+          <div class="guide-preview-example">
+            ${card()}
+            <div class="guide-stat-key"><span>${sword}攻击</span><span>${heart}生命</span></div>
+          </div>
+        </div>
+        <p>牌面下方的剑和心分别表示攻击和生命。鼠标悬停或触屏长按，牌上方会显示完整效果。${statGain(2,1)} 表示 +2 攻击、+3 生命。</p>
+      </li>
+      <li>
+        <h3>摇盘激活卡牌</h3>
+        <div class="guide-figure" aria-hidden="true">
+          ${wheel({1:'lancer',5:'armoredOrc',10:'orc'},[5,10])}
+          <div class="guide-turn">
+            <span class="guide-button guide-roll"><span>摇盘</span><b>1</b></span>
+            <small>相邻兽人各 ${orcGain}</small>
+          </div>
+        </div>
+        <p>点右侧「摇盘」。数字是本次费用。轮盘从队伍和待用法术中抽牌，写着「激活时」的棋子按条件结算。图中重甲兽人强化自己与斜角的兽人。</p>
+      </li>
+      <li>
+        <h3>开战并查看战报</h3>
+        <div class="guide-figure" aria-hidden="true">
+          <div class="guide-arena">
+            <div class="guide-fighter guide-ally"><b>我方</b>${art(example,'',false)}</div>
+            <div class="guide-fighter guide-enemy"><b>对手</b>${art('guard','',false)}</div>
+          </div>
+          <span class="guide-button guide-fight"><span>开战</span></span>
+        </div>
+        <p>招募棋子后，点右侧「开战」，双方会自动交战。结束后点下方「战斗统计」查看双方阵容和战斗表现，再点「继续」。</p>
+      </li>
+    </ol>
+    <aside class="guide-explore">
+      <h3>试出自己的联动</h3>
+      <p>横、竖、斜角都算相邻。试试招募不同棋子，看看哪些邻居、种族或标签能一起触发效果。摇盘时留意高亮，停盘后可在「停盘记录」回看触发了什么。</p>
+    </aside>
+    <details class="guide-rules">
+      <summary>查看完整规则</summary>
+      <dl>
+        <dt>远征</dt>
+        <dd>每次远征从 ${EXPEDITION_HEARTS} 颗心开始，最多打 ${EXPEDITION_MAX_ROUNDS} 战。胜利获得 1 座奖杯，集齐 ${EXPEDITION_TROPHIES} 座即通关。落败或平局消耗 1 颗心，心耗尽时远征结束。偶数场获胜时得到 1 枚移除标签。</dd>
+        <dt>商店</dt>
+        <dd>每间商店发放金币，余额结转。货架提供 3 张棋子牌，另有 1 张法术或标签。商品先按轮次抽等级，再从该等级抽牌。第三间商店解锁 3 级牌，第五间解锁 4 级牌。刷新花费 1 金币。冻结将未购商品保留到下回合首次手动刷新，若要本回合刷新，先点解冻。</dd>
+        <dt>轮盘</dt>
+        <dd>进店或招募时，轮盘会更新阵容。轮盘满时，买到的棋子仍会加入阵容。每间商店的摇盘费用依次为 1、1、2、2、3、3 金币，依此递增。法术在生效时消耗。商店获得的棋子和强化会保留到之后的回合，新棋子会找空格入盘，盘面变化可能触发后续联动。</dd>
+        <dt>标签</dt>
+        <dd>把商店标签拖到棋子上，松手同时扣费贴标。手牌左侧已有的标签可直接拖到盘上的棋子。每枚棋子只能贴 1 枚标签，新标签会覆盖旧标签。中心标签优先落在中央四格，角落标签在四角可额外激活一次。</dd>
+        <dt>触发时机</dt>
+        <dd>「激活时」在付费摇盘中按条件结算。「死亡时」涵盖商店里被消灭和战斗中阵亡，牧师也能触发相邻单位的死亡效果。「被消灭时」指商店中被其他效果消灭，「被移除时」指使用移除标签。购买、招募、回合结束等效果按卡上写明的时机结算。</dd>
+        <dt>战斗</dt>
+        <dd>开战时从阵容中随机抽取最多 ${FIELD_LIMIT} 名首发，其余候补。每有两名已部署的招募单位最终阵亡，补一名候补。战斗中召唤的棋子立即入场，和死亡提供的攻血强化一样，仅持续本场。单位自动接近并攻击最近的敌人，目标阵亡或离开射程时会重新选敌。场上棋子全部阵亡的一方落败。</dd>
+      </dl>
+    </details>
+  </div>`;
+}

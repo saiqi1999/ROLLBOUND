@@ -683,6 +683,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   line-height: 1.45;
 }
 .hand-preview h3 { font-size: 1.05rem; }
+.hand-preview:where(:has(.unit-effect)) { width: min(370px, calc(100vw - 16px)); }
 .hand-preview > .sprite { width: 100%; height: clamp(48px, 18dvh, 104px); }
 .hand-preview .tag-details { margin-top: 0; flex-wrap: wrap; gap: 6px; }
 .hand-preview .tag-details p { flex-basis: 100%; }
@@ -697,6 +698,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-preview[data-compact] > :is(h3:first-child, .unit-tags + p) { display: inline; }
 .hand-preview[data-compact] > :is(.unit-tags, .unit-tags + p) { margin-inline-start: .55em; }
 .hand-preview[data-compact] > p { margin-top: .24em; }
+.hand-preview[data-compact] .unit-effect { white-space: normal; }
 .hand-preview[data-compact] .tag-details { flex-wrap: nowrap; }
 .hand-preview[data-compact] .tag-details p { flex: 1; font-size: inherit; line-height: inherit; }
 

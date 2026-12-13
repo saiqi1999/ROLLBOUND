@@ -5,8 +5,7 @@ import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
-import {EXPEDITION_HEARTS,EXPEDITION_MAX_ROUNDS,EXPEDITION_TROPHIES} from './expedition.ts';
-import {FIELD_LIMIT,type Battle,type BattleWindow} from './battle/model.ts';
+import type {Battle,BattleWindow} from './battle/model.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
 import {computeSettlement} from './battle/settlement-client.ts';
 import {summarizeBattleStatistics,tallyBattleEvents,type BattleTotals} from './battle/statistics.ts';
@@ -28,6 +27,7 @@ import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
 import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
 import {paintBattleSettlement} from './view/battle-settlement.ts';
+import {rulesGuide} from './view/rules-guide.ts';
 import type * as Arena from './arena.ts';
 
 const app=document.querySelector<HTMLElement>('#app')!;
@@ -153,8 +153,11 @@ function modal(title:string,html:string){
     resumeAfterDialog=(replayIndex!==undefined||run.phase==='battle')&&!paused;
     if(resumeAfterDialog)togglePause();
   }
-  dialog.querySelector('#dialog-inner')!.innerHTML='<h2>'+title+'</h2>'+html;
+  const inner=dialog.querySelector<HTMLElement>('#dialog-inner')!;
+  inner.innerHTML='<h2 id="detail-title">'+title+'</h2>'+html;
+  dialog.setAttribute('aria-labelledby','detail-title');
   if(!dialog.open)dialog.showModal();
+  inner.scrollTop=0;
   playSound('confirm');
 }
 
@@ -189,26 +192,18 @@ dialog.addEventListener('close',()=>{
   resumeAfterDialog=false;
 });
 
-const ruleText='<p>每次远征从 '+EXPEDITION_HEARTS+' 颗心开始，最多打 '+EXPEDITION_MAX_ROUNDS+' 战。胜利获得 1 座奖杯，集齐 '+EXPEDITION_TROPHIES+' 座即通关。落败或平局消耗 1 颗心，心耗尽时远征结束。每间商店发放金币，余额结转。'+
-  '偶数场战斗获胜时获得 1 枚移除标签。战斗结算可回看对局或查看统计。</p>'+
-  '<p>货架提供三枚棋子，第四格提供法术或魔法标签。每一格先按轮次抽等级，再从该等级选一张牌。第三间商店解锁 3 级牌，第五间解锁 4 级牌。刷新花费 1 金。冻结后，未购商品保留到下回合首次手动刷新。若要本回合刷新，先点解冻。每店摇盘依次花费 1、1、2、2、3、3 金，依此递增。</p>'+
-  '<p>把单位或法术卡拖进轮盘购买。棋子可拖到指定空格，轮盘满时仍会加入阵容。买到的法术会在摇出时消耗。把商店标签拖到轮盘上的棋子，松手同时扣费贴标。已持有的标签在手牌左侧，可直接拖到棋子上使用。也可以先点卡再点目标。鼠标悬停或在手机上长按，可查看完整效果。</p>'+
-  '<p>每枚棋子只能贴一枚标签，贴新的会覆盖原标签。中心标签优先落在中央四格，角落标签落在最外侧四角时可额外激活一次。</p>'+
-  '<p>【激活】表示商店效果，默认在付费摇盘时结算。标有具体时机的效果按对应事件结算。【激活·死亡效果】在棋子被消灭或由牧师触发时结算。</p>'+
-  '<p>进店与招募后，轮盘实时显示队伍。摇盘从队伍和未用法术中随机抽取并触发联动。横、竖、斜角均算相邻。'+
-  '摇盘中获得的强化永久保留。召唤的单位立即寻找随机空格入盘，受变化影响的棋子会继续结算。</p>'+
-  '<p>开战时全队参加随机抽取，最多 '+FIELD_LIMIT+' 名首发，其余候补。每有两名已部署的招募单位最终阵亡，补一名候补。'+
-  '战斗召唤立即入场。场上单位全部阵亡的一方落败。</p>'+
-  '<p>单位向最近的敌人前进，发现射程内的敌人就停下攻击。目标阵亡或离开射程时，重新就近选敌。</p>';
+function unitEffectMarkup(kind:Kind,battleSpellCasts?:number){
+  const text=unitEffectText(kind,{battleSpellCasts});
+  return text?'<p class="unit-effect">'+text+'</p>':'';
+}
 
 function unitDetails(button:HTMLButtonElement,kind:Kind){
   const unit=run.roster.find(piece=>piece.id===button.dataset.unitId);
   const stats=unit?unitStats(unit):undefined;
   const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
-  const text=unitEffectText(kind,{spellCasts:run.spellCasts});
   return {title:units[kind].name,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
-    (text?'<p>'+text+'</p>':'')+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
+    unitEffectMarkup(kind)+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
     (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};
 }
 
@@ -247,12 +242,12 @@ dialog.addEventListener('click',event=>{
 
 document.addEventListener('unit-info',((event:CustomEvent)=>{
   const unit=event.detail as {
-    kind:Kind;hp:number;maxHp:number;atk:number;shield:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;
+    kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;
   };
-  const text=unitEffectText(unit.kind);
+  const battleSpellCasts=unit.side===0?(run.spellCasts??0):undefined;
   modal(units[unit.kind].name+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
     '<p>攻击 '+unit.atk+'　生命 '+unit.hp+'/'+unit.maxHp+'　护甲 '+unit.shield+'</p>'+
-    (text?'<p>'+text+'</p>':'')+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
+    unitEffectMarkup(unit.kind,battleSpellCasts)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
 }) as EventListener);
 
 async function spinShop(){
@@ -625,7 +620,7 @@ app.addEventListener('click',event=>{
   if(showCardDetails(button))return;
 
   switch(action){
-    case 'rules':modal('玩法说明',ruleText);break;
+    case 'rules':modal('玩法说明',rulesGuide());break;
     case 'roster':modal('我的阵容',shopRoster(run));break;
     case 'spin':void spinShop();break;
     case 'freeze':

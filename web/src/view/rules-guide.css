@@ -1,0 +1,182 @@
+#detail[open]:has(.rules-guide) {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, calc(100vw - 24px));
+  max-height: calc(100dvh - max(16px, var(--safe-top) + var(--safe-bottom)));
+  overflow: hidden;
+  padding: clamp(8px, 2vh, 20px);
+}
+#detail:has(.rules-guide) #dialog-inner {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 6px;
+}
+#detail:has(.rules-guide) h2 { margin-bottom: 10px; font-size: clamp(1.25rem, 4vh, 1.6rem); }
+#detail:has(.rules-guide) #close { flex: 0 0 auto; min-height: 34px; padding-block: 5px; }
+#detail .guide-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide-step;
+}
+#detail .guide-steps > li {
+  margin: 0;
+  padding: clamp(8px, 1.4vw, 12px);
+  border: 1px solid var(--edge);
+  background: #f5e7cf;
+  counter-increment: guide-step;
+}
+.rules-guide h3 { font-size: 1rem; line-height: 1.4; }
+.guide-steps h3::before {
+  content: counter(guide-step) ' ';
+  margin-inline-end: .4em;
+  color: var(--gold);
+}
+#detail .rules-guide p { margin: 7px 0 0; font-size: .875rem; line-height: 1.5; }
+
+.guide-figure {
+  --guide-figure-height: clamp(112px, 18vh, 154px);
+  --guide-lit: #ffd680;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 16px);
+  height: var(--guide-figure-height);
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid #6f534c;
+  background: linear-gradient(#34293972, #3429399c), url('./pixel/cavern.png') center / cover;
+  color: #fff3d8;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.guide-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  justify-items: center;
+  align-items: center;
+  width: min(30%, calc(var(--guide-figure-height) * .66));
+  aspect-ratio: 5 / 7;
+  padding: 9px 4px 6px;
+  background: url('./pixel/shop/card-unit.png') center / 100% 100%;
+  text-shadow: 0 1px 2px #1e1821;
+}
+#detail .guide-card > .sprite { width: 100%; height: 100%; }
+.guide-price {
+  position: absolute;
+  inset: 5px 6px auto auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--guide-lit);
+}
+.guide-price .coin { width: 11px; height: 11px; }
+.guide-stats { display: flex; gap: 6px; line-height: 1.3; }
+.guide-stats span, .guide-stat-key span { display: inline-flex; align-items: center; gap: 2px; }
+.guide-card strong { font-size: clamp(.62rem, 1.7vw, .75rem); line-height: 1.2; white-space: nowrap; }
+.guide-arrow {
+  position: relative;
+  width: clamp(24px, 8vw, 88px);
+  height: 3px;
+  translate: 0 10px;
+  background: var(--guide-lit);
+  color: var(--guide-lit);
+}
+.guide-arrow::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto auto;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 3px 3px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+}
+.guide-arrow span { position: absolute; bottom: 7px; left: 50%; translate: -50% 0; white-space: nowrap; }
+.guide-wheel {
+  display: grid;
+  grid-template: repeat(4, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  width: min(43%, calc(var(--guide-figure-height) - 14px));
+  aspect-ratio: 1;
+  padding: 2px;
+  border: 1px solid #ac8b6d;
+  background: #583f3c;
+}
+.guide-cell { display: grid; place-items: center; overflow: hidden; background: #ac8b6d70; }
+.guide-cell-lit { background: #a16e3f; box-shadow: inset 0 0 0 1px var(--guide-lit); }
+.guide-buy-figure .guide-cell-lit { background: #e0ebf5; box-shadow: inset 0 0 0 2px var(--action); }
+#detail .guide-cell > .sprite { width: 100%; height: 100%; scale: 1.3; }
+
+.guide-preview-figure {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center;
+  gap: 3px;
+}
+.guide-card-tooltip {
+  display: grid;
+  width: max-content;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: clamp(.62rem, 1.9vw, .77rem);
+  line-height: 1.3;
+}
+.guide-card-tooltip span { font-weight: 500; }
+.guide-preview-example { display: flex; justify-content: center; align-items: end; align-self: stretch; gap: 8px; }
+.guide-preview-example .guide-card { width: auto; min-width: 39px; height: 100%; padding: 6px 3px 4px; }
+.guide-stat-key { display: grid; gap: 4px; align-self: end; margin-bottom: 8px; white-space: nowrap; }
+
+.guide-turn { display: grid; gap: 3px; justify-items: center; max-width: 49%; text-align: center; }
+.guide-turn small { color: var(--guide-lit); font-size: inherit; }
+.guide-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: clamp(57px, 12vw, 102px);
+  height: 35px;
+  padding-bottom: 2px;
+  background: var(--guide-button-skin) center / 100% 100% no-repeat;
+  font: 400 clamp(.75rem, 1.9vw, 1.02rem)/1 'Rollbound UI Pixel', system-ui, sans-serif;
+  text-shadow: 0 1px 2px #1e1821;
+  white-space: nowrap;
+}
+.guide-button > span { position: absolute; left: 30%; }
+.guide-roll { --guide-button-skin: url('./pixel/shop/roll.png'); }
+.guide-roll b { position: absolute; right: 7.5%; color: var(--guide-lit); font-size: .85em; }
+.guide-fight { --guide-button-skin: url('./pixel/shop/fight.png'); }
+.guide-arena {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  width: min(70%, 254px);
+  height: 100%;
+  border: 1px solid #ac8b6d;
+  background: url('./pixel/cavern-arena.png') center / cover;
+}
+.guide-fighter { display: grid; justify-items: center; gap: 4px; width: min(37%, 84px); text-shadow: 0 1px 2px #211925; }
+.guide-fighter b { line-height: 1.2; }
+.guide-fighter b::after { content: ''; display: block; width: 28px; height: 4px; margin-top: 3px; background: currentColor; }
+.guide-ally b { color: #7fdb73; }
+.guide-enemy b { color: #f27076; }
+#detail .guide-fighter > .sprite { width: 100%; height: min(9vh, 68px); }
+.guide-enemy .sprite { transform: scaleX(-1); }
+
+.guide-explore { padding: 10px 12px; margin: 10px 0; border-inline-start: 3px solid var(--gold); background: var(--panel-soft); }
+.guide-rules { border-top: 1px solid var(--edge); font-size: .875rem; line-height: 1.5; }
+.guide-rules summary { padding-block: 7px; cursor: pointer; font-weight: 700; }
+.guide-rules dl { margin: 0; }
+.guide-rules dt { font-weight: 750; }
+.guide-rules dd { margin: 2px 0 9px; }
+
+@media (max-width: 520px) {
+  #detail .guide-steps { grid-template-columns: minmax(0, 1fr); }
+}

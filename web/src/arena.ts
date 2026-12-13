@@ -281,7 +281,7 @@ class Stage extends Phaser.Scene {
       const current=view.unit;
       document.dispatchEvent(new CustomEvent('unit-info',{
         detail:{
-          kind:current.kind,hp:current.hp,maxHp:maxHealth(current),atk:currentAttack(current),shield:current.shield,
+          kind:current.kind,side:current.side,hp:current.hp,maxHp:maxHealth(current),atk:currentAttack(current),shield:current.shield,
           temporary:current.temporary,tag:current.tag,cloneOf:current.cloneOf,
         },
       }));

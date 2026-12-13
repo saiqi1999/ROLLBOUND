@@ -1,9 +1,9 @@
 import {magicTags,type TagId} from './magic-tags.ts';
-import {HEALTH_MULTIPLIER,scaledHealth,statGain} from './health.ts';
+import {scaledHealth,statGain} from './health.ts';
 
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', monster:'怪物', demon:'恶魔'} as const;
 type Race = keyof typeof races;
-type UnitEffectContext = {spellCasts?:number};
+type UnitEffectContext = {battleSpellCasts?:number};
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
@@ -36,86 +36,91 @@ export const HELLHOUND_PACT_COUNT=2;
 export const BLOOD_MOUTH_PACT_COUNT=2;
 export const DEMON_IMP_ROUND_END_GOLD=2;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
-const activation=(effect:string,trigger?:string)=>'【激活'+(trigger?'·'+trigger:'')+'】'+effect;
+const effectLines=(...lines:[string,string?,string?,string?])=>lines.join('\n');
 
 export const units = {
-  guard: { name:'木盾卫士', race:'human', hp:12, atk:2, text:'【购买本单位时】将一个自身的复制加入队伍。' },
-  archer: { name:'弓箭手', race:'human', hp:7, atk:3, text:activation('自身永久获得等于相邻友方人类数量的攻击力。') },
-  medic: { name:'牧师', race:'human', hp:8, atk:1, text:activation('触发相邻友方棋子的商店死亡效果。') },
-  king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:activation('额外招募 2 名骷髅兵。','招募时')+' '+
-    activation('消灭相邻友方亡灵（亡灵法师除外）并触发其死亡效果。每消灭 1 名，自身永久获得 '+statGain(NECROMANCER_GAIN,NECROMANCER_GAIN)+'，并获得 '+NECROMANCER_GOLD+' 金币。') },
+  guard: { name:'木盾卫士', race:'human', hp:12, atk:2, text:'购买本单位时，额外招募 1 名木盾卫士。' },
+  archer: { name:'弓箭手', race:'human', hp:7, atk:3, text:'激活时，每相邻 1 名友方人类，自身 +1 攻击。' },
+  medic: { name:'牧师', race:'human', hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
+  king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:effectLines(
+    '购买本单位时，额外招募 2 名骷髅兵。',
+    '激活时，消灭相邻友方亡灵（亡灵法师除外）。',
+    `每消灭 1 名，自身 ${statGain(NECROMANCER_GAIN,NECROMANCER_GAIN)}，获得 ${NECROMANCER_GOLD} 金币。`) },
   page: { name:'骷髅兵', race:'undead', hp:3, atk:1, text:'' },
-  orc: { name:'兽人', race:'orc', hp:10, atk:3, text:
-    activation('自身永久获得 '+statGain(ORC_ROUND_END_GAIN,ORC_ROUND_END_GAIN)+'。','回合结束时')+
-    ' 攻击力达到 '+ORC_EVOLUTION_ATTACK+' 时，永久进化为重甲兽人。' },
+  orc: { name:'兽人', race:'orc', hp:10, atk:3, text:effectLines(
+    `回合结束时，自身 ${statGain(ORC_ROUND_END_GAIN,ORC_ROUND_END_GAIN)}。`,
+    `攻击力达到 ${ORC_EVOLUTION_ATTACK} 时，进化为重甲兽人。`) },
   bone: { name:'骷髅弓箭手', race:'undead', hp:7, atk:2, text:
-    activation('若自身在盘上，永久获得 +'+BONE_ATTACK_GAIN+' 攻击。','友方亡灵被消灭时')+
-    ' 【友方亡灵阵亡时】若自身在场，本场获得 +'+BONE_ATTACK_GAIN+' 攻击。' },
-  soldier: { name:'士兵', race:'human', hp:6, atk:2, text:activation('使同盘其他友方人类永久获得 +'+scaledHealth(1)+' 生命。') },
+    `友方亡灵死亡时，若自身在场，获得 +${BONE_ATTACK_GAIN} 攻击。` },
+  soldier: { name:'士兵', race:'human', hp:6, atk:2, text:`激活时，使同盘其他友方人类 +${scaledHealth(1)} 生命。` },
   swordsman: { name:'剑士', race:'human', hp:6, atk:2, text:
-    activation('盘面至少有 '+SWORDSMAN_HUMANS+' 名人类（含自身）时，获得 1 金币。') },
-  axeman: { name:'重甲斧', race:'human', hp:10, atk:2, text:'【购买人类棋子时】获得 1 张魔力强化。' },
-  lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:activation('与空格相邻时，自身永久获得 '+statGain(2,1)+'。') },
+    `激活时，若盘上有至少 ${SWORDSMAN_HUMANS} 名人类（含自身），获得 1 金币。` },
+  axeman: { name:'重甲斧', race:'human', hp:10, atk:2, text:'购买人类棋子时，获得 1 张魔力强化。' },
+  lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:`激活时，若相邻有空格，自身 ${statGain(2,1)}。` },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
-    activation('使同盘其他友方人类永久获得 '+statGain(TEMPLAR_DEATH_GAIN,TEMPLAR_DEATH_GAIN)+'。','死亡效果')+
-    ' 【阵亡时】使其他在场友方人类本场获得 '+statGain(TEMPLAR_DEATH_GAIN,TEMPLAR_DEATH_GAIN)+'。' },
-  wizard: { name:'法师', race:'human', hp:7, atk:2, text:({spellCasts})=>{
-    const gain=wizardEntryGain(spellCasts);
-    return activation('使相邻友方棋子永久获得 '+statGain(gain,gain)+'。每施放 1 个法术，强化此效果。同一摇盘可连锁激活多次。');
+    `死亡时，使其他人类获得 ${statGain(TEMPLAR_DEATH_GAIN,TEMPLAR_DEATH_GAIN)}。` },
+  wizard: { name:'法师', race:'human', hp:7, atk:2, text:({battleSpellCasts})=>{
+    const gain=wizardEntryGain(battleSpellCasts);
+    const activation=`激活时，使相邻单位 ${statGain(gain,gain)}。`;
+    return battleSpellCasts===undefined?effectLines(activation,'每释放 1 个法术，提升此效果。'):activation;
   } },
   armoredOrc: { name:'重甲兽人', race:'orc', hp:24, atk:6,
-    text:activation('使相邻友方兽人与本单位永久获得 '+statGain(ARMORED_ORC_NEIGHBOR_GAIN,ARMORED_ORC_NEIGHBOR_GAIN)+'。')+
-    ' 攻击力达到 '+ARMORED_ORC_EVOLUTION_ATTACK+' 时，永久进化为兽人骑兵。' },
-  tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:
-    activation('招募 1 名随机兽人，有空格时上盘。','死亡效果')+' 【阵亡时】召唤 1 名随机临时兽人。' },
+    text:effectLines(
+      `激活时，使自身和相邻友方兽人 ${statGain(ARMORED_ORC_NEIGHBOR_GAIN,ARMORED_ORC_NEIGHBOR_GAIN)}。`,
+      `攻击力达到 ${ARMORED_ORC_EVOLUTION_ATTACK} 时，进化为兽人骑兵。`) },
+  tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:'死亡时，召唤 1 名随机兽人。' },
   slime: { name:'史莱姆', race:'monster', hp:6, atk:1, text:
-    activation('使队伍中其他友方棋子永久获得 '+statGain(SLIME_REMOVAL_GAIN,SLIME_REMOVAL_GAIN)+'。','被移除时') },
-  orcRider: { name:'兽人骑兵', race:'orc', hp:24, atk:9, text:'【攻击时】额外攻击 1 次。 【击杀时】永久获得 '+statGain(1,1)+'（临时棋子仅本场）。' },
+    `被移除时，使队伍中其他棋子 ${statGain(SLIME_REMOVAL_GAIN,SLIME_REMOVAL_GAIN)}。` },
+  orcRider: { name:'兽人骑兵', race:'orc', hp:24, atk:9, text:effectLines(
+    '攻击时，额外攻击 1 次。',
+    `击杀时，自身永久 ${statGain(1,1)}（临时棋子仅本场）。`) },
   armoredSkeleton: { name:'重甲骷髅', race:'undead', hp:12, atk:2, text:
-    activation('招募 '+ARMORED_SKELETON_SPAWNS+' 名骷髅兵，有空格时上盘。','死亡效果')+
-    ' 【阵亡时】召唤 '+ARMORED_SKELETON_SPAWNS+' 名临时骷髅兵。' },
-  bat: { name:'蝙蝠', race:'monster', hp:5, atk:2, text:activation('随机获得 1 个法术。','招募时') },
-  greatswordSkeleton: { name:'大剑骷髅', race:'undead', hp:8, atk:3, text:
-    activation('复制自身。复制体永久获得 '+statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)+'，在下次摇盘或开战前入队。','被消灭时') },
-  eliteOrc: { name:'精英兽人', race:'orc', hp:16, atk:4, text:
-    activation('使本单位相邻的所有友方兽人攻击和生命永久翻倍。','友方兽人进化时') },
+    `死亡时，召唤 ${ARMORED_SKELETON_SPAWNS} 名骷髅兵。` },
+  bat: { name:'蝙蝠', race:'monster', hp:5, atk:2, text:'购买本单位时，随机获得 1 个法术。' },
+  greatswordSkeleton: { name:'大剑骷髅', race:'undead', hp:8, atk:3, text:effectLines(
+    `被消灭时，复制自身。复制体 ${statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)}。`,
+    '复制体在下次摇盘或开战前入队。') },
+  eliteOrc: { name:'精英兽人', race:'orc', hp:16, atk:4, text:effectLines(
+    '友方兽人进化时，若自身在盘上，',
+    '相邻友方兽人的攻击和生命翻倍。') },
   werebear: { name:'熊人', race:'orc', hp:18, atk:3, text:
-    activation('随机获得 1 枚免费标签。','从商店购买 '+WEREBEAR_PURCHASE_MAX_GRADE+' 级及以下棋子时') },
+    `购买 ${WEREBEAR_PURCHASE_MAX_GRADE} 级及以下棋子时，随机获得 1 枚标签。` },
   werewolf: { name:'狼人', race:'orc', hp:8, atk:3, text:
-    activation('自身永久获得 '+statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN)+'，并获得 '+WEREWOLF_RECRUIT_GOLD+' 金币。','招募其他兽人时') },
-  warlock: { name:'术士', race:'orc', hp:10, atk:3, text:
-    activation('使相邻的兽人、重甲兽人和兽人骑兵分别永久进化为邪能侍从、邪能守卫和邪能骑士。') },
+    `招募其他兽人时，自身 ${statGain(WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GAIN)}，获得 ${WEREWOLF_RECRUIT_GOLD} 金币。` },
+  warlock: { name:'术士', race:'orc', hp:10, atk:3, text:effectLines(
+    '激活时，使相邻友方按以下对应关系进化。',
+    '兽人 → 邪能侍从', '重甲兽人 → 邪能守卫', '兽人骑兵 → 邪能骑士') },
   felSquire: { name:'邪能侍从', race:['orc','undead'], hp:10, atk:3, text:
-    activation('使队伍中其他友方棋子永久获得 '+statGain(FEL_SQUIRE_GAIN,FEL_SQUIRE_GAIN)+'。','死亡效果')+
-    ' 【阵亡时】使所有存活友方棋子（含候补）本场获得 '+statGain(FEL_SQUIRE_GAIN,FEL_SQUIRE_GAIN)+'。' },
-  felGuard: { name:'邪能守卫', race:['orc','undead'], hp:24, atk:6, text:activation('随机获得 1 枚标签。','死亡效果')+
-    ' 【阵亡时】随机获得 1 枚标签，战后入库。' },
-  felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:
-    activation('消灭相邻友方亡灵并触发其死亡效果。自身永久获得它们在激活时的攻击和生命。回合结束时，从本回合被邪能骑士消灭的棋子中，按生命从高到低复制最多 '+FEL_KNIGHT_RETURN_LIMIT+' 名加入战队。') },
-  hellbat: { name:'地狱蝙蝠', race:'demon', hp:4, atk:1, text:
-    activation('获得 1 张恶魔契约。','招募恶魔时') },
+    `死亡时，使队伍中其他存活单位 ${statGain(FEL_SQUIRE_GAIN,FEL_SQUIRE_GAIN)}。` },
+  felGuard: { name:'邪能守卫', race:['orc','undead'], hp:24, atk:6, text:'死亡时，随机获得 1 枚标签。' },
+  felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:effectLines(
+    '激活时，消灭相邻友方亡灵。',
+    '自身获得其在激活时的攻击和生命。',
+    '回合结束时，从本轮被邪能骑士消灭的棋子中，',
+    `复制生命最高的至多 ${FEL_KNIGHT_RETURN_LIMIT} 名入队。`) },
+  hellbat: { name:'地狱蝙蝠', race:'demon', hp:4, atk:1, text:'招募恶魔时，获得 1 张恶魔契约。' },
   hellhound: { name:'地狱犬', race:'demon', hp:8, atk:3, text:
-    activation('相邻有空格时，获得 '+HELLHOUND_PACT_COUNT+' 张恶魔契约。') },
+    `激活时，若相邻有空格，获得 ${HELLHOUND_PACT_COUNT} 张恶魔契约。` },
   demonArcher: { name:'弓箭小鬼', race:'demon', hp:5, atk:2, text:
-    activation('自身永久获得 +'+DEMON_ARCHER_SPELL_ATTACK+' 攻击。','释放法术时') },
+    `释放法术时，自身 +${DEMON_ARCHER_SPELL_ATTACK} 攻击。` },
   demonImp: { name:'小恶魔', race:'demon', hp:5, atk:2, text:
-    activation('获得 '+DEMON_IMP_ROUND_END_GOLD+' 金币。','回合结束时') },
+    `回合结束时，获得 ${DEMON_IMP_ROUND_END_GOLD} 金币。` },
   tridentGuard: { name:'持叉侍卫', race:'demon', hp:8, atk:3, text:
-    activation('自身永久获得 '+statGain(TRIDENT_GUARD_SPELL_GAIN,TRIDENT_GUARD_SPELL_GAIN)+'。','释放法术时') },
-  hammerPunisher: { name:'重锤惩罚者', race:'demon', hp:9, atk:4, text:
-    activation('恶魔契约强度永久 +1。','死亡效果')+' 【阵亡时】恶魔契约强度永久 +1，战后结算。' },
-  hellSlime: { name:'地狱史莱姆', race:'demon', hp:6, atk:2, text:
-    activation('获得 '+HELL_SLIME_PACT_COUNT+' 张恶魔契约，契约强度永久 +'+HELL_SLIME_PACT_STRENGTH+'。','被移除时') },
+    `释放法术时，自身 ${statGain(TRIDENT_GUARD_SPELL_GAIN,TRIDENT_GUARD_SPELL_GAIN)}。` },
+  hammerPunisher: { name:'重锤惩罚者', race:'demon', hp:9, atk:4, text:'死亡时，恶魔契约强度 +1。' },
+  hellSlime: { name:'地狱史莱姆', race:'demon', hp:6, atk:2, text:effectLines(
+    `被移除时，获得 ${HELL_SLIME_PACT_COUNT} 张恶魔契约。`,
+    `恶魔契约强度 +${HELL_SLIME_PACT_STRENGTH}。`) },
   succubusReaper: { name:'魅魔收割者', race:'demon', hp:7, atk:3, text:
-    activation('获得 1 金币。','相邻的恶魔契约触发时') },
+    '相邻的恶魔契约生效时，获得 1 金币。' },
   flailBearer: { name:'链枷使者', race:'demon', hp:8, atk:3, text:
-    activation('每有一名相邻的其他友方恶魔，恶魔契约强度永久 +1。') },
+    '激活时，每相邻 1 名友方恶魔，恶魔契约强度 +1。' },
   twinbladeLord: { name:'双刀领主', race:'demon', hp:10, atk:5, text:
-    '【在队伍中】你的恶魔契约会对相邻所有友方棋子生效。' },
+    '本单位在队伍中时，恶魔契约强化契约旁的所有友方。' },
   bloodMouth: { name:'浮空血口', race:'demon', hp:6, atk:3, text:
-    activation('与其他友方恶魔相邻时，获得 '+BLOOD_MOUTH_PACT_COUNT+' 张恶魔契约。') },
+    `激活时，若相邻有友方恶魔，获得 ${BLOOD_MOUTH_PACT_COUNT} 张恶魔契约。` },
   flameGolem: { name:'熔岩傀儡', race:'demon', hp:7, atk:3, text:
-    activation('从相邻友方中选出攻击×'+HEALTH_MULTIPLIER+'与生命之和最高的棋子（熔岩傀儡除外）。自身永久获得其 '+FLAME_GOLEM_STAT_PERCENT+'% 的攻击和生命，攻击向上取整，生命向上取整到 '+HEALTH_MULTIPLIER+' 的倍数。每摇最多一次。') },
+    `激活时，获得相邻最强友方 ${FLAME_GOLEM_STAT_PERCENT}% 的攻血。` },
 } as const satisfies Record<string,UnitDefinition>;
 export type Kind = keyof typeof units;
 export const unitKinds=Object.keys(units) as Kind[];
