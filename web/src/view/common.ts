@@ -3,6 +3,7 @@ import type {Run} from '../engine.ts';
 import {magicTags,type TagId} from '../magic-tags.ts';
 import {lineupLogging} from '../lineup-client.ts';
 import {audioSettingsButton} from './audio-settings.ts';
+import {EXPEDITION_HEARTS,EXPEDITION_TROPHIES,expeditionProgress} from '../expedition.ts';
 
 const base=import.meta.env.BASE_URL;
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,6 +34,18 @@ export function fullscreenLabel(){
   return document.fullscreenElement?'退出全屏':'全屏';
 }
 
+function shopProgress(run:Run,round:string){
+  const {trophies,hearts}=expeditionProgress(run.results);
+  function meter(kind:string,label:string,value:number,total:number){
+    const description=label+' '+value+' / '+total;
+    return '<span class="shop-meter '+kind+'" role="img" aria-label="'+description+'" title="'+description+'">'+
+      Array.from({length:total},(_,i)=>'<i'+(i<value?' class="lit"':'')+'></i>').join('')+
+      '<b>'+value+'/'+total+'</b></span>';
+  }
+  return '<div class="shop-progress">'+meter('trophies','奖杯',trophies,EXPEDITION_TROPHIES)+
+    '<span class="battle-round-index">'+round+' 轮</span>'+meter('hearts','剩余生命',hearts,EXPEDITION_HEARTS)+'</div>';
+}
+
 export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
   const round='第 '+(run.stage+1)+' / '+encounters.length;
   const actions='<div class="header-actions">'+audioSettingsButton()+
@@ -41,7 +54,7 @@ export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
   if(view==='shop'){
     return '<header class="screen-header shop-header"><button type="button" class="shop-roster-button" data-act="roster"'+
       ' aria-haspopup="dialog">阵容 <span id="roster-count">'+run.roster.length+'</span></button>'+
-      '<span class="battle-round-index">'+round+' 轮</span>'+actions+'</header>';
+      shopProgress(run,round)+actions+'</header>';
   }
   const record=view==='expedition'?run.results.length+' 战 '+run.results.filter(result=>result==='胜利').length+' 胜':round+' 战';
   return '<header class="screen-header'+(view==='expedition'?' expedition-header':'')+'"><span class="battle-round-index">'+record+'</span>'+actions+'</header>';
