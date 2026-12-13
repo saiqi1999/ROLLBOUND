@@ -38,8 +38,8 @@ export function canStartBattle(run:Run){
   return run.phase==='shop'&&(run.roster.length+run.pendingRecruits.length)>0;
 }
 
-export function earnedRemovalMarker(stage:number,result:Outcome|undefined){
-  return (stage+1)%2===0&&result==='胜利';
+export function isRemovalRewardRound(stage:number){
+  return (stage+1)%2===0;
 }
 
 export function startBattle(run:Run){
@@ -85,7 +85,10 @@ function finishBattle(run:Run,battle:Battle,outcome:Outcome){
   run.results.push(outcome);
   for(const tag of battle.tagRewards??[])addTag(run.tagInventory,tag);
   if(battle.pactStrengthReward)strengthenDemonPacts(run,battle.pactStrengthReward);
-  if(earnedRemovalMarker(run.stage,outcome))addTag(run.tagInventory,'remove');
+  if(isRemovalRewardRound(run.stage)){
+    battle.roundRemovalReward=true;
+    addTag(run.tagInventory,'remove');
+  }
   run.phase='result';
 }
 

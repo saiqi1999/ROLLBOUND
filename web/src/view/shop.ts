@@ -164,7 +164,7 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
   });
   const refreshing=mode==='refresh';
   clearOffers(hand,outgoing,refreshing);
-  hand.innerHTML=offers.join('')+tags.join('');
+  hand.innerHTML=tags.join('')+offers.join('');
   const cards=hand.querySelectorAll<HTMLElement>('.hand-card');
   hand.style.setProperty('--fan-slots',String(Math.max(4,cards.length)));
   if(!cards.length)hand.closest('.shop')?.removeAttribute('data-hand-collapsed');

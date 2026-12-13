@@ -79,7 +79,7 @@ export function rulesGuide(){
       <summary>查看完整规则</summary>
       <dl>
         <dt>远征</dt>
-        <dd>每次远征从 ${EXPEDITION_HEARTS} 颗心开始，最多打 ${EXPEDITION_MAX_ROUNDS} 战。胜利获得 1 座奖杯，集齐 ${EXPEDITION_TROPHIES} 座即通关。落败或平局消耗 1 颗心，心耗尽时远征结束。偶数场获胜时得到 1 枚移除标签。</dd>
+        <dd>每次远征从 ${EXPEDITION_HEARTS} 颗心开始，最多打 ${EXPEDITION_MAX_ROUNDS} 战。胜利获得 1 座奖杯，集齐 ${EXPEDITION_TROPHIES} 座即通关。落败或平局消耗 1 颗心，心耗尽时远征结束。第 2、4、6、8 战结束时，无论胜利、落败还是平局，都获得 1 枚移除标签。</dd>
         <dt>商店</dt>
         <dd>每间商店发放金币，余额结转。货架提供 3 张棋子牌，另有 1 张法术或标签。商品先按轮次抽等级，再从该等级抽牌。第三间商店解锁 3 级牌，第五间解锁 4 级牌。刷新花费 1 金币。冻结将未购商品保留到下回合首次手动刷新，若要本回合刷新，先点解冻。</dd>
         <dt>轮盘</dt>

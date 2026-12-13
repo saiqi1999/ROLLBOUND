@@ -43,6 +43,7 @@ export type Battle = {
   reserves:[string[],string[]];
   recruitedDeaths:[number,number];
   tagRewards?:TagId[];
+  roundRemovalReward?:true;
   pactStrengthReward?:number;
   openingResolved:boolean;
   openingSpells:OpeningSpell[];

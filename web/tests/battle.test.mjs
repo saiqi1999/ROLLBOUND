@@ -1362,7 +1362,7 @@ function loseBattle(run){
   assert.equal(run.phase,'result');
 }
 
-test('the first two defeats spend one heart each and the third ends the run',t=>{
+test('the first two defeats spend one heart each, the second grants a removal tag, and the third ends the run',t=>{
   mockStorage(t);
   let run=newRun(0);
   recruit(run,'page');
@@ -1372,8 +1372,11 @@ test('the first two defeats spend one heart each and the third ends the run',t=>
     assert.ok(saveRun(run));
     run=loadRun();
     assert.equal(run.results.length,stage+1);
+    const removalTags=[0,1,1][stage];
+    assert.equal(tagCount(run.tagInventory,'remove'),removalTags);
     const gold=run.gold;
     advance(run);
+    assert.equal(tagCount(run.tagInventory,'remove'),removalTags);
     if(stage<2){
       assert.equal(run.phase,'shop');
       assert.equal(run.stage,stage+1);

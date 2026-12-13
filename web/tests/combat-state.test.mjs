@@ -303,20 +303,28 @@ test('poison burst kills both units through armor and resolves their deaths in t
   assert.equal(live(next,1).filter(unit=>unit.temporary).length,3);
 });
 
-test('a canceled attack keeps poison burst available and mutual elimination is a draw',()=>{
-  const {battle}=scenario([['soldier',450,310]],[['orc',750,310]]);
+test('a canceled attack keeps poison burst available and an even-round draw awards a removal tag',()=>{
+  const run=scenario([['soldier',450,310]],[['orc',750,310]]);
+  run.stage=1;
+  const {battle}=run;
   const [attacker,target]=battle.units;
   attacker.tag='poisonBurst';
   charge(battle,attacker.id,target.id);
   const missed=simulateBattleWindow(battle,{tickLimit:1});
   assert.ok(missed.next.units.every(deployed));
   assert.equal(missed.events.some(event=>event.action==='attack'),false);
+  assert.ok(commitBattleWindow(run,missed));
+  assert.equal(tagCount(run.tagInventory,'remove'),0);
 
   missed.next.runtime.actors[target.id].position={x:530,y:310};
   charge(missed.next,attacker.id,target.id,2);
   const strike=simulateBattleWindow(missed.next,{tickLimit:1});
   assert.equal(strike.outcome,'平局');
   assert.equal(strike.next.units.some(deployed),false);
+  assert.ok(commitBattleWindow(run,strike));
+  assert.equal(tagCount(run.tagInventory,'remove'),1);
+  assert.equal(commitBattleWindow(run,strike),false);
+  assert.equal(tagCount(run.tagInventory,'remove'),1);
 });
 
 test('a triple strike hits the nearest additional enemies before the rider finds another target',()=>{
@@ -558,7 +566,7 @@ test('fel deaths grow surviving allies, trigger the archer and award one saved t
   assert.equal(run.roster.find(unit=>unit.id===archer.id).gainedAttack,0);
 });
 
-test('the adventure can progress seven times with one grant per shop and three even-win removal marks',()=>{
+test('the adventure can progress seven times with one grant per shop and three even-round removal marks',()=>{
   const run=newRun(5);
   for(let index=0;index<12;index++)recruit(run,'archer',100,200);
   for(let stage=0;stage<7;stage++){
