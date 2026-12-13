@@ -93,14 +93,15 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
     '<span class="hand-portrait">'+portrait+'</span>'+
     (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text)+'</span></span>':'')+
     '</button><button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情">'+
-    '<span aria-hidden="true">'+(count?'i':'详情')+'</span></button></article>';
+    '<span aria-hidden="true">详情</span></button></article>';
 }
 
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+const offerCardSelector='.hand-card:has([data-hand-offer])';
 
 function dealOffers(hand:HTMLElement,refreshing:boolean){
   if(reducedMotion.matches||typeof hand.animate!=='function')return;
-  const cards=hand.querySelectorAll<HTMLElement>('.hand-card:not([data-frozen])');
+  const cards=hand.querySelectorAll<HTMLElement>(offerCardSelector+':not([data-frozen])');
   cards.forEach((card,index)=>{
     card.animate([
       {transform:refreshing?'translate(9px, 5px)':'translateY(5px)',opacity:refreshing ? .44 : .24},
@@ -112,7 +113,7 @@ function dealOffers(hand:HTMLElement,refreshing:boolean){
 function clearOffers(hand:HTMLElement,outgoing:HTMLElement,refreshing:boolean){
   outgoing.replaceChildren();
   if(!refreshing||reducedMotion.matches||typeof hand.animate!=='function')return;
-  const cards=[...hand.querySelectorAll<HTMLElement>('.hand-card')].map(card=>({
+  const cards=[...hand.querySelectorAll<HTMLElement>(offerCardSelector)].map(card=>({
     card,left:card.offsetLeft,top:card.offsetTop,width:card.offsetWidth,height:card.offsetHeight,
   }));
   for(const {card,left,top,width,height} of cards){
@@ -130,19 +131,14 @@ type HandPaintMode='normal'|'deal'|'refresh'|'freeze';
 
 function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:number[]){
   const hand=root.querySelector<HTMLElement>('#shop-hand')!;
-  const stock=root.querySelector<HTMLElement>('#tag-stock')!;
   const outgoing=root.querySelector<HTMLElement>('.hand-outgoing')!;
-  if(mode!=='refresh'){
-    const tags=tagIds.flatMap(tag=>{
-      const count=tagCount(run.tagInventory,tag);
-      if(!count)return [];
-      const definition=magicTags[tag];
-      return handCard(definition.name,'held-tag',0,tagArt(tag),'',
-        'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',{count,effect:{id:'held-effect-'+tag,text:definition.text}});
-    });
-    stock.innerHTML=tags.join('');
-    root.querySelector('#tag-stock-title')!.textContent=tags.length?'持有标签':'暂无标签';
-  }
+  const tags=tagIds.flatMap(tag=>{
+    const count=tagCount(run.tagInventory,tag);
+    if(!count)return [];
+    const definition=magicTags[tag];
+    return handCard(definition.name,'held-tag',0,tagArt(tag),'',
+      'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',{count,effect:{id:'held-effect-'+tag,text:definition.text}});
+  });
   const offers=run.shop.offers.flatMap((offer,index)=>{
     if(offer.sold)return [];
     const action='data-hand-offer="'+index+'"';
@@ -168,10 +164,11 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
   });
   const refreshing=mode==='refresh';
   clearOffers(hand,outgoing,refreshing);
-  hand.innerHTML=offers.join('');
-  if(!offers.length)hand.closest('.shop')?.removeAttribute('data-hand-collapsed');
-  root.querySelector('#shop-offers-title')!.textContent=offers.length?'商店':'商品已售出';
+  hand.innerHTML=offers.join('')+tags.join('');
   const cards=hand.querySelectorAll<HTMLElement>('.hand-card');
+  hand.style.setProperty('--fan-slots',String(Math.max(4,cards.length)));
+  if(!cards.length)hand.closest('.shop')?.removeAttribute('data-hand-collapsed');
+  root.querySelector('#hand-title')!.textContent=tags.length?'手牌':offers.length?'商店':'商品已售出';
   const middle=(cards.length-1)/2;
   cards.forEach((card,index)=>{
     const arc=(index-middle)/Math.max(1,middle);
@@ -302,11 +299,10 @@ export function renderShop(root:HTMLElement,run:Run){
     '<div class="shop-spend" aria-hidden="true"></div></aside>'+
     '<section class="hand-tray" aria-label="手牌">'+
     '<div class="hand-outgoing" inert aria-hidden="true"></div>'+
-    '<div id="tag-stock" role="group" aria-labelledby="tag-stock-title"></div>'+
-    '<div id="shop-hand" role="group" aria-labelledby="shop-offers-title"></div>'+
+    '<div id="shop-hand" role="group" aria-labelledby="hand-title"></div>'+
     '<p id="tag-help" class="sr-only">拖到棋子上使用</p>'+
     '<p id="hand-help" class="sr-only">拖商品到轮盘购买，标签拖到棋子上。</p></section>'+
-    '<div class="hand-dock"><div class="hand-groups"><span id="tag-stock-title">持有标签</span><span id="shop-offers-title">商店</span></div></div>'+
+    '<div class="hand-dock"><span id="hand-title">商店</span></div>'+
     '<div class="shelf-actions" role="group" aria-label="商品操作">'+
     '<button type="button" class="shop-tool refresh" data-act="refresh" aria-label="刷新商品，'+REFRESH_COST+' 金币">'+
     '<span class="shop-tool-cost" aria-hidden="true">'+REFRESH_COST+'</span>'+
