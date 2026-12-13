@@ -1,5 +1,6 @@
-import {BONE_ATTACK_GAIN,hasRace,units,type Kind} from '../data.ts';
+import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
+import {allocateUnitName,unitNames} from '../unit-names.ts';
 import {statGain} from '../health.ts';
 import {magicTags,tagIds} from '../magic-tags.ts';
 import {deployUnit,interruptActor} from './combat.ts';
@@ -7,7 +8,7 @@ import type {Battle,RecordMoment,Unit} from './model.ts';
 import {pick} from './random.ts';
 import {currentAttack,deployed,grantBattleStats,grantPermanentStats,makeUnit,maxHealth,unscaledMaxHealth} from './unit-state.ts';
 
-const label=(unit:Unit)=>(unit.side?'敌方':'我方')+units[unit.kind].name;
+const label=(unit:Unit)=>(unit.side?'敌方':'我方')+unitNames(unit).label+(unit.cloneOf?'（分身）':'');
 
 function applyDamage(target:Unit,damage:number){
   const rawDamage=Math.max(0,damage);
@@ -33,16 +34,19 @@ export function createEffects(battle:Battle,record:RecordMoment){
   }
 
   function spawnSummonedUnits(source:Unit,kind:Kind,quantity:number){
-    const summoned:string[]=[];
+    const summoned:Unit[]=[];
+    const occupied=new Set(battle.units.filter(unit=>unit.side===source.side).map(unit=>unit.personalName??''));
     for(let count=0;count<quantity;count++){
       const id=source.side+'-'+battle.units.length+'-temporary';
       const unit=makeUnit(id,kind,source.side,0,0,source.healthScale);
       unit.temporary=true;
+      unit.personalName=allocateUnitName(id,kind,occupied);
+      occupied.add(unit.personalName);
       battle.units.push(unit);
       deployUnit(battle,unit);
-      summoned.push(id);
+      summoned.push(unit);
     }
-    record('召唤',label(source)+'招来 '+summoned.length+' 名临时'+units[kind].name+'。',summoned,{source:source.id});
+    record('召唤',label(source)+'召唤 '+summoned.map(unit=>unitNames(unit).label).join('、')+'。',summoned.map(unit=>unit.id),{source:source.id});
   }
 
   function resolveDeaths(...fallen:Unit[]){
@@ -129,7 +133,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
       const healing=unit.tag==='lifesteal'?Math.min(rawDamage,maxHealth(unit)-unit.hp):0;
       unit.shield+=shieldGain;
       unit.hp+=healing;
-      let text=label(unit)+(followUp?'连击':'攻击')+units[target.kind].name+'，造成 '+rawDamage+' 点伤害';
+      let text=label(unit)+(followUp?'连击':'攻击')+label(target)+'，造成 '+rawDamage+' 点伤害';
       if(healthLost!==rawDamage)text+='，扣甲 '+shieldLost+'、扣血 '+healthLost;
       if(healing)text+='，吸血 +'+healing;
       if(shieldGain)text+='，护盾 +'+shieldGain;

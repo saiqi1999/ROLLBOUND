@@ -42,10 +42,10 @@ type LineupPiece={kind:Kind;attack:number;health:number;tag?:AppliedTag;personal
 export function lineupGrid(roster:LineupPiece[],label:string,empty:string){
   if(!roster.length)return '<p class="battle-stat-empty">'+empty+'</p>';
   return '<ul class="battle-lineup-grid" aria-label="'+label+'">'+roster.map(({kind,attack,health,tag,personalName,note})=>{
-    const {name,label:unitLabel}=unitNames({kind,personalName});
+    const {label:unitLabel}=unitNames({kind,personalName});
     return '<li class="battle-lineup-unit" data-race="'+unitRaces(kind)[0]+'" title="'+unitLabel+(note??'')+'">'+
       '<div class="battle-lineup-portrait">'+art(kind,'',false)+(tag?tagBadge(tag):'')+'</div>'+
-      '<span class="battle-lineup-name">'+name+(note??'')+'</span>'+
+      '<span class="battle-lineup-name">'+unitLabel+(note??'')+'</span>'+
       '<div class="battle-lineup-stats"><span title="攻击 '+attack+'">'+sword+
       '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span title="生命 '+health+'">'+heart+
       '<b aria-label="生命 '+health+'">'+shownStat(health)+'</b></span></div></li>';
@@ -72,11 +72,11 @@ function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,r
   const roster=rows.slice().sort((a,b)=>b[metric]-a[metric]).map(row=>{
     const {unit}=row;
     const value=row[metric];
-    const {name:unitName,label}=unitNames(unit);
+    const {label}=unitNames(unit);
     const note=unit.cloneOf?'分身':unit.temporary?'召唤':reserves.includes(unit.id)?'未上阵':'';
     const fullNumber=numberFormat.format(value);
     return '<li class="battle-stat-row" title="'+label+(note?' · '+note:'')+'">'+art(unit.kind,'',false)+
-      '<span class="battle-stat-name">'+unitName+(note?' <small>'+note+'</small>':'')+'</span>'+
+      '<span class="battle-stat-name">'+label+(note?' <small>'+note+'</small>':'')+'</span>'+
       '<b title="'+fullNumber+'" aria-label="'+fullNumber+'">'+shownStat(value)+'</b>'+
       '<span class="battle-stat-track" aria-hidden="true"><i style="width:'+(value/max*100)+'%"></i></span></li>';
   }).join('');

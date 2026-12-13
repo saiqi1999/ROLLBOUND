@@ -1,6 +1,6 @@
 import {encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
-import {unitNames} from '../unit-names.ts';
+import {assignEnemyNames,unitNames} from '../unit-names.ts';
 import {scaledHealth} from '../health.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
@@ -10,33 +10,36 @@ import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from 
 import {renderReels} from './reels.ts';
 import './shop.css';
 
-function rosterButton(kind:Kind,attack:number,health:number,count:number,id?:string,armor=0,tag?:AppliedTag,personalName?:string){
+function rosterButton(
+  unit:{id:string;kind:Kind;personalName?:string;tag?:AppliedTag},attack:number,health:number,armor:number,ally:boolean,
+){
+  const {id,kind,tag}=unit;
+  const {name,label}=unitNames(unit);
+  const identity=ally?' data-unit-id="'+id+'"':' data-story-id="'+id+'" data-personal-name="'+name+'"';
   const shownHealth=scaledHealth(health);
   return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
-    '"'+(id?' data-unit-id="'+id+'"':'')+'>'+art(kind)+'<span>'+unitNames({kind,personalName}).name+
+    '"'+identity+'>'+art(kind)+'<span>'+label+
     '<small><span class="sr-only">攻击 </span>'+sword+attack+'　<span class="sr-only">生命 </span>'+
     heart+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
-    (count>1?'<b>×'+count+'</b>':'')+(tag?tagBadge(tag):'')+'</button>';
+    (tag?tagBadge(tag):'')+'</button>';
 }
 
 function alliedRoster(run:Run){
   return run.roster.map(unit=>{
     const {attack,health}=unitStats(unit);
-    return rosterButton(unit.kind,attack,health,1,unit.id,unit.startingArmor,unit.tag,unit.personalName);
+    return rosterButton(unit,attack,health,unit.startingArmor,true);
   }).join('');
 }
 
 function enemyRoster(run:Run){
   const mirror=mirrorLineup(run);
-  if(mirror)return [...mirror.starters,...mirror.reserves].map(unit=>
-    rosterButton(unit.kind,unit.atk,unit.hp,1,undefined,unit.armor,normalizeAppliedTag(unit.tag)),
-  ).join('');
   const encounter=encounters[run.stage];
-  const counts=new Map<Kind,number>();
-  for(const kind of encounter.units)counts.set(kind,(counts.get(kind)??0)+1);
-  return [...counts].map(([kind,count])=>rosterButton(
-    kind,units[kind].atk+encounter.attack,units[kind].hp+encounter.health,count,
-  )).join('');
+  const roster=mirror?[...mirror.starters,...mirror.reserves].map(({kind,atk,hp,armor,tag})=>
+    ({kind,attack:atk,health:hp,armor,tag:normalizeAppliedTag(tag)}),
+  ):encounter.units.map(kind=>({kind,attack:units[kind].atk+encounter.attack,health:units[kind].hp+encounter.health,armor:0}));
+  const unitsWithIds=roster.map((unit,index)=>({...unit,id:'1-'+index}));
+  assignEnemyNames(unitsWithIds);
+  return unitsWithIds.map(unit=>rosterButton(unit,unit.attack,unit.health,unit.armor,false)).join('');
 }
 
 function spellInventory(run:Run){
@@ -62,7 +65,7 @@ function spellInventory(run:Run){
 
 type HandCardState={
   disabled?:boolean;count?:number;frozen?:boolean;stats?:{attack:number;health:number};
-  effect?:{id:string;text:string};
+  effect?:{id:string;text:string};unitTitle?:{kindName:string;personalName:string};
 };
 
 function handEffectText(text:string){
@@ -72,16 +75,18 @@ function handEffectText(text:string){
 }
 
 function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
-  details:string,{disabled=false,count=0,frozen=false,stats,effect}:HandCardState={}){
+  details:string,{disabled=false,count=0,frozen=false,stats,effect,unitTitle}:HandCardState={}){
   const description=title+(count?'，持有 '+count+' 枚':'，'+price+' 金币')+
     (caption?'，'+caption:'')+(frozen?'，已冻结':'');
   const describedBy=(count?'tag-help':'hand-help')+(effect?' '+effect.id:'');
   const statsLine=stats?'<span class="hand-stats" aria-hidden="true"><span>'+sword+stats.attack+
     '</span><span>'+heart+stats.health+'</span></span>':'';
+  const heading=unitTitle?
+    '<span>'+unitTitle.kindName+'</span><small>'+unitTitle.personalName+'</small>':title;
   return '<article class="hand-card" data-card-type="'+kind+'"'+(frozen?' data-frozen':'')+'>'+
     '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
     '" aria-describedby="'+describedBy+'"'+(disabled?' disabled':'')+'>'+
-    '<span class="hand-heading"><strong class="hand-name">'+title+'</strong><span class="hand-values">'+statsLine+
+    '<span class="hand-heading"><strong class="hand-name">'+heading+'</strong><span class="hand-values">'+statsLine+
     '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span></span></span>'+
     '<span class="hand-portrait">'+portrait+'</span>'+
     (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text)+'</span></span>':'')+
@@ -150,9 +155,10 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     }
     const kind=offer.kinds[0],unit=units[kind];
     const attack=unit.atk,health=scaledHealth(unit.hp);
-    return handCard(offer.title,'unit',offer.price,art(kind),
-      attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'"',{
-        ...state,stats:{attack,health},effect:{id,text:unitEffectText(kind,{spellCasts:run.spellCasts})||'无额外效果'},
+    const {name,label}=unitNames({kind,personalName:offer.identity?.personalName});
+    return handCard(label,'unit',offer.price,art(kind),
+      attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'" data-detail-offer="'+index+'"',{
+        ...state,unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{spellCasts:run.spellCasts})||'无额外效果'},
       });
   });
   const refreshing=mode==='refresh';

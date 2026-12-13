@@ -63,7 +63,7 @@
 }
 .expedition-roster .battle-lineup-unit {
   --portrait-bg: #efe0c4;
-  grid-template-rows: minmax(0, 1fr) 22px auto;
+  grid-template-rows: minmax(0, 1fr) minmax(22px, auto) auto;
   gap: 0;
   padding: 0 0 5px;
   background: #f5e8d1;

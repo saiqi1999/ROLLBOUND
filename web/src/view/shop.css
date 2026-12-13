@@ -197,6 +197,21 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   outline-offset: -2px;
 }
 
+.wheel-name {
+  position: absolute;
+  inset: 1px 2px auto;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: .25em;
+  color: var(--ink);
+  font: 800 clamp(8px, 14cqw, 12px)/1.04 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 3px #fff5da, 0 0 4px #fff5da;
+  pointer-events: none;
+}
+.wheel-name span:last-child:not(:only-child) { color: #603925; }
 .wheel-stats {
   position: absolute;
   left: 50%;
@@ -607,6 +622,9 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.hand-name:has(small) { min-width: 0; white-space: normal; }
+.hand-name:has(small) > span, .hand-name > small { display: block; }
+.hand-name > small { font-size: .86em; color: #ffe1a4; }
 .hand-values { flex-shrink: 0; font-size: clamp(9px, 6.4cqw, 15px); }
 .hand-stats, .hand-price, .hand-stats > span {
   display: inline-flex;

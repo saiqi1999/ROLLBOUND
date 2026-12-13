@@ -17,6 +17,7 @@ import {buy,canSpin,frozenShopSlots,refreshShop,resolveSpin,spinCost,toggleShopF
 import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
 import {loadRun,saveRun} from './save.ts';
 import {unitNames} from './unit-names.ts';
+import {unitAnecdote} from './unit-anecdotes.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
@@ -198,14 +199,23 @@ function unitEffectMarkup(kind:Kind,context?:UnitEffectContext){
   return text?'<p class="unit-effect">'+text+'</p>':'';
 }
 
+function anecdoteMarkup(kind:Kind,id?:string){
+  if(!id)return '';
+  return '<section class="unit-anecdote"><h3>轶闻</h3><p>'+unitAnecdote(kind,id)+'</p></section>';
+}
+
 function unitDetails(button:HTMLButtonElement,kind:Kind){
   const unit=run.roster.find(piece=>piece.id===button.dataset.unitId);
+  const offer=button.dataset.detailOffer===undefined?undefined:run.shop.offers[Number(button.dataset.detailOffer)];
+  const preview=offer?.type==='unit'?offer.identity:undefined;
+  const personalName=unit?.personalName??preview?.personalName??button.dataset.personalName;
+  const storyId=unit?.storyId??unit?.id??preview?.storyId??button.dataset.storyId;
   const stats=unit?unitStats(unit):undefined;
   const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
-  return {title:unitNames(unit??{kind}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
+  return {title:unitNames({kind,personalName}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
     unitEffectMarkup(kind,{spellCasts:run.spellCasts})+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
-    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};
+    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')+anecdoteMarkup(kind,storyId)};
 }
 
 function cardDetails(button:HTMLButtonElement){
@@ -243,12 +253,14 @@ dialog.addEventListener('click',event=>{
 
 document.addEventListener('unit-info',((event:CustomEvent)=>{
   const unit=event.detail as {
-    kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;
+    id:string;kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;
+    temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;storyId?:string;
   };
   const effectContext=unit.side===0?{spellCasts:run.spellCasts,inBattle:true}:undefined;
   modal(unitNames(unit).label+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
     '<p>攻击 '+unit.atk+'　生命 '+unit.hp+'/'+unit.maxHp+'　护甲 '+unit.shield+'</p>'+
-    unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
+    unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')+
+    anecdoteMarkup(unit.kind,unit.storyId??unit.cloneOf??unit.id));
 }) as EventListener);
 
 async function spinShop(){
@@ -563,12 +575,11 @@ function buyFromHand(index:number,slot?:number){
     const count=tagCount(run.tagInventory,tag)-tagCount(priorTags,tag);
     return count>0?[magicTags[tag].name+'标签'+(count>1?' ×'+count:'')]:[];
   });
-  const extras=(kind==='king'?'与 2 名骷髅兵':kind==='guard'?'及其复制':
-    kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:'')+
+  const extras=(kind==='bat'?'，获得'+spells[run.spells.at(-1)!.kind].name:'')+
     (pacts?'，获得'+spells.demonPact.name+' ×'+pacts:'')+
     (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'')+
     (rewardTags.length?'，获得'+rewardTags.join('、'):'');
-  shopNotice('已招募 '+offer.title+extras+' · '+placement+growth+'。');
+  shopNotice('已招募 '+recruits.map(unit=>unitNames(unit).label).join('、')+extras+' · '+placement+growth+'。');
 }
 
 function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
@@ -580,7 +591,7 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   const previousStrength=run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH;
   const result=offerIndex===undefined?applyMagicTag(run,unit.id,tag):buyAndApplyMagicTag(run,offerIndex,unit.id);
   if(!result.ok){
-    if(result.reason==='alreadyApplied')shopNotice(units[unit.kind].name+'已经贴有这枚标签。');
+    if(result.reason==='alreadyApplied')shopNotice(unitNames(unit).label+'已经贴有这枚标签。');
     return;
   }
   save();
@@ -588,7 +599,7 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   paintShopControls(app,run);
   playSound('tag');
   if(offerIndex!==undefined)shopSpend(run.shop.offers[offerIndex].price);
-  const name=units[unit.kind].name;
+  const name=unitNames(unit).label;
   const message=result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
     (unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
     name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');

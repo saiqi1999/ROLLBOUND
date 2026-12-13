@@ -531,7 +531,7 @@ test('frozen offers survive a save and the next shop opening until its first ref
   const gold=run.gold;
   assert.ok(refreshShop(run));
   assert.equal(run.gold,gold-1);
-  assert.deepEqual(run.shop.offers,shopOffers(run.seed,run.stage,1));
+  assert.deepEqual(run.shop.offers.map(({identity,...offer})=>offer),shopOffers(run.seed,run.stage,1));
   assert.deepEqual(frozenShopSlots(run),[]);
   assert.deepEqual(run.tagInventory,original.tagInventory);
 });
@@ -548,7 +548,7 @@ test('unfreezing unlocks refresh and a freeze cannot carry across two shop openi
   assert.deepEqual(frozenShopSlots(run),[0,1,2,3]);
   run.phase='result';
   advance(run);
-  assert.deepEqual(run.shop.offers,shopOffers(run.seed,2));
+  assert.deepEqual(run.shop.offers.map(({identity,...offer})=>offer),shopOffers(run.seed,2));
   assert.deepEqual(frozenShopSlots(run),[]);
 });
 
@@ -952,12 +952,12 @@ test('armored skeleton destruction fills randomized empty slots and can chain mu
   assert.equal(positions.length,3);
   assert.ok(positions.every(index=>!roll.drawn[index]||roll.drawn[index].id===armored.id));
   assert.equal(new Set(positions.map(index=>death.after.board[index].id)).size,3);
-  assert.deepEqual(roll.drawnStats[king.id],{attack:3,health:12});
-  assert.deepEqual(death.after.stats[king.id],{attack:6,health:15});
+  assert.deepEqual(roll.drawnStats[king.id],{attack:3,health:12,personalName:king.personalName});
+  assert.deepEqual(death.after.stats[king.id],{attack:6,health:15,personalName:king.personalName});
   assert.ok(death.buffed.includes(king.id));
   assert.match(chain.text,/^连锁 · 亡灵法师/);
   const chomped=positions.filter(index=>neighborSlots(roll.drawn.findIndex(slot=>slot?.id===king.id)).includes(index)).length;
-  assert.deepEqual(roll.settledStats[king.id],{attack:6+3*chomped,health:15+3*chomped});
+  assert.deepEqual(roll.settledStats[king.id],{attack:6+3*chomped,health:15+3*chomped,personalName:king.personalName});
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,3-chomped);
   assert.equal(run.gold,21+2*chomped);
 });
@@ -982,7 +982,7 @@ test('a space opened by a later unit rechecks vulnerable earlier slots',()=>{
   const [lancer]=roster;
   assert.match(roll.events[0].text,/^亡灵法师/);
   assert.match(roll.events[1].text,/^连锁 · 长枪兵/);
-  assert.deepEqual(roll.events[1].after.stats[lancer.id],{attack:4,health:7});
+  assert.deepEqual(roll.events[1].after.stats[lancer.id],{attack:4,health:7,personalName:lancer.personalName});
 });
 
 test('a surviving skeleton archer buffs itself once per allied undead destruction',()=>{
@@ -1054,7 +1054,7 @@ test('a fel knight consumes adjacent undead and returns copies at round end even
   assert.equal(run.gold,19);
   assert.ok(roll.settled.every(slot=>slot?.id!==king.id&&slot?.id!==archer.id));
   assert.equal(roll.events.length,1);
-  assert.match(roll.events[0].text,/邪能骑士 · 消灭.*永久 \+14\/\+93/);
+  assert.match(roll.events[0].text,/邪能骑士 · [^ ·]+ · 消灭.*永久 \+14\/\+93/);
   assert.match(roll.events[0].text,/2 名复制在回合结束时入队/);
 
   const [kingCopy,archerCopy]=run.pendingRecruits;
@@ -1177,7 +1177,7 @@ test('spells resolve before links and evolution can trigger the same wizard agai
   assert.equal(run.spellCasts,1);
   assert.equal(run.spells.length,0);
   assert.equal(roll.settled.find(slot=>slot?.id===roster[0].id).kind,'armoredOrc');
-  assert.equal(roll.events.filter(event=>event.text.includes('法师 · 相邻友方')).length,2);
+  assert.equal(roll.events.filter(event=>/法师 · [^ ·]+ · 相邻友方/.test(event.text)).length,2);
 });
 
 test('an armored Orc grows itself and adjacent Orcs, including dual-race units',()=>{
@@ -1490,7 +1490,7 @@ test('an early saved shop replaces only unbought cards with newly unavailable gr
 
   const loaded=loadRun();
   const {offers}=loaded.shop;
-  assert.deepEqual(offers.slice(0,2),run.shop.offers.slice(0,2));
+  assert.deepEqual(offers.slice(0,2).map(({identity,...offer})=>offer),run.shop.offers.slice(0,2));
   assert.deepEqual(frozenShopSlots(loaded),[1]);
   assert.ok(unitGrade(offers[2].kinds[0])<=3);
   assert.equal(new Set(offers.slice(0,3).map(offer=>offer.kinds[0])).size,3);

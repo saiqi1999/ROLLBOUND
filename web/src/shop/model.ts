@@ -2,7 +2,7 @@ import {units,type Kind,type Offer,type ShopSpellKind} from '../data.ts';
 import type {AppliedTag} from '../magic-tags.ts';
 
 export type UnitInstance = {
-  id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;
+  id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;storyId?:string;
 };
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
 export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});
@@ -21,7 +21,7 @@ export type ShopEvent = {
   buffed?:string[];
   after:ShopFrame;
 };
-export type WheelStats = {attack:number;health:number;tag?:AppliedTag};
+export type WheelStats = {attack:number;health:number;tag?:AppliedTag;personalName?:string};
 export type ShopFrame = {board:ShopSlot[];stats:Record<string,WheelStats>};
 export type ShopSpinResult = {
   drawn:ShopSlot[];
@@ -62,7 +62,7 @@ export function wheelFrame(board:ShopSlot[],roster:UnitInstance[]):ShopFrame{
   for(const slot of board){
     if(slot?.type!=='unit')continue;
     const unit=rosterById.get(slot.id);
-    if(unit)stats[slot.id]=unitStats(unit);
+    if(unit)stats[slot.id]={...unitStats(unit),personalName:unit.personalName};
   }
   return {board:board.slice(),stats};
 }

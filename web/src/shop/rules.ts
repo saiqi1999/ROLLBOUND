@@ -7,10 +7,10 @@ import {
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
-  type Kind,type Offer,type SpellKind,
+  type Kind,type Offer,type SpellKind,type UnitOfferIdentity,
 } from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
-import {allocateUnitName} from '../unit-names.ts';
+import {allocateUnitName,unitNames} from '../unit-names.ts';
 import type {Run} from '../engine.ts';
 import {pick,rng,type RandomState} from '../battle/random.ts';
 import {addTag,cornerSlots,magicTags,tagCount,tagIds,type TagId} from '../magic-tags.ts';
@@ -93,6 +93,21 @@ export function shopOffers(seed:number,stage:number,refreshes=0,keptOffers:reado
   return offers;
 }
 
+function nameOffers(offers:Offer[],key:string,roster:readonly UnitInstance[]){
+  const occupied=new Set(roster.map(unit=>unit.personalName??''));
+  for(const offer of offers){
+    if(offer.type==='unit'&&!offer.sold&&offer.identity)occupied.add(offer.identity.personalName);
+  }
+  for(const [index,offer] of offers.entries()){
+    if(offer.type!=='unit'||offer.sold||offer.identity)continue;
+    const storyId='shelf-'+key+'-'+index;
+    const personalName=allocateUnitName(storyId,offer.kinds[0],occupied);
+    offer.identity={personalName,storyId};
+    occupied.add(personalName);
+  }
+  return offers;
+}
+
 function offerGrade(offer:Offer){
   if(offer.type==='unit')return unitGrade(offer.kinds[0]);
   if(offer.type==='spell')return spells[offer.spell].grade;
@@ -108,13 +123,17 @@ export function updateSavedShopOffers(run:Run){
   if(run.phase!=='shop')return;
   const {offers,refreshes}=run.shop;
   const keptOffers=keepUnlockedShopOffers(run.stage,offers);
-  if(!keptOffers.includes(undefined))return;
+  if(!keptOffers.includes(undefined)){
+    nameOffers(offers,run.seed+':'+run.stage+':'+refreshes,[...run.roster,...run.pendingRecruits]);
+    return;
+  }
   if(run.shop.freeze){
     const slots=frozenShopSlots(run).filter(index=>keptOffers[index]);
     if(slots.length)run.shop.freeze.slots=slots;
     else delete run.shop.freeze;
   }
-  run.shop.offers=shopOffers(run.seed,run.stage,refreshes,keptOffers);
+  run.shop.offers=nameOffers(shopOffers(run.seed,run.stage,refreshes,keptOffers),
+    run.seed+':'+run.stage+':'+refreshes,[...run.roster,...run.pendingRecruits]);
 }
 
 export function createShop(
@@ -126,7 +145,7 @@ export function createShop(
   const board=drawShopBoard(roster,[],random);
   placeSpellPreviews(board,spells,random);
   return {
-    offers:shopOffers(seed,stage,0,keptOffers),refreshes:0,paidSpins:0,openingSpells:[],
+    offers:nameOffers(shopOffers(seed,stage,0,keptOffers),seed+':'+stage+':0',roster),refreshes:0,paidSpins:0,openingSpells:[],
     ...(slots.length?{freeze:{throughStage:stage,slots}}:{}),
     board,lastSpin:null,
   };
@@ -164,11 +183,15 @@ const nextUnitId=(run:Run)=>'0-'+run.nextId++;
 function newRecruitIdentity(run:Run,kind:Kind){
   const id=nextUnitId(run);
   const occupied=new Set([...run.roster,...run.pendingRecruits].map(unit=>unit.personalName??''));
+  for(const offer of run.shop.offers){
+    if(offer.type==='unit'&&!offer.sold&&offer.identity)occupied.add(offer.identity.personalName);
+  }
   return {id,personalName:allocateUnitName(id,kind,occupied)};
 }
 
-export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0){
-  const unit:UnitInstance={...newRecruitIdentity(run,kind),kind,gainedAttack,gainedHealth,startingArmor:0};
+export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0,identity?:UnitOfferIdentity){
+  const named=identity?{id:nextUnitId(run),...identity}:newRecruitIdentity(run,kind);
+  const unit:UnitInstance={...named,kind,gainedAttack,gainedHealth,startingArmor:0};
   run.roster.push(unit);
   return unit;
 }
@@ -186,8 +209,8 @@ function grantRecruitRewards(run:Run,recruited:UnitInstance){
   }
 }
 
-function recruitForShop(run:Run,kind:Kind,attack=0,health=0){
-  const unit=recruit(run,kind,attack,health);
+function recruitForShop(run:Run,kind:Kind,attack=0,health=0,identity?:UnitOfferIdentity){
+  const unit=recruit(run,kind,attack,health,identity);
   grantRecruitRewards(run,unit);
   return unit;
 }
@@ -234,7 +257,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
         if(unit.kind==='werebear')addTag(run.tagInventory,pick(tagIds,rewardRandom));
       }
     }
-    const recruits=offer.kinds.map(kind=>recruitForShop(run,kind));
+    const recruits=offer.kinds.map((kind,slot)=>recruitForShop(run,kind,0,0,slot===0?offer.identity:undefined));
     if(kind==='guard')recruits.push(recruitForShop(run,kind));
     const random=previewRandom(run.seed,run.stage,run.nextId);
     for(const [index,unit] of recruits.entries()){
@@ -264,7 +287,9 @@ export function canRefreshShop(run:Run){
 export function refreshShop(run:Run){
   if(!canRefreshShop(run))return false;
   run.gold-=REFRESH_COST;
-  run.shop.offers=shopOffers(run.seed,run.stage,++run.shop.refreshes);
+  const refreshes=++run.shop.refreshes;
+  run.shop.offers=nameOffers(shopOffers(run.seed,run.stage,refreshes),
+    run.seed+':'+run.stage+':'+refreshes,[...run.roster,...run.pendingRecruits]);
   delete run.shop.freeze;
   return true;
 }
@@ -337,7 +362,7 @@ type Spin = EvolutionWheel & {
   priestTriggers:Set<string>;
   cornerActivations:Set<string>;
 };
-const name=(unit:UnitInstance)=>units[unit.kind].name;
+const name=(unit:UnitInstance)=>unitNames(unit).label;
 const unique=(ids:string[])=>[...new Set(ids)];
 const human=(unit:UnitInstance)=>hasRace(unit.kind,'human');
 const orc=(unit:UnitInstance)=>hasRace(unit.kind,'orc');
@@ -527,11 +552,9 @@ function triggerShopDeath(spin:Spin,source:UnitInstance){
       descriptions.push(allies.length?recipients+'永久 '+statGain(amount,amount):'没有其他棋子受益');
     },
     summon(kind,count){
-      let placed=0;
-      for(let index=0;index<count;index++){
-        if(spin.joined.has(addSpinUnit(spin,kind).id))placed++;
-      }
-      descriptions.push(count+' 名'+units[kind].name+'入队，'+placed+' 名入盘');
+      const recruits=Array.from({length:count},()=>addSpinUnit(spin,kind));
+      const placed=recruits.filter(unit=>spin.joined.has(unit.id)).length;
+      descriptions.push(recruits.map(name).join('、')+'入队，'+placed+' 名入盘');
     },
     rewardTag(){
       const tag=pick(tagIds,spin.random);
@@ -598,7 +621,8 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
     if(victim.kind==='greatswordSkeleton'){
       const copies=takeCornerActivation(spin,victim,position)?2:1;
       for(let count=0;count<copies;count++){
-        const copy={...victim,...newRecruitIdentity(run,victim.kind)};
+        const {storyId,...stats}=victim;
+        const copy={...stats,...newRecruitIdentity(run,victim.kind)};
         grantGrowth(copy,{attack:GREATSWORD_COPY_GAIN,health:GREATSWORD_COPY_GAIN});
         run.pendingRecruits.push(copy);
       }
@@ -807,7 +831,7 @@ export function resolveSpin(run:Run){
   };
   if(waiting.length){
     const visible=waiting.filter(unit=>Object.hasOwn(drawn.stats,unit.id)).map(unit=>unit.id);
-    recordEffect(spin,waiting.length+' 名大剑骷髅的复制入队，'+visible.length+' 名入盘。',visible,visible);
+    recordEffect(spin,waiting.map(name).join('、')+'入队，'+visible.length+' 名入盘。',visible,visible);
   }
   for(const [index,slot] of drawn.board.entries()){
     if(slot?.type==='spell')resolveSpell(spin,slot,index);

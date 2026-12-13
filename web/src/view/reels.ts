@@ -1,6 +1,7 @@
 import {playSound} from '../audio/mixer.ts';
 import {spells,units,type Kind} from '../data.ts';
 import {scaledHealth} from '../health.ts';
+import {unitNames} from '../unit-names.ts';
 import {magicTags} from '../magic-tags.ts';
 import type {ShopEvent,ShopFrame,ShopSlot,ShopSpinResult,WheelStats} from '../shop/model.ts';
 import {WHEEL_WIDTH} from '../shop/wheel.ts';
@@ -14,7 +15,7 @@ const empowerSheet=new Image();
 empowerSheet.src=import.meta.env.BASE_URL+'art/fx-empower.png';
 void empowerSheet.decode?.().catch(()=>{});
 
-const unitLabel=(kind:Kind,stats:WheelStats)=>units[kind].name+'，攻击 '+stats.attack+'，生命 '+scaledHealth(stats.health)+
+const unitLabel=(kind:Kind,stats:WheelStats)=>unitNames({kind,personalName:stats.personalName}).label+'，攻击 '+stats.attack+'，生命 '+scaledHealth(stats.health)+
   (stats.tag?'，'+magicTags[stats.tag].name+'标签':'');
 
 const compactStat=new Intl.NumberFormat('en',{notation:'compact',maximumSignificantDigits:2});
@@ -22,6 +23,12 @@ function displayStat(value:number){
   if(value<10_000)return String(value);
   if(value<1e12)return compactStat.format(value);
   return value.toExponential(0).replace('e+','e');
+}
+
+function wheelName(kind:Kind,stats:WheelStats){
+  const {name,label}=unitNames({kind,personalName:stats.personalName});
+  return '<span class="wheel-name" aria-hidden="true" title="'+label+'"><span>'+units[kind].name+'</span>'+
+    (stats.personalName?'<span>'+name+'</span>':'')+'</span>';
 }
 
 function statStrip(kind:Kind,stats:WheelStats){
@@ -44,7 +51,7 @@ function symbol(slot:ShopSlot,stats:ShopFrame['stats']){
   const unit=slot.type==='unit'?units[slot.kind]:undefined;
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
   const strength=slot.kind==='demonPact'?slot.strength:undefined;
-  const content=slot.type==='unit'?unitPortrait(slot.kind,true)+
+  const content=slot.type==='unit'?unitPortrait(slot.kind,true)+wheelName(slot.kind,values!)+
     (values?.tag?tagBadge(values.tag):'')+statStrip(slot.kind,values!):spellArt(slot.kind)+
     (strength===undefined?'':'<span class="wheel-spell-strength" aria-hidden="true">'+strength+'</span>');
   const detail=slot.type==='unit'?' data-kind="'+slot.kind+'" data-unit-id="'+slot.id+'"':' data-spell="'+slot.kind+'"';
@@ -102,6 +109,8 @@ function updateStats(tile:HTMLElement,stats:WheelStats){
   const oldLabel=tile.querySelector<HTMLElement>('.wheel-stats');
   if(!oldLabel||!kind)return;
   oldLabel.outerHTML=statStrip(kind,stats);
+  const name=tile.querySelector('.wheel-name');
+  if(name)name.outerHTML=wheelName(kind,stats);
   tile.setAttribute('aria-label',unitLabel(kind,stats));
   return tile.querySelector<HTMLElement>('.wheel-stats')!;
 }

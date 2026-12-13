@@ -1,7 +1,7 @@
 import {units} from '../data.ts';
 import {HEALTH_MULTIPLIER} from '../health.ts';
 import {normalizeAppliedTag} from '../magic-tags.ts';
-import {allocateUnitName} from '../unit-names.ts';
+import {assignEnemyNames,unitNames} from '../unit-names.ts';
 import {advanceCombatTick,deployUnit} from './combat.ts';
 import {createEffects} from './effects.ts';
 import {
@@ -26,7 +26,7 @@ function deployClones(battle:Battle,originals:Unit[]){
 
 function recordClones(clones:Unit[],record:RecordMoment){
   for(const clone of clones){
-    const label=(clone.side?'敌方':'我方')+units[clone.kind].name;
+    const label=(clone.side?'敌方':'我方')+unitNames(clone).label;
     record('召唤',label+'召唤一个分身。',[clone.id],{
       action:'empower',source:clone.cloneOf,value:'分身',valueTargets:[clone.id],
     });
@@ -35,10 +35,11 @@ function recordClones(clones:Unit[],record:RecordMoment){
 
 export function createBattle(plan:BattlePlan):Battle{
   const healthScale=plan.healthScale??HEALTH_MULTIPLIER;
-  const allies=plan.allies.map(({id,kind,gainedAttack,gainedHealth,startingArmor,tag,personalName})=>{
+  const allies=plan.allies.map(({id,kind,gainedAttack,gainedHealth,startingArmor,tag,personalName,storyId})=>{
     const unit=makeUnit(id,kind,0,gainedAttack,gainedHealth,healthScale);
     unit.shield=startingArmor;
     if(personalName)unit.personalName=personalName;
+    if(storyId)unit.storyId=storyId;
     if(tag)unit.tag=tag;
     return unit;
   });
@@ -53,11 +54,7 @@ export function createBattle(plan:BattlePlan):Battle{
       if(equippedTag)unit.tag=equippedTag;
       return unit;
     });
-  const enemyNames=new Set<string>();
-  for(const unit of enemies){
-    unit.personalName=allocateUnitName(unit.id,unit.kind,enemyNames);
-    enemyNames.add(unit.personalName);
-  }
+  assignEnemyNames(enemies);
   const battle:Battle={
     id:plan.id,ruleset:BATTLE_RULESET,units:[...allies,...enemies],reserves:[[],[]],recruitedDeaths:[0,0],
     openingResolved:false,openingSpells:structuredClone(plan.openingSpells),runtime:createCombat(plan.seed),
@@ -83,7 +80,7 @@ function deployReinforcements(battle:Battle,byId:Map<string,Unit>,record:RecordM
     if(!arriving.length)continue;
     const originals=arriving.map(id=>byId.get(id)!);
     for(const unit of originals)deployUnit(battle,unit);
-    record('补员',(side?'敌方':'我方')+'候补入场 '+arriving.length+' 名。',arriving);
+    record('补员',(side?'敌方':'我方')+'候补入场 '+originals.map(unit=>unitNames(unit).label).join('、')+'。',arriving);
     recordClones(deployClones(battle,originals),record);
   }
 }

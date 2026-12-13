@@ -197,7 +197,8 @@ export type SpellKind = keyof typeof spells;
 export type ShopSpellKind=keyof typeof shopSpells;
 export const shopSpellKinds=Object.keys(shopSpells) as ShopSpellKind[];
 type OfferBase = {title:string;price:number;sold:boolean};
-type UnitOffer = OfferBase&{type:'unit';kinds:[Kind,...Kind[]]};
+export type UnitOfferIdentity = {personalName:string;storyId:string};
+type UnitOffer = OfferBase&{type:'unit';kinds:[Kind,...Kind[]];identity?:UnitOfferIdentity};
 export type Offer = UnitOffer
   | OfferBase&{type:'spell';spell:ShopSpellKind}
   | OfferBase&{type:'tag';tag:TagId};

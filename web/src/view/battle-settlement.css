@@ -185,8 +185,8 @@
   color: var(--lineup-color, var(--enemy));
   font-size: .69rem;
   font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .battle-lineup-stats {
   display: flex;
@@ -263,7 +263,7 @@
   border-bottom: 1px solid var(--edge);
 }
 .battle-stat-row .sprite { grid-row: 1 / 3; width: 100%; height: 30px; }
-.battle-stat-name { min-width: 0; font-size: .73rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.battle-stat-name { min-width: 0; font-size: .73rem; line-height: 1.15; overflow-wrap: anywhere; }
 .battle-stat-name small { color: var(--muted); font-size: .63rem; }
 .battle-stat-row b { font: 800 .7rem/1 "DejaVu Sans Mono", monospace; }
 .battle-stat-track { grid-column: 2 / -1; height: 5px; overflow: hidden; background: #e4d7bd; }
