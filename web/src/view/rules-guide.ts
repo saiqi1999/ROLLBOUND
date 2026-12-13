@@ -11,10 +11,11 @@ const name=units[example].name;
 function card(){
   const {atk,hp}=units[example];
   return `<div class="guide-card">
-    <span class="guide-price">${coin}${unitOffer(example).price}</span>
+    <div class="guide-card-heading"><strong>${name}</strong>
+      <span class="guide-stats"><span>${sword}${atk}</span><span>${heart}${scaledHealth(hp)}</span><span class="guide-price">${coin}${unitOffer(example).price}</span></span>
+    </div>
     ${art(example,'',false)}
-    <span class="guide-stats"><span>${sword}${atk}</span><span>${heart}${scaledHealth(hp)}</span></span>
-    <strong>${name}</strong>
+    <span class="guide-card-effect">${unitEffectText(example)}</span>
   </div>`;
 }
 
@@ -41,14 +42,11 @@ export function rulesGuide(){
       </li>
       <li>
         <h3>查看攻击、生命和效果</h3>
-        <div class="guide-figure guide-preview-figure" aria-hidden="true">
-          <div class="guide-card-tooltip"><strong>${name}</strong><span>${unitEffectText(example)}</span></div>
-          <div class="guide-preview-example">
-            ${card()}
-            <div class="guide-stat-key"><span>${sword}攻击</span><span>${heart}生命</span></div>
-          </div>
+        <div class="guide-figure" aria-hidden="true">
+          ${card()}
+          <div class="guide-stat-key"><span>${sword}攻击</span><span>${heart}生命</span><span>${coin}价格</span></div>
         </div>
-        <p>牌面下方的剑和心分别表示攻击和生命。鼠标悬停或触屏长按，牌上方会显示完整效果。${statGain(2,1)} 表示 +2 攻击、+3 生命。</p>
+        <p>标题栏的剑和心分别表示攻击和生命，立绘下方写有效果。点「详情」、鼠标悬停或触屏长按可查看完整效果。${statGain(2,1)} 表示 +2 攻击、+3 生命。</p>
       </li>
       <li>
         <h3>摇盘激活卡牌</h3>

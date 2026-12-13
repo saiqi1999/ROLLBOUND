@@ -1,4 +1,4 @@
-import {encounters,REFRESH_COST,spells,units,type Kind} from '../data.ts';
+import {encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
 import {scaledHealth} from '../health.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
@@ -67,20 +67,33 @@ function spellInventory(run:Run){
     (loaded?'<span class="loaded-spell">'+spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
 }
 
-type HandCardState={disabled?:boolean;count?:number;frozen?:boolean;stats?:{attack:number;health:number}};
+type HandCardState={
+  disabled?:boolean;count?:number;frozen?:boolean;stats?:{attack:number;health:number};
+  effect?:{id:string;text:string};
+};
+
+function handEffectText(text:string){
+  return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replace(/^(激活时|死亡时|回合结束时|释放法术时|被移除时|被消灭时)(?=，)/gm,'<strong>$1</strong>')
+    .replace(/\+\d+\/\+\d+/g,'<strong class="hand-gain">$&</strong>');
+}
 
 function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
-  details:string,{disabled=false,count=0,frozen=false,stats}:HandCardState={}){
+  details:string,{disabled=false,count=0,frozen=false,stats,effect}:HandCardState={}){
   const description=title+(count?'，持有 '+count+' 枚':'，'+price+' 金币')+
     (caption?'，'+caption:'')+(frozen?'，已冻结':'');
+  const describedBy=(count?'tag-help':'hand-help')+(effect?' '+effect.id:'');
   const statsLine=stats?'<span class="hand-stats" aria-hidden="true"><span>'+sword+stats.attack+
     '</span><span>'+heart+stats.health+'</span></span>':'';
   return '<article class="hand-card" data-card-type="'+kind+'"'+(frozen?' data-frozen':'')+'>'+
     '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
-    '" aria-describedby="'+(count?'tag-help':'hand-help')+'"'+(disabled?' disabled':'')+'>'+
-    '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span>'+
-    '<span class="hand-portrait">'+portrait+'</span>'+statsLine+'<strong class="hand-name">'+title+'</strong></button>'+
-    '<button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"><span aria-hidden="true">i</span></button></article>';
+    '" aria-describedby="'+describedBy+'"'+(disabled?' disabled':'')+'>'+
+    '<span class="hand-heading"><strong class="hand-name">'+title+'</strong><span class="hand-values">'+statsLine+
+    '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span></span></span>'+
+    '<span class="hand-portrait">'+portrait+'</span>'+
+    (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text)+'</span></span>':'')+
+    '</button><button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情">'+
+    '<span aria-hidden="true">'+(count?'i':'详情')+'</span></button></article>';
 }
 
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -99,8 +112,12 @@ function dealOffers(hand:HTMLElement,refreshing:boolean){
 function clearOffers(hand:HTMLElement,outgoing:HTMLElement,refreshing:boolean){
   outgoing.replaceChildren();
   if(!refreshing||reducedMotion.matches||typeof hand.animate!=='function')return;
-  for(const card of hand.querySelectorAll<HTMLElement>('.hand-card')){
-    card.style.left=card.offsetLeft+'px';
+  const cards=[...hand.querySelectorAll<HTMLElement>('.hand-card')].map(card=>({
+    card,left:card.offsetLeft,top:card.offsetTop,width:card.offsetWidth,height:card.offsetHeight,
+  }));
+  for(const {card,left,top,width,height} of cards){
+    Object.assign(card.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+    card.querySelector('.hand-effect-text')?.removeAttribute('id');
     outgoing.append(card);
     card.animate([
       {transform:'translate(0, 0)',opacity:.8},
@@ -119,8 +136,9 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     const tags=tagIds.flatMap(tag=>{
       const count=tagCount(run.tagInventory,tag);
       if(!count)return [];
-      return handCard(magicTags[tag].name,'held-tag',0,tagArt(tag),'',
-        'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',{count});
+      const definition=magicTags[tag];
+      return handCard(definition.name,'held-tag',0,tagArt(tag),'',
+        'data-hand-tag="'+tag+'"','data-tag-info="'+tag+'"',{count,effect:{id:'held-effect-'+tag,text:definition.text}});
     });
     stock.innerHTML=tags.join('');
     root.querySelector('#tag-stock-title')!.textContent=tags.length?'持有标签':'暂无标签';
@@ -129,37 +147,35 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     if(offer.sold)return [];
     const action='data-hand-offer="'+index+'"';
     const state={disabled:run.gold<offer.price,frozen:frozenSlots.includes(index)};
-    if(offer.type==='tag')return handCard(offer.title,'tag',offer.price,tagArt(offer.tag),
-      magicTags[offer.tag].grade+' 级标签',action+' data-hand-tag="'+offer.tag+'"','data-tag-info="'+offer.tag+'"',state);
-    if(offer.type==='spell')return handCard(offer.title,'spell',offer.price,spellArt(offer.spell),
-      spells[offer.spell].grade+' 级法术',action,'data-spell="'+offer.spell+'"',state);
+    const id='offer-effect-'+index;
+    if(offer.type==='tag'){
+      const definition=magicTags[offer.tag];
+      return handCard(offer.title,'tag',offer.price,tagArt(offer.tag),definition.grade+' 级标签',
+        action+' data-hand-tag="'+offer.tag+'"','data-tag-info="'+offer.tag+'"',
+        {...state,effect:{id,text:definition.text}});
+    }
+    if(offer.type==='spell'){
+      const definition=spells[offer.spell];
+      return handCard(offer.title,'spell',offer.price,spellArt(offer.spell),definition.grade+' 级法术',
+        action,'data-spell="'+offer.spell+'"',{...state,effect:{id,text:definition.text}});
+    }
     const kind=offer.kinds[0],unit=units[kind];
     const attack=unit.atk,health=scaledHealth(unit.hp);
     return handCard(offer.title,'unit',offer.price,art(kind),
-      attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'"',{...state,stats:{attack,health}});
+      attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'"',{
+        ...state,stats:{attack,health},effect:{id,text:unitEffectText(kind,{spellCasts:run.spellCasts})||'无额外效果'},
+      });
   });
   const refreshing=mode==='refresh';
   clearOffers(hand,outgoing,refreshing);
   hand.innerHTML=offers.join('');
-  const shopTitle=root.querySelector<HTMLElement>('#shop-offers-title')!;
-  const stockTitle=root.querySelector<HTMLElement>('#tag-stock-title')!;
-  shopTitle.textContent=offers.length?'商店':'商品已售出';
-  const cards=root.querySelectorAll<HTMLElement>('#tag-stock .hand-card, #shop-hand .hand-card');
+  root.querySelector('#shop-offers-title')!.textContent=offers.length?'商店':'商品已售出';
+  const cards=hand.querySelectorAll<HTMLElement>('.hand-card');
   const middle=(cards.length-1)/2;
-  const shop=root.querySelector<HTMLElement>('.shop')!;
-  shop.style.setProperty('--fan-intervals',String(Math.max(1,cards.length-1)));
-  shop.style.setProperty('--fan-half',String(Math.max(0,middle)));
-  const stockCount=stock.childElementCount;
-  stockTitle.style.setProperty('--group-position',stockCount?
-    'calc(var(--fan-center) + '+((stockCount-1)/2-middle)+' * var(--fan-pitch))':'23%');
-  shopTitle.style.setProperty('--group-position',offers.length?
-    'calc(var(--fan-center) + '+(stockCount/2)+' * var(--fan-pitch))':'75%');
   cards.forEach((card,index)=>{
-    const offset=index-middle;
-    const arc=offset/Math.max(1,middle);
-    card.style.setProperty('--card-offset',String(offset));
-    card.style.setProperty('--card-tilt',(arc*12)+'deg');
-    card.style.setProperty('--card-rise',(2.8*(1-arc*arc))+'dvh');
+    const arc=(index-middle)/Math.max(1,middle);
+    card.style.setProperty('--card-tilt',(arc*2.4)+'deg');
+    card.style.setProperty('--card-rise',(4*(1-arc*arc))+'px');
   });
   if(mode==='freeze'){
     for(const card of hand.querySelectorAll('.hand-card[data-frozen]'))card.classList.add('hand-frost-in');
