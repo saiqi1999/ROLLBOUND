@@ -952,12 +952,12 @@ test('armored skeleton destruction fills randomized empty slots and can chain mu
   assert.equal(positions.length,3);
   assert.ok(positions.every(index=>!roll.drawn[index]||roll.drawn[index].id===armored.id));
   assert.equal(new Set(positions.map(index=>death.after.board[index].id)).size,3);
-  assert.deepEqual(roll.drawnStats[king.id],{attack:3,health:12,personalName:king.personalName});
-  assert.deepEqual(death.after.stats[king.id],{attack:6,health:15,personalName:king.personalName});
+  assert.deepEqual(roll.drawnStats[king.id],{attack:3,health:12});
+  assert.deepEqual(death.after.stats[king.id],{attack:6,health:15});
   assert.ok(death.buffed.includes(king.id));
   assert.match(chain.text,/^连锁 · 亡灵法师/);
   const chomped=positions.filter(index=>neighborSlots(roll.drawn.findIndex(slot=>slot?.id===king.id)).includes(index)).length;
-  assert.deepEqual(roll.settledStats[king.id],{attack:6+3*chomped,health:15+3*chomped,personalName:king.personalName});
+  assert.deepEqual(roll.settledStats[king.id],{attack:6+3*chomped,health:15+3*chomped});
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,3-chomped);
   assert.equal(run.gold,21+2*chomped);
 });
@@ -982,7 +982,7 @@ test('a space opened by a later unit rechecks vulnerable earlier slots',()=>{
   const [lancer]=roster;
   assert.match(roll.events[0].text,/^亡灵法师/);
   assert.match(roll.events[1].text,/^连锁 · 长枪兵/);
-  assert.deepEqual(roll.events[1].after.stats[lancer.id],{attack:4,health:7,personalName:lancer.personalName});
+  assert.deepEqual(roll.events[1].after.stats[lancer.id],{attack:4,health:7});
 });
 
 test('a surviving skeleton archer buffs itself once per allied undead destruction',()=>{

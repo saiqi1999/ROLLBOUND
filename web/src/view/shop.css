@@ -234,21 +234,6 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   outline-offset: -2px;
 }
 
-.wheel-name {
-  position: absolute;
-  inset: 1px 2px auto;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  column-gap: .25em;
-  color: var(--ink);
-  font: 800 clamp(8px, 14cqw, 12px)/1.04 system-ui, sans-serif;
-  overflow-wrap: anywhere;
-  text-shadow: 0 0 3px #fff5da, 0 0 4px #fff5da;
-  pointer-events: none;
-}
-.wheel-name span:last-child:not(:only-child) { color: #603925; }
 .wheel-stats {
   position: absolute;
   left: 50%;

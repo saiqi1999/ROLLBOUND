@@ -15,7 +15,7 @@ function rosterButton(
 ){
   const {id,kind,tag}=unit;
   const {name,label}=unitNames(unit);
-  const identity=ally?' data-unit-id="'+id+'"':' data-story-id="'+id+'" data-personal-name="'+name+'"';
+  const identity=ally?' data-unit-id="'+id+'"':' data-personal-name="'+name+'"';
   const shownHealth=scaledHealth(health);
   return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
     '"'+identity+'>'+art(kind)+'<span>'+label+

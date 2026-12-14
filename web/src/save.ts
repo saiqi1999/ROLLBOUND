@@ -45,7 +45,12 @@ function migrateSavedTags(run:Run){
 
 export function loadRun():Run|undefined{
   try{
-    const saved:StoredRun|null=JSON.parse(localStorage.getItem(key)??'null');
+    let removedStoryId=false;
+    const saved:StoredRun|null=JSON.parse(localStorage.getItem(key)??'null',(field,value)=>{
+      if(field!=='storyId')return value;
+      removedStoryId=true;
+      return undefined;
+    });
     if(saved?.version===RUN_SAVE_VERSION&&encounters[saved.stage]&&Array.isArray(saved.roster)&&Array.isArray(saved.pendingRecruits)&&
       [...saved.roster,...saved.pendingRecruits].every(unit=>unit&&Object.hasOwn(units,unit.kind)&&
         (unit.tag===undefined||normalizeAppliedTag(unit.tag)!==undefined))&&
@@ -71,6 +76,7 @@ export function loadRun():Run|undefined{
       limitFelKnightReturns(run);
       updateSavedShopOffers(run);
       if(run.mirrors&&(!isMirrorBundle(run.mirrors)||run.mirrors.batchId!==MIRROR_BATCH_ID))delete run.mirrors;
+      if(removedStoryId)saveRun(run);
       return run;
     }
   }catch{

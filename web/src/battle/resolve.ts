@@ -35,11 +35,10 @@ function recordClones(clones:Unit[],record:RecordMoment){
 
 export function createBattle(plan:BattlePlan):Battle{
   const healthScale=plan.healthScale??HEALTH_MULTIPLIER;
-  const allies=plan.allies.map(({id,kind,gainedAttack,gainedHealth,startingArmor,tag,personalName,storyId})=>{
+  const allies=plan.allies.map(({id,kind,gainedAttack,gainedHealth,startingArmor,tag,personalName})=>{
     const unit=makeUnit(id,kind,0,gainedAttack,gainedHealth,healthScale);
     unit.shield=startingArmor;
     if(personalName)unit.personalName=personalName;
-    if(storyId)unit.storyId=storyId;
     if(tag)unit.tag=tag;
     return unit;
   });

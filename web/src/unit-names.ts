@@ -8,7 +8,7 @@ const namePools={
   demon:'纳赫 莫格 卡兹 维萨 赫札 奈萨 阿兹 迦罗 赛兹 维扎 扎鲁 卡洛 摩萨 沃兹 拉格 兹玛 奎扎 恩赫 索迦 达摩 萨赫 墨迦 塔兹 乌萨 赫莫 库兹 伊萨 迦塔 洛札 巴赫'.split(' '),
 } satisfies Record<ReturnType<typeof unitRaces>[number],string[]>;
 
-export function hashUnitId(id:string){
+function hashUnitId(id:string){
   let hash=0x811c9dc5;
   for(let i=0;i<id.length;i++)hash=Math.imul(hash^id.charCodeAt(i),0x01000193);
   return hash>>>0;

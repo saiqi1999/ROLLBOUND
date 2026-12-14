@@ -17,7 +17,6 @@ import {buy,canSpin,frozenShopSlots,refreshShop,resolveSpin,spinCost,toggleShopF
 import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
 import {loadRun,saveRun} from './save.ts';
 import {unitNames} from './unit-names.ts';
-import {unitAnecdote} from './unit-anecdotes.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
@@ -199,23 +198,17 @@ function unitEffectMarkup(kind:Kind,context?:UnitEffectContext){
   return text?'<p class="unit-effect">'+text+'</p>':'';
 }
 
-function anecdoteMarkup(kind:Kind,id?:string){
-  if(!id)return '';
-  return '<section class="unit-anecdote"><h3>轶闻</h3><p>'+unitAnecdote(kind,id)+'</p></section>';
-}
-
 function unitDetails(button:HTMLButtonElement,kind:Kind){
   const unit=run.roster.find(piece=>piece.id===button.dataset.unitId);
   const offer=button.dataset.detailOffer===undefined?undefined:run.shop.offers[Number(button.dataset.detailOffer)];
   const preview=offer?.type==='unit'?offer.identity:undefined;
   const personalName=unit?.personalName??preview?.personalName??button.dataset.personalName;
-  const storyId=unit?.storyId??unit?.id??preview?.storyId??button.dataset.storyId;
   const stats=unit?unitStats(unit):undefined;
   const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
   return {title:unitNames({kind,personalName}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
     unitEffectMarkup(kind,{spellCasts:run.spellCasts})+(unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
-    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')+anecdoteMarkup(kind,storyId)};
+    (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};
 }
 
 function cardDetails(button:HTMLButtonElement){
@@ -253,14 +246,13 @@ dialog.addEventListener('click',event=>{
 
 document.addEventListener('unit-info',((event:CustomEvent)=>{
   const unit=event.detail as {
-    id:string;kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;
-    temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;storyId?:string;
+    kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;
+    temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;
   };
   const effectContext=unit.side===0?{spellCasts:run.spellCasts,inBattle:true}:undefined;
   modal(unitNames(unit).label+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
     '<p>攻击 '+unit.atk+'　生命 '+unit.hp+'/'+unit.maxHp+'　护甲 '+unit.shield+'</p>'+
-    unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')+
-    anecdoteMarkup(unit.kind,unit.storyId??unit.cloneOf??unit.id));
+    unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
 }) as EventListener);
 
 async function spinShop(){

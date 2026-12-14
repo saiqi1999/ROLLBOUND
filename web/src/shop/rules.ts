@@ -7,7 +7,7 @@ import {
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
-  type Kind,type Offer,type SpellKind,type UnitOfferIdentity,
+  type Kind,type Offer,type SpellKind,
 } from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
@@ -100,9 +100,8 @@ function nameOffers(offers:Offer[],key:string,roster:readonly UnitInstance[]){
   }
   for(const [index,offer] of offers.entries()){
     if(offer.type!=='unit'||offer.sold||offer.identity)continue;
-    const storyId='shelf-'+key+'-'+index;
-    const personalName=allocateUnitName(storyId,offer.kinds[0],occupied);
-    offer.identity={personalName,storyId};
+    const personalName=allocateUnitName('shelf-'+key+'-'+index,offer.kinds[0],occupied);
+    offer.identity={personalName};
     occupied.add(personalName);
   }
   return offers;
@@ -189,8 +188,8 @@ function newRecruitIdentity(run:Run,kind:Kind){
   return {id,personalName:allocateUnitName(id,kind,occupied)};
 }
 
-export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0,identity?:UnitOfferIdentity){
-  const named=identity?{id:nextUnitId(run),...identity}:newRecruitIdentity(run,kind);
+export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0,personalName?:string){
+  const named=personalName?{id:nextUnitId(run),personalName}:newRecruitIdentity(run,kind);
   const unit:UnitInstance={...named,kind,gainedAttack,gainedHealth,startingArmor:0};
   run.roster.push(unit);
   return unit;
@@ -209,8 +208,8 @@ function grantRecruitRewards(run:Run,recruited:UnitInstance){
   }
 }
 
-function recruitForShop(run:Run,kind:Kind,attack=0,health=0,identity?:UnitOfferIdentity){
-  const unit=recruit(run,kind,attack,health,identity);
+function recruitForShop(run:Run,kind:Kind,attack=0,health=0,personalName?:string){
+  const unit=recruit(run,kind,attack,health,personalName);
   grantRecruitRewards(run,unit);
   return unit;
 }
@@ -257,7 +256,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
         if(unit.kind==='werebear')addTag(run.tagInventory,pick(tagIds,rewardRandom));
       }
     }
-    const recruits=offer.kinds.map((kind,slot)=>recruitForShop(run,kind,0,0,slot===0?offer.identity:undefined));
+    const recruits=offer.kinds.map((kind,slot)=>recruitForShop(run,kind,0,0,slot===0?offer.identity?.personalName:undefined));
     if(kind==='guard')recruits.push(recruitForShop(run,kind));
     const random=previewRandom(run.seed,run.stage,run.nextId);
     for(const [index,unit] of recruits.entries()){
@@ -621,8 +620,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
     if(victim.kind==='greatswordSkeleton'){
       const copies=takeCornerActivation(spin,victim,position)?2:1;
       for(let count=0;count<copies;count++){
-        const {storyId,...stats}=victim;
-        const copy={...stats,...newRecruitIdentity(run,victim.kind)};
+        const copy={...victim,...newRecruitIdentity(run,victim.kind)};
         grantGrowth(copy,{attack:GREATSWORD_COPY_GAIN,health:GREATSWORD_COPY_GAIN});
         run.pendingRecruits.push(copy);
       }
