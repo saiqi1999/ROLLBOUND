@@ -9,6 +9,7 @@ export type Outcome = '胜利'|'落败'|'平局';
 export type Unit = {
   id:string;kind:Kind;side:Side;hp:number;shield:number;bonus:number;healthBonus:number;field:boolean;
   battleAttackBonus?:number;battleHealthBonus?:number;healthScale?:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;
+  necromancerSacrifices?:number;
 };
 
 export type Actor = {

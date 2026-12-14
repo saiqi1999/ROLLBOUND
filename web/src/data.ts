@@ -1,9 +1,9 @@
 import {magicTags,type TagId} from './magic-tags.ts';
 import {scaledHealth,statGain} from './health.ts';
 
-export const races = {human:'人类', orc:'兽人', undead:'亡灵', monster:'怪物', demon:'恶魔'} as const;
+export const races = {human:'人类', orc:'兽人', undead:'亡灵', demon:'恶魔'} as const;
 type Race = keyof typeof races;
-export type UnitEffectContext = {spellCasts?:number;inBattle?:boolean};
+export type UnitEffectContext = {spellCasts?:number;necromancerSacrifices?:number;inBattle?:boolean};
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
@@ -18,6 +18,10 @@ export const ARMORED_SKELETON_SPAWNS=3;
 export const SLIME_REMOVAL_GAIN=2;
 export const NECROMANCER_GAIN=3;
 export const NECROMANCER_GOLD=2;
+export const SKELETON_NEIGHBOR_GAIN=1;
+export const EVIL_EYE_RACE_COUNT=3;
+export const EVIL_EYE_GAIN=10;
+export const EVIL_EYE_GOLD=3;
 export const BONE_ATTACK_GAIN=4;
 export const FEL_SQUIRE_GAIN=3;
 export const FEL_KNIGHT_RETURN_LIMIT=3;
@@ -36,17 +40,21 @@ export const HELLHOUND_PACT_COUNT=2;
 export const BLOOD_MOUTH_PACT_COUNT=2;
 export const DEMON_IMP_ROUND_END_GOLD=2;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
+export const necromancerKillGain=(sacrifices=0)=>NECROMANCER_GAIN+sacrifices;
 const effectLines=(...lines:[string,string?,string?,string?])=>lines.join('\n');
 
 export const units = {
   guard: { name:'木盾卫士', race:'human', hp:12, atk:2, text:'购买本单位时，额外招募 1 名木盾卫士。' },
   archer: { name:'弓箭手', race:'human', hp:7, atk:3, text:'激活时，每相邻 1 名友方人类，自身 +1 攻击。' },
   medic: { name:'牧师', race:'human', hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
-  king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:effectLines(
-    '购买本单位时，额外招募 2 名骷髅兵。',
-    '激活时，消灭相邻友方亡灵（亡灵法师除外）。',
-    `每消灭 1 名，自身 ${statGain(NECROMANCER_GAIN,NECROMANCER_GAIN)}，获得 ${NECROMANCER_GOLD} 金币。`) },
-  page: { name:'骷髅兵', race:'undead', hp:3, atk:1, text:'' },
+  king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:({necromancerSacrifices,inBattle})=>{
+    const gain=necromancerKillGain(necromancerSacrifices);
+    const activation=effectLines('激活时，消灭相邻友方亡灵。',
+      `每消灭 1 名，自身 ${statGain(gain,gain)}，获得 ${NECROMANCER_GOLD} 金币。`);
+    return inBattle?activation:effectLines(activation,'每消灭 1 名，后续每次攻血收益 +1/+3。');
+  } },
+  page: { name:'骷髅兵', race:'undead', hp:3, atk:1, text:
+    `激活时，若相邻有其他骷髅兵，自身 ${statGain(SKELETON_NEIGHBOR_GAIN,SKELETON_NEIGHBOR_GAIN)}。` },
   orc: { name:'兽人', race:'orc', hp:10, atk:3, text:effectLines(
     `回合结束时，自身 ${statGain(ORC_ROUND_END_GAIN,ORC_ROUND_END_GAIN)}。`,
     `攻击力达到 ${ORC_EVOLUTION_ATTACK} 时，进化为重甲兽人。`) },
@@ -55,7 +63,7 @@ export const units = {
   soldier: { name:'士兵', race:'human', hp:6, atk:2, text:`激活时，使同盘其他友方人类 +${scaledHealth(1)} 生命。` },
   swordsman: { name:'剑士', race:'human', hp:6, atk:2, text:
     `激活时，若盘上有至少 ${SWORDSMAN_HUMANS} 名人类（含自身），获得 1 金币。` },
-  axeman: { name:'重甲斧', race:'human', hp:10, atk:2, text:'购买人类棋子时，获得 1 张魔力强化。' },
+  axeman: { name:'监狱守卫', race:'human', hp:10, atk:2, text:'购买人类棋子时，获得 1 张魔力强化。' },
   lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:`激活时，若相邻有空格，自身 ${statGain(2,1)}。` },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
     `死亡时，使其他人类获得 ${statGain(TEMPLAR_DEATH_GAIN,TEMPLAR_DEATH_GAIN)}。` },
@@ -69,14 +77,14 @@ export const units = {
       `激活时，使自身和相邻友方兽人 ${statGain(ARMORED_ORC_NEIGHBOR_GAIN,ARMORED_ORC_NEIGHBOR_GAIN)}。`,
       `攻击力达到 ${ARMORED_ORC_EVOLUTION_ATTACK} 时，进化为兽人骑兵。`) },
   tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:'死亡时，召唤 1 名随机兽人。' },
-  slime: { name:'史莱姆', race:'monster', hp:6, atk:1, text:
+  slime: { name:'史莱姆', race:[], hp:6, atk:1, text:
     `被移除时，使队伍中其他棋子 ${statGain(SLIME_REMOVAL_GAIN,SLIME_REMOVAL_GAIN)}。` },
   orcRider: { name:'兽人骑兵', race:'orc', hp:24, atk:9, text:effectLines(
     '攻击时，额外攻击 1 次。',
     `击杀时，自身永久 ${statGain(1,1)}（临时棋子仅本场）。`) },
   armoredSkeleton: { name:'重甲骷髅', race:'undead', hp:12, atk:2, text:
     `死亡时，召唤 ${ARMORED_SKELETON_SPAWNS} 名骷髅兵。` },
-  bat: { name:'蝙蝠', race:'monster', hp:5, atk:2, text:'购买本单位时，随机获得 1 个法术。' },
+  bat: { name:'蝙蝠', race:[], hp:5, atk:2, text:'购买本单位时，随机获得 1 个法术。' },
   greatswordSkeleton: { name:'大剑骷髅', race:'undead', hp:8, atk:3, text:effectLines(
     `被消灭时，复制自身。复制体 ${statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)}。`,
     '复制体在下次摇盘或开战前入队。') },
@@ -94,10 +102,8 @@ export const units = {
     `死亡时，使队伍中其他存活单位 ${statGain(FEL_SQUIRE_GAIN,FEL_SQUIRE_GAIN)}。` },
   felGuard: { name:'邪能守卫', race:['orc','undead'], hp:24, atk:6, text:'死亡时，随机获得 1 枚标签。' },
   felKnight: { name:'邪能骑士', race:['orc','undead'], hp:24, atk:9, text:effectLines(
-    '激活时，消灭相邻友方亡灵。',
-    '自身获得其在激活时的攻击和生命。',
-    '回合结束时，从本轮被邪能骑士消灭的棋子中，',
-    `复制生命最高的至多 ${FEL_KNIGHT_RETURN_LIMIT} 名入队。`) },
+    '激活时，消灭相邻友方亡灵，获得其攻击和生命。',
+    `回合结束时，召回本轮以此法消灭的最强 ${FEL_KNIGHT_RETURN_LIMIT} 名亡灵。`) },
   hellbat: { name:'地狱蝙蝠', race:'demon', hp:4, atk:1, text:'招募恶魔时，获得 1 张恶魔契约。' },
   hellhound: { name:'地狱犬', race:'demon', hp:8, atk:3, text:
     `激活时，若相邻有空格，获得 ${HELLHOUND_PACT_COUNT} 张恶魔契约。` },
@@ -121,6 +127,13 @@ export const units = {
     `激活时，若相邻有友方恶魔，获得 ${BLOOD_MOUTH_PACT_COUNT} 张恶魔契约。` },
   flameGolem: { name:'熔岩傀儡', race:'demon', hp:7, atk:3, text:
     `激活时，获得相邻最强友方 ${FLAME_GOLEM_STAT_PERCENT}% 的攻血。` },
+  cursedSkull: { name:'诅咒头骨', race:'undead', hp:4, atk:1,
+    text:'激活时，若相邻有空格，在其中招募 1 名骷髅兵。' },
+  evilEye: { name:'邪眼', race:[], hp:8, atk:3, text:effectLines(
+    `激活时，若相邻单位包含至少 ${EVIL_EYE_RACE_COUNT} 个不同种族，`,
+    `自身 ${statGain(EVIL_EYE_GAIN,EVIL_EYE_GAIN)}，获得 ${EVIL_EYE_GOLD} 金币。`) },
+  fleshImp: { name:'血肉小鬼', race:'demon', hp:5, atk:2,
+    text:'被贴上标签时，获得 1 枚相同的标签。' },
 } as const satisfies Record<string,UnitDefinition>;
 export type Kind = keyof typeof units;
 export const unitKinds=Object.keys(units) as Kind[];
@@ -175,6 +188,9 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   twinbladeLord:{price:8,grade:4},
   bloodMouth:{price:3,grade:3},
   flameGolem:{price:3,grade:4},
+  cursedSkull:{price:2,grade:1},
+  evilEye:{price:4,grade:3},
+  fleshImp:{price:2,grade:1},
 };
 export const shopKinds=Object.keys(shopUnits) as Kind[];
 export function unitGrade(kind:Kind){return shopUnits[kind].grade;}
@@ -252,7 +268,5 @@ export const encounters: {name:string; camp:string; units:Kind[]; health:number;
 ];
 export const REFRESH_COST = 1;
 export function unitOffer(kind:Kind):UnitOffer {
-  const kinds:[Kind,...Kind[]]=[kind];
-  if(kind==='king')kinds.push('page','page');
-  return {type:'unit',kinds,price:shopUnits[kind].price,title:units[kind].name,sold:false};
+  return {type:'unit',kinds:[kind],price:shopUnits[kind].price,title:units[kind].name,sold:false};
 }

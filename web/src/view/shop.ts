@@ -70,7 +70,7 @@ type HandCardState={
 
 function handEffectText(text:string){
   return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-    .replace(/^(激活时|死亡时|回合结束时|释放法术时|被移除时|被消灭时)(?=，)/gm,'<strong>$1</strong>')
+    .replace(/^(激活时|死亡时|回合结束时|释放法术时|被移除时|被消灭时|被贴上标签时)(?=，)/gm,'<strong>$1</strong>')
     .replace(/\+\d+\/\+\d+/g,'<strong class="hand-gain">$&</strong>');
 }
 
@@ -302,6 +302,7 @@ export function renderShop(root:HTMLElement,run:Run){
     '<p id="tag-help" class="sr-only">拖到棋子上使用</p>'+
     '<p id="hand-help" class="sr-only">拖商品到轮盘购买，标签拖到棋子上。</p></section>'+
     '<div class="hand-dock"><span id="hand-title">商店</span></div>'+
+    '<button type="button" class="hand-reopen" aria-label="展开手牌" aria-controls="shop-hand" aria-expanded="false"></button>'+
     '<div class="shelf-actions" role="group" aria-label="商品操作">'+
     '<button type="button" class="shop-tool refresh" data-act="refresh" aria-label="刷新商品，'+REFRESH_COST+' 金币">'+
     '<span class="shop-tool-cost" aria-hidden="true">'+REFRESH_COST+'</span>'+

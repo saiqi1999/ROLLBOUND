@@ -60,8 +60,10 @@ export function loadRun():Run|undefined{
       (saved.phase!=='battle'||saved.battle?.runtime)){
       for(const offer of saved.shop.offers){
         if(offer.type==='unit'){
-          offer.title=units[offer.kinds[0]].name;
-          if(!offer.sold)offer.price=unitOffer(offer.kinds[0]).price;
+          const current=unitOffer(offer.kinds[0]);
+          offer.kinds=current.kinds;
+          offer.title=current.title;
+          if(!offer.sold)offer.price=current.price;
         }
         if(offer.type==='tag'){
           const tag=normalizeTag(offer.tag);

@@ -24,6 +24,10 @@ npm run dev
 
 [商店轮盘改造方案](../docs/ROLLBOUND-商店轮盘改造方案.md)
 
+## 美术素材参考
+
+- pixStuff 的 [100 Pixel Art Magic Scrolls #2](https://pixstuff.itch.io/100-pixel-art-magic-scrolls-2) 收录 64 × 64 的像素魔法卷轴。作者页提供样张、完整素材表和使用说明。
+
 ## 服务器阵容日志
 
 记录版通过同源 `/api/battle-lineups` 把开场阵容写入 D1。一次开战对应一个 `battleId`，战果和战斗步数在同一条记录上补齐。`runId` 可关联同次远征的各轮，`seed` 和 `ruleset` 可用于复盘对应版本。开场分身包含 `cloneOf`，候补按实际入场顺序记录。连接中断时，未确认的记录会在回到页面、恢复网络或下一次战斗时重试。

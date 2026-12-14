@@ -70,7 +70,6 @@
 }
 .expedition-roster .battle-lineup-unit[data-race="orc"] { --portrait-bg: #e7e6c7; }
 .expedition-roster .battle-lineup-unit[data-race="undead"] { --portrait-bg: #e5e1d5; }
-.expedition-roster .battle-lineup-unit[data-race="monster"] { --portrait-bg: #f2dccc; }
 .expedition-roster .battle-lineup-unit[data-race="demon"] { --portrait-bg: #f0d3bd; }
 .expedition-roster .battle-lineup-unit:first-child { border-color: #985527; }
 .expedition-roster .battle-lineup-portrait { min-height: 0; background: var(--portrait-bg); }

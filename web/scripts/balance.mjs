@@ -3,7 +3,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
 import {shopKinds,units,unitRaces,races} from '../src/data.ts';
 import {defaultSample,validateSample} from './mirror-sample.mjs';
-import {unscored,basePriority} from './shop-policy.mjs';
+import {unscored,basePriority,priorityGroups} from './shop-policy.mjs';
 import {challenge,evaluate,plans,planId,report,unitPlans} from './simulate-mirrors.mjs';
 
 const {values:args}=parseArgs({options:{
@@ -22,7 +22,7 @@ npm run balance -- --trace orc-open --start 1000000
 --sample FILE   --out FILE   --start INDEX   --jobs 1..32   --list`;
 if(args.help){console.log(help);process.exit(0);}
 if(args.list){
-  for(const k of shopKinds)console.log(k,units[k].name,unitRaces(k).join('/'),unscored.includes(k)?'估算':'已配置');
+  for(const k of shopKinds)console.log(k,units[k].name,unitRaces(k).join('/')||'无种族',unscored.includes(k)?'估算':'已配置');
   process.exit(0);
 }
 if(!args.unit&&(args.race||args.priority))throw Error('--race and --priority require --unit');
@@ -54,7 +54,7 @@ if(args.trace){
 }else{
   const rows=await evaluate(sample,Number(args.runs),start,arms,args.jobs===undefined?undefined:Number(args.jobs));
   const result=report(sample,rows,arms);
-  result.meta.unscored=unscored.map(k=>({kind:k,scores:unitRaces(k).map(r=>[r,basePriority(k,r)])}));
+  result.meta.unscored=unscored.map(k=>({kind:k,scores:priorityGroups(k).map(r=>[r,basePriority(k,r)])}));
   await save(result);
   console.log('各轮影子数量',result.meta.counts.join('/'),'  SHA-256',result.meta.hash);
   for(const [id,s] of Object.entries(result.summaries)){

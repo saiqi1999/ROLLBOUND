@@ -15,10 +15,14 @@ const priorities={
   undead:{page:63,bone:83,armoredSkeleton:86,greatswordSkeleton:119,king:145,felSquire:105,felGuard:91,felKnight:103},
   demon:{demonImp:113,hellbat:98,hellhound:97,demonArcher:63,tridentGuard:110,hellSlime:43,
     hammerPunisher:45,succubusReaper:83,flailBearer:128,twinbladeLord:146,flameGolem:100,bloodMouth:112},
-  monster:{slime:80,bat:98},
+  neutral:{slime:80,bat:98},
 };
 export const factions=Object.keys(races);
-export const needsPriority=kind=>unitRaces(kind).some(race=>priorities[race]?.[kind]===undefined);
+export function priorityGroups(kind){
+  const groups=unitRaces(kind);
+  return groups.length?groups:['neutral'];
+}
+export const needsPriority=kind=>priorityGroups(kind).some(group=>priorities[group]?.[kind]===undefined);
 export const unscored=shopKinds.filter(needsPriority);
 
 // Unknown units participate from day one. The generic score prices the body; it cannot
@@ -29,7 +33,7 @@ export function estimatePriority({atk,hp},price,grade){
 export const basePriority=(kind,race)=>priorities[race]?.[kind]??
   estimatePriority(units[kind],unitOffer(kind).price,unitGrade(kind));
 const preferred=[5,6,9,10,1,2,4,7,8,11,13,14,0,3,12,15];
-const centers=new Set(['king','felKnight','wizard','medic','eliteOrc','warlock','flailBearer','succubusReaper','flameGolem']);
+const centers=new Set(['king','felKnight','wizard','medic','eliteOrc','warlock','flailBearer','succubusReaper','flameGolem','evilEye']);
 const death=new Set(['templar','felSquire','felGuard','hammerPunisher']);
 const power=({attack,health})=>Math.sqrt(attack*health);
 
@@ -55,7 +59,7 @@ function inspect(run,enemy,race){
   return {count,stats,affinity,top,visible,n,stage,danger,last,removal};
 }
 
-function unitValue(kind,c,{race,style,monsters,probe,priority}){
+function unitValue(kind,c,{race,style,neutrals,probe,priority}){
   const {count:k,stage,n,removal,affinity,danger}=c;
   const copies=k[kind]??0;
   const target=hasRace(kind,race);
@@ -63,11 +67,11 @@ function unitValue(kind,c,{race,style,monsters,probe,priority}){
   const early=stage<2;
   if(!target){
     if(style==='focus')return 0;
-    if(hasRace(kind,'monster')){
-      if(!monsters)return 0;
+    if(!unitRaces(kind).length){
+      if(!neutrals)return 0;
       if(kind==='slime')return removal&&n>=3?99:0;
       if(kind==='bat')return !copies&&(early&&n<7||n<14&&k.wizard)?78:0;
-      return !copies&&n<12?basePriority(kind,'monster')-12:0;
+      return !copies&&n<12?basePriority(kind,'neutral')-12:0;
     }
     // Limited splash cards for the open strategy. Do not pivot out of the assigned race.
     if(kind==='demonImp'&&stage<=2&&copies<2)return 94;
@@ -81,7 +85,6 @@ function unitValue(kind,c,{race,style,monsters,probe,priority}){
     return ({guard:81,armoredOrc:99,felSquire:90,orc:73,lancer:69,tridentGuard:54})[kind]??0;
   }
   let v=basePriority(kind,race);
-  if(kind==='slime'&&removal&&n>=3)return 110;
   if(kind==='hellSlime'&&removal)return 107;
   if(kind==='medic'&&k.templar)v=120;
   if(kind==='wizard'&&copies<3)v=145;
@@ -119,7 +122,6 @@ function unitValue(kind,c,{race,style,monsters,probe,priority}){
   if(kind==='flailBearer'&&copies>=2)v=43;
   if(kind==='bloodMouth'&&copies>=2)v=43;
   if(kind==='medic'&&!k.templar&&!k.felSquire&&!k.hammerPunisher)v=copies?48:74;
-  if(kind==='slime'&&!removal&&n>=6)v=43;
   if(kind==='lancer'&&n>=11)v=32;
   if(k.werebear&&unitGrade(kind)<=2)v+=7;
   if(early&&danger&&n<6)v+=9;
@@ -222,7 +224,7 @@ function choose(run,c,plan){
   const target=plan.race;
   const k=c.count;
   const assembled=({human:k.wizard&&k.swordsman>=2,orc:k.eliteOrc&&(k.orc||k.armoredOrc),
-    undead:k.king||k.felKnight,demon:k.flailBearer&&(k.bloodMouth||k.hellhound),monster:c.n>=7})[target];
+    undead:k.king||k.felKnight,demon:k.flailBearer&&(k.bloodMouth||k.hellhound)})[target];
   const searchBudget=(c.stage===0?7:assembled?4:8)+(run.gold>20?4:0);
   if(hold<110&&canRefreshShop(run)&&run.shop.refreshes<searchBudget&&run.gold>=(c.n?4:6)){
     const seeking=!assembled&&c.stage>=2;
@@ -236,7 +238,7 @@ function choose(run,c,plan){
   // In a dry opening fall back to a legal affordable recruit. Count these in the trace.
   if(!c.n&&!run.pendingRecruits.length&&best.type==='stop'){
     const index=run.shop.offers.findIndex(o=>!o.sold&&o.type==='unit'&&o.kinds[0]!==plan.skip&&
-      (plan.style==='focus'||plan.monsters||!hasRace(o.kinds[0],'monster'))&&o.price<=run.gold);
+      (plan.style==='focus'||plan.neutrals||unitRaces(o.kinds[0]).length)&&o.price<=run.gold);
     if(index<0)throw Error('Stranded without a recruit');
     consider('unit',1,{index,kind:run.shop.offers[index].kinds[0],fallback:true});
   }

@@ -274,9 +274,13 @@ export function bindShopHand(
     const shop=element.closest('.shop');
     if(shop&&!shop.querySelector('#reels[aria-busy="true"]')){
       const collapsed=shop.hasAttribute('data-hand-collapsed');
-      if(collapsed&&element.closest('#shop-hand .hand-card')){
+      const reopen=element.closest('.hand-reopen');
+      if(reopen||((collapsed||selected)&&element.closest('#shop-hand .hand-card'))){
         clear();
         shop.removeAttribute('data-hand-collapsed');
+        if(reopen&&event.detail===0){
+          shop.querySelector<HTMLElement>('#shop-hand .hand-face:enabled, #shop-hand .hand-info')?.focus({preventScroll:true});
+        }
         playSound('confirm');
         event.stopImmediatePropagation();
         return;

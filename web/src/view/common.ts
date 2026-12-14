@@ -26,8 +26,9 @@ export const lineupExport=lineupLogging?
   '<a class="lineup-export" href="./api/battle-lineups" download>导出阵容日志</a>':'';
 
 export function unitTags(kind:Kind,temporary=false){
-  return '<span class="unit-tags">'+unitRaces(kind).map(race=>races[race]).join(' + ')+
-    (temporary?' · 临时':'')+'</span>';
+  const raceLabel=unitRaces(kind).map(race=>races[race]).join(' + ');
+  const label=[raceLabel,temporary?'临时':''].filter(Boolean).join(' · ');
+  return label?'<span class="unit-tags">'+label+'</span>':'';
 }
 
 export function fullscreenLabel(){

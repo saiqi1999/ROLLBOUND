@@ -12,21 +12,23 @@ import {factions,playShop} from './shop-policy.mjs';
 // Skip just the direct purchase. Random summons and all game rules are unchanged.
 export const skip={human:'wizard',orc:'eliteOrc',undead:'king',demon:'flailBearer'};
 export const plans=factions.flatMap(race=>[
-  {race,style:'focus',monsters:false},
-  ...(race==='monster'?[]:[{race,style:'open',monsters:true},{race,style:'open',monsters:false}]),
-  ...(shopKinds.includes(skip[race])?[{race,style:'open',monsters:true,skip:skip[race]}]:[]),
+  {race,style:'focus',neutrals:false},
+  {race,style:'open',neutrals:true},
+  {race,style:'open',neutrals:false},
+  {race,style:'open',neutrals:true,skip:skip[race]},
 ]);
 export const planId=p=>p.race+'-'+p.style+(p.probe?'-test-'+p.probe:'')+
-  (p.skip?'-skip-'+p.skip:p.style==='open'&&!p.monsters?'-no-monsters':'');
+  (p.skip?'-skip-'+p.skip:p.style==='open'&&!p.neutrals?'-no-neutrals':'');
 
 export function unitPlans(kind,{race,priority}={}){
   if(!shopKinds.includes(kind))throw Error('Unknown shop unit '+kind);
   if(race&&!factions.includes(race))throw Error('Unknown race '+race);
   if(priority!==undefined&&(!Number.isFinite(priority)||priority<=0||priority>250))throw Error('Priority must be in (0, 250]');
-  // Dual-race units get both home builds. Monsters also get the four support builds.
-  const targets=race?[race]:hasRace(kind,'monster')?factions:unitRaces(kind);
+  // Dual-race units get both home builds. Neutral units are tried in every faction.
+  const home=unitRaces(kind);
+  const targets=race?[race]:home.length?home:factions;
   return targets.flatMap(race=>{
-    const allow={race,style:race==='monster'?'focus':'open',monsters:true,probe:kind,priority};
+    const allow={race,style:'open',neutrals:true,probe:kind,priority};
     return [allow,{...allow,skip:kind}];
   });
 }
@@ -144,7 +146,7 @@ export function summarize(rows){
     distribution:Array.from({length:EXPEDITION_TROPHIES+1},(_,wins)=>rows.filter(r=>r.trophies===wins).length),
     buyAffinity:sum(rows.map(r=>r.matchingBuys))/sum(rows.map(r=>r.actions.unit)),
     meanAffinity:mean(rows.map(row=>row.battles.at(-1).affinity)),
-    usedMonster:rows.filter(r=>Object.keys(r.purchases).some(k=>shopKinds.includes(k)&&hasRace(k,'monster'))).length,
+    usedNeutral:rows.filter(r=>Object.keys(r.purchases).some(k=>shopKinds.includes(k)&&!unitRaces(k).length)).length,
     fallback:sum(rows.map(r=>r.fallback)),actions:totals(rows,'actions'),purchases:totals(rows,'purchases'),tags:totals(rows,'tags'),
     rounds:mirrorRounds.map(round=>{
       const played=battles.filter(b=>b.round===round);
@@ -187,9 +189,9 @@ export function report(sample,rows,arms){
         copies:sum(bought.map(r=>r.purchases[p.probe])),medianFirstBuy:median(bought.map(r=>r.exposure.firstBuy)),
         allowed:summaries[id].clearRate,skipped:summaries[planId({...p,skip:p.probe})].clearRate,
         ...effect,limitedCoverage:bought.length<30||effect.gained+effect.lost<10});
-    }else if(p.style==='open'&&p.monsters){
+    }else if(p.style==='open'&&p.neutrals){
       const race=p.race;
-      contrasts[race+'-support']=paired(left,groups.get(race+'-open-no-monsters'));
+      contrasts[race+'-support']=paired(left,groups.get(race+'-open-no-neutrals'));
       contrasts[race+'-flexibility']=paired(left,groups.get(race+'-focus'));
       if(skip[race]&&groups.has(id+'-skip-'+skip[race])){
         contrasts[race+'-buy-'+skip[race]]=paired(left,groups.get(id+'-skip-'+skip[race]));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encounters,hasRace,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitKinds,unitOffer,units} from '../src/data.ts';
+import {encounters,hasRace,races,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitKinds,unitOffer,unitRaces,units} from '../src/data.ts';
 import {advance,canStartBattle,commitBattleWindow,newRun,RUN_SAVE_VERSION,simulateBattleWindow,startBattle} from '../src/engine.ts';
 import {EXPEDITION_MAX_ROUNDS,expeditionProgress} from '../src/expedition.ts';
 import {addTag,magicTags,tagCount,tagIds,teamTagGain} from '../src/magic-tags.ts';
@@ -158,7 +158,7 @@ test('low-grade demons use the new prices even in a previously frozen shop',t=>{
   const prices=Object.fromEntries(demons.map(kind=>[kind,unitOffer(kind).price]));
   assert.deepEqual(prices,{
     hellbat:2,hellhound:3,demonArcher:3,demonImp:2,tridentGuard:3,hammerPunisher:4,
-    hellSlime:3,succubusReaper:4,flailBearer:4,twinbladeLord:8,bloodMouth:3,flameGolem:3,
+    hellSlime:3,succubusReaper:4,flailBearer:4,twinbladeLord:8,bloodMouth:3,flameGolem:3,fleshImp:2,
   });
   assert.equal(unitOffer('werewolf').price,4);
 
@@ -552,7 +552,7 @@ test('unfreezing unlocks refresh and a freeze cannot carry across two shop openi
   assert.deepEqual(frozenShopSlots(run),[]);
 });
 
-test('buying a necromancer creates distinct units, and a bat grants a deterministic spell',()=>{
+test('buying a necromancer recruits exactly one unit, and a bat grants a deterministic spell',()=>{
   const run=newRun(144);
   run.shop.offers=[unitOffer('king'),unitOffer('bat')];
   const restored=JSON.parse(JSON.stringify(run));
@@ -561,10 +561,10 @@ test('buying a necromancer creates distinct units, and a bat grants a determinis
     assert.equal(buy(candidate,0),false);
     assert.equal(buy(candidate,1),true);
     assert.equal(candidate.gold,12);
-    assert.deepEqual(candidate.roster.map(unit=>unit.kind),['king','page','page','bat']);
-    assert.equal(new Set(candidate.roster.map(unit=>unit.id)).size,4);
+    assert.deepEqual(candidate.roster.map(unit=>unit.kind),['king','bat']);
+    assert.equal(new Set(candidate.roster.map(unit=>unit.id)).size,2);
     assert.equal(candidate.spells.length,1);
-    assert.equal(candidate.shop.board.filter(slot=>slot?.type==='unit').length,4);
+    assert.equal(candidate.shop.board.filter(slot=>slot?.type==='unit').length,2);
     assert.deepEqual(candidate.shop.board.filter(slot=>slot?.type==='spell'),[{...candidate.spells[0],type:'spell'}]);
     assert.ok(candidate.roster.every(unit=>unit.gainedAttack===0&&unit.gainedHealth===0));
     assert.equal(candidate.shop.paidSpins,0);
@@ -594,7 +594,7 @@ test('recruiting another orc grows each existing werewolf and earns gold',()=>{
   assert.deepEqual(unitStats(first),{attack:7,health:12});
   assert.deepEqual(unitStats(second),{attack:5,health:10});
   assert.deepEqual(run.roster.slice(2).map(unit=>[unit.kind,unit.gainedAttack,unit.gainedHealth]),
-    [['king',0,0],['page',0,0],['page',0,0],['orc',0,0]]);
+    [['king',0,0],['orc',0,0]]);
 });
 
 test('wheel spells can trigger werewolf recruitment rewards without awarding bear tags',()=>{
@@ -718,27 +718,27 @@ test('entering a new shop shows the existing team and a full wheel keeps all its
   assert.ok(buy(run,0));
   assert.ok(buy(run,1));
   assert.deepEqual(run.shop.board,previous);
-  assert.equal(run.roster.length,19);
+  assert.equal(run.roster.length,17);
   assert.deepEqual(run.spells.map(spell=>spell.kind),['surge']);
   assert.equal(run.shop.paidSpins,0);
   assert.equal(run.shop.lastSpin,null);
   assert.ok(startBattle(run));
-  assert.equal(run.battle.reserves[0].length,3);
+  assert.equal(run.battle.reserves[0].length,1);
 });
 
-test('a multi-unit purchase fills only the remaining vacancies without changing occupied slots',()=>{
+test('buying two guards fills only the remaining vacancy without changing occupied slots',()=>{
   const run=newRun(4);
-  for(let i=0;i<15;i++)recruit(run,'guard');
+  for(let i=0;i<15;i++)recruit(run,'soldier');
   run.phase='result';
   advance(run);
   const previous=run.shop.board.slice();
-  run.shop.offers=[unitOffer('king')];
+  run.shop.offers=[unitOffer('guard')];
   assert.ok(buy(run,0));
-  assert.equal(run.roster.length,18);
+  assert.equal(run.roster.length,17);
   assert.equal(run.shop.board.filter(Boolean).length,16);
   assert.ok(previous.every((slot,index)=>!slot||slot.id===run.shop.board[index].id));
-  assert.equal(run.shop.board.filter(slot=>slot?.kind==='king').length,1);
-  assert.equal(run.shop.board.filter(slot=>slot?.kind==='page').length,0);
+  assert.equal(run.shop.board.filter(slot=>slot?.kind==='guard').length,1);
+  assert.equal(run.roster.filter(unit=>unit.kind==='guard').length,2);
 });
 
 test('a shop save restores the current preview and the prior stop without rolling or spending',t=>{
@@ -824,9 +824,88 @@ test('the necromancer gains two gold for a sacrifice and the skeleton has no dea
   assert.equal(run.gold,21);
   assert.deepEqual(run.roster,[king]);
   assert.deepEqual([king.gainedAttack,king.gainedHealth],[3,3]);
-  assert.equal(unitEffectText('page'),'');
+  assert.equal(king.necromancerSacrifices,1);
+  assert.doesNotMatch(unitEffectText('page'),/死亡时/);
   assert.ok(roll.drawn.some(slot=>slot?.id===page.id));
   assert.ok(roll.settled.every(slot=>slot?.id!==page.id));
+});
+
+test('the three new units are offered at their grades and the former monster units have no race',t=>{
+  assert.deepEqual(Object.keys(races),['human','orc','undead','demon']);
+  assert.deepEqual(unitRaces('cursedSkull'),['undead']);
+  assert.deepEqual(unitRaces('fleshImp'),['demon']);
+  for(const kind of ['evilEye','slime','bat'])assert.deepEqual(unitRaces(kind),[]);
+  assert.deepEqual(['cursedSkull','evilEye','fleshImp'].map(unitGrade),[1,3,1]);
+  assert.equal(units.axeman.name,'监狱守卫');
+  const run=newRun(78);
+  run.stage=2;
+  run.shop.offers=[{...unitOffer('king'),kinds:['king','page','page']},unitOffer('evilEye')];
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  assert.deepEqual(loaded.shop.offers[0].kinds,['king']);
+  assert.ok(buy(loaded,0));
+  assert.ok(buy(loaded,1));
+  assert.deepEqual(loaded.roster.map(unit=>unit.kind),['king','evilEye']);
+  assert.ok(loaded.roster[1].personalName);
+});
+
+test('a cursed skull recruits a skeleton into an adjacent vacancy and has no spawn on a full wheel',()=>{
+  const {run,roster:[skull],roll}=sampleSpin(['cursedSkull'],[],()=>true);
+  const page=run.roster.find(unit=>unit.kind==='page');
+  assert.ok(page);
+  assert.equal(run.roster.length,2);
+  const origin=roll.drawn.findIndex(slot=>slot?.id===skull.id);
+  const destination=roll.settled.findIndex(slot=>slot?.id===page.id);
+  assert.ok(neighborSlots(origin).includes(destination));
+  assert.equal(roll.events.filter(event=>event.source===skull.id).length,1);
+  const full=sampleSpin(['cursedSkull',...Array(15).fill('guard')],[],()=>true);
+  assert.equal(full.run.roster.length,16);
+  assert.ok(full.roll.settled.every(Boolean));
+  assert.ok(!full.roll.events.some(event=>event.source===full.roster[0].id));
+});
+
+test('skeletons grow once each per spin when next to another skeleton',()=>{
+  const {roster,roll}=sampleSpin(['page','page','page'],[],(near,[one,two,three])=>
+    near(one,two)&&near(one,three)&&near(two,three));
+  assert.deepEqual(roster.map(unit=>[unit.gainedAttack,unit.gainedHealth]),[[1,1],[1,1],[1,1]]);
+  assert.equal(roll.events.length,3);
+  const mixed=sampleSpin(['page','bone'],[],(near,[page,archer])=>near(page,archer));
+  assert.equal(mixed.roster[0].gainedAttack,0);
+});
+
+test('the evil eye counts distinct adjacent races, including each of a dual-race unit',()=>{
+  const allAdjacent=(near,[eye,...others])=>others.every(unit=>near(eye,unit));
+  const mix=sampleSpin(['evilEye','guard','felSquire','slime'],[],allAdjacent);
+  const [eye]=mix.roster;
+  assert.deepEqual([eye.gainedAttack,eye.gainedHealth,mix.run.gold],[10,10,22]);
+  assert.equal(mix.roll.events.filter(event=>event.source===eye.id).length,1);
+  const duplicate=sampleSpin(['evilEye','guard','soldier','orc','slime'],[],allAdjacent);
+  assert.deepEqual([duplicate.roster[0].gainedAttack,duplicate.roster[0].gainedHealth,duplicate.run.gold],[0,0,19]);
+});
+
+test('a flesh imp gives back either a held or a purchased tag when it is equipped',()=>{
+  const run=newRun(1);
+  run.shop.offers=[unitOffer('fleshImp'),tagOffer('growth')];
+  assert.ok(buy(run,0,5));
+  const [imp]=run.roster;
+  const price=run.shop.offers[1].price;
+  const gold=run.gold;
+  assert.equal(buyAndApplyMagicTag(run,1,imp.id).copiedTag,'growth');
+  assert.equal(imp.tag,'growth');
+  assert.equal(run.gold,gold-price);
+  assert.equal(run.tagInventory.growth,1);
+  assert.deepEqual(applyMagicTag(run,imp.id,'growth'),{ok:false,reason:'alreadyApplied'});
+  assert.equal(run.tagInventory.growth,1);
+  addTag(run.tagInventory,'shield');
+  assert.equal(applyMagicTag(run,imp.id,'shield').copiedTag,'shield');
+  assert.equal(imp.tag,'shield');
+  assert.equal(run.tagInventory.shield,1);
+  addTag(run.tagInventory,'remove');
+  const removed=applyMagicTag(run,imp.id,'remove');
+  assert.ok(removed.ok&&removed.removed);
+  assert.equal(removed.copiedTag,undefined);
+  assert.equal(tagCount(run.tagInventory,'remove'),0);
 });
 
 test('greatsword copies keep permanent stats and join at checkout even after a reload',t=>{
@@ -862,15 +941,25 @@ test('greatsword copies keep permanent stats and join at checkout even after a r
   assert.equal(loaded.roster.filter(unit=>unit.id===copy.id).length,1);
 });
 
-test('a necromancer can destroy all eight adjacent skeletons in one spin and queue each copy',()=>{
+test('a necromancer earns increasing stats and two gold per sacrifice, including within one spin',t=>{
   const {run,roster:[king],roll}=sampleSpin(
     ['king',...Array(15).fill('greatswordSkeleton')],[],(_, [source], __, result)=>
       neighborSlots(result.drawn.findIndex(slot=>slot?.id===source.id)).length===8,
   );
-  assert.deepEqual([king.gainedAttack,king.gainedHealth],[24,24]);
+  assert.deepEqual([king.gainedAttack,king.gainedHealth],[52,52]);
+  assert.equal(run.gold,35);
+  assert.equal(king.necromancerSacrifices,8);
   assert.equal(run.pendingRecruits.length,8);
   assert.equal(roll.settled.filter(Boolean).length,8);
   assert.equal(roll.events.length,1);
+  assert.match(roll.events[0].text,/下次每名 \+11\/\+33/);
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  assert.equal(loaded.roster[0].necromancerSacrifices,8);
+  assert.match(unitEffectText('king',loaded.roster[0]),/\+11\/\+33，获得 2 金币/);
+  assert.ok(startBattle(loaded));
+  assert.equal(loaded.battle.units.find(unit=>unit.id===king.id).necromancerSacrifices,8);
 });
 
 test('a priest and the removal marker cannot create a greatsword skeleton copy',()=>{
@@ -947,7 +1036,7 @@ test('destruction triggers both the greatsword copy and the wearer’s team tag'
 test('armored skeleton destruction fills randomized empty slots and can chain multiple destructions',()=>{
   const {run,roster,roll}=sampleSpin(['king','armoredSkeleton'],[],(near,[king,armored])=>near(king,armored));
   const [king,armored]=roster;
-  const [death,chain]=roll.events;
+  const [death]=roll.events;
   const positions=death.after.board.flatMap((slot,index)=>slot?.kind==='page'?[index]:[]);
   assert.equal(positions.length,3);
   assert.ok(positions.every(index=>!roll.drawn[index]||roll.drawn[index].id===armored.id));
@@ -955,9 +1044,10 @@ test('armored skeleton destruction fills randomized empty slots and can chain mu
   assert.deepEqual(roll.drawnStats[king.id],{attack:3,health:12});
   assert.deepEqual(death.after.stats[king.id],{attack:6,health:15});
   assert.ok(death.buffed.includes(king.id));
-  assert.match(chain.text,/^连锁 · 亡灵法师/);
+  assert.ok(roll.events.slice(1).some(event=>event.source===king.id&&event.text.startsWith('连锁')));
   const chomped=positions.filter(index=>neighborSlots(roll.drawn.findIndex(slot=>slot?.id===king.id)).includes(index)).length;
-  assert.deepEqual(roll.settledStats[king.id],{attack:6+3*chomped,health:15+3*chomped});
+  const additional=4*chomped+chomped*(chomped-1)/2;
+  assert.deepEqual(roll.settledStats[king.id],{attack:6+additional,health:15+additional});
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,3-chomped);
   assert.equal(run.gold,21+2*chomped);
 });
@@ -990,7 +1080,7 @@ test('a surviving skeleton archer buffs itself once per allied undead destructio
     (near,[king,first,second,observer,ally])=>near(king,first)&&near(king,second)&&!near(king,observer)&&!near(king,ally));
   const [king,,,observer,ally,human]=roster;
   assert.deepEqual(run.roster,[king,observer,ally,human]);
-  assert.deepEqual([king.gainedAttack,observer.gainedAttack,ally.gainedAttack,human.gainedAttack],[6,8,0,0]);
+  assert.deepEqual([king.gainedAttack,observer.gainedAttack,ally.gainedAttack,human.gainedAttack],[7,8,0,0]);
 });
 
 test('warlock evolves all three adjacent orc tiers without awarding gold',()=>{
@@ -1020,19 +1110,18 @@ test('warlock evolves all three adjacent orc tiers without awarding gold',()=>{
   assert.equal(roll.settled.find(slot=>slot?.id===rider.id).kind,'felKnight');
 });
 
-test('the necromancer can chain into transformed fel undead, gets two gold for each, and spares other necromancers',()=>{
-  const {run,roster:[warlock,orc,armor,king,other,human],roll}=sampleSpin(
-    ['warlock','orc','armoredOrc','king','king','soldier'],[],(near,[source,light,heavy,necromancer,second])=>
-      near(source,light)&&near(source,heavy)&&near(necromancer,light)&&near(necromancer,heavy)&&
-      near(necromancer,second)&&!near(second,light)&&!near(second,heavy),
+test('the necromancer can chain into freshly transformed fel undead',()=>{
+  const {run,roster:[warlock,orc,armor,king,human],roll}=sampleSpin(
+    ['warlock','orc','armoredOrc','king','soldier'],[],(near,[source,light,heavy,necromancer])=>
+      near(source,light)&&near(source,heavy)&&near(necromancer,light)&&near(necromancer,heavy),
   );
   assert.equal(orc.kind,'felSquire');
   assert.equal(armor.kind,'felGuard');
-  assert.deepEqual(run.roster,[warlock,king,other,human]);
+  assert.deepEqual(run.roster,[warlock,king,human]);
   assert.equal(run.gold,23);
   assert.equal(tagCount(run.tagInventory),1);
-  assert.deepEqual([king.gainedAttack,king.gainedHealth],[9,9]);
-  assert.deepEqual([other.gainedAttack,human.gainedAttack],[3,3]);
+  assert.deepEqual([king.gainedAttack,king.gainedHealth],[10,10]);
+  assert.equal(human.gainedAttack,3);
   assert.match(roll.events.map(event=>event.text).join('\n'),/消灭邪能.*金币 \+4/);
 });
 
@@ -1055,7 +1144,7 @@ test('a fel knight consumes adjacent undead and returns copies at round end even
   assert.ok(roll.settled.every(slot=>slot?.id!==king.id&&slot?.id!==archer.id));
   assert.equal(roll.events.length,1);
   assert.match(roll.events[0].text,/邪能骑士 · [^ ·]+ · 消灭.*永久 \+14\/\+93/);
-  assert.match(roll.events[0].text,/2 名复制在回合结束时入队/);
+  assert.match(roll.events[0].text,/回合结束时召回 2 名亡灵/);
 
   const [kingCopy,archerCopy]=run.pendingRecruits;
   assert.equal(new Set([king.id,archer.id,kingCopy.id,archerCopy.id]).size,4);
@@ -1095,7 +1184,7 @@ test('a fel knight and a greatsword skeleton copy the same victim on different t
 });
 
 test('fel knights return the three highest-health victims across multiple spins',t=>{
-  const {run,roster:[knight,...firstVictims],roll}=sampleSpin(['felKnight','page','page','page','page'],[],
+  const {run,roster:[knight,...firstVictims],roll}=sampleSpin(['felKnight','bone','bone','bone','bone'],[],
     (near,[source,...victims])=>victims.every(unit=>near(source,unit)),
     ([,...victims])=>victims.forEach((unit,index)=>{
       unit.gainedHealth=index*10;
@@ -1105,10 +1194,10 @@ test('fel knights return the three highest-health victims across multiple spins'
     .map(unit=>unit.gainedHealth).sort((a,b)=>b-a);
   assert.deepEqual(run.roster,[knight]);
   assert.deepEqual(returningHealth(run),[30,20,10]);
-  assert.match(roll.events[0].text,/3 名复制在回合结束时入队/);
+  assert.match(roll.events[0].text,/回合结束时召回 3 名亡灵/);
 
   const nextVictims=Array.from({length:12},(_,index)=>{
-    const unit=recruit(run,'page');
+    const unit=recruit(run,'bone');
     unit.gainedHealth=100+index;
     return unit;
   });
@@ -1132,10 +1221,19 @@ test('fel knights return the three highest-health victims across multiple spins'
 });
 
 test('a shared target is destroyed by the first necromancer in display order exactly once',()=>{
-  const {run,roster,roll}=sampleSpin(['king','king','page'],[],(near,[left,right,page])=>near(left,page)&&near(right,page));
+  const {run,roster,roll}=sampleSpin(['king','king','page'],[],(near,[left,right,page])=>
+    near(left,page)&&near(right,page)&&!near(left,right));
   const first=roll.drawn.find(slot=>slot?.kind==='king');
   assert.equal(roster.find(unit=>unit.id===first.id).gainedAttack,3);
   assert.equal(roster.filter(unit=>unit.kind==='king'&&unit.gainedAttack===0).length,1);
+  assert.equal(run.gold,21);
+  assert.equal(roll.events.length,1);
+});
+
+test('one necromancer can sacrifice another adjacent necromancer',()=>{
+  const {run,roll}=sampleSpin(['king','king'],[],(near,[left,right])=>near(left,right));
+  assert.equal(run.roster.length,1);
+  assert.equal(run.roster[0].necromancerSacrifices,1);
   assert.equal(run.gold,21);
   assert.equal(roll.events.length,1);
 });
@@ -1259,7 +1357,7 @@ test('unit descriptions use at most four lines and distinguish spin and event tr
     assert.doesNotMatch(text,/【激活|商店死亡效果|阵亡时/,kind);
     if(kind!=='orcRider')assert.doesNotMatch(text,/永久/,kind);
   }
-  for(const kind of ['guard','bat','king'])assert.match(unitEffectText(kind),/^购买本单位时/);
+  for(const kind of ['guard','bat'])assert.match(unitEffectText(kind),/^购买本单位时/);
   for(const kind of ['templar','felGuard','felSquire','armoredSkeleton','tauren','hammerPunisher']){
     assert.match(unitEffectText(kind),/^死亡时，[^\n]+。$/);
   }

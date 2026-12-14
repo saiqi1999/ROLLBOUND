@@ -17,7 +17,7 @@ const names={
   hellbat:'Hellbat',hellhound:'Hellhound',demonArcher:'Demon_B',demonImp:'Demon_A',
   tridentGuard:'Demon_C',hammerPunisher:'Demon_D',hellSlime:'Lava Slime',
   succubusReaper:'Demoness_A',flailBearer:'Demoness_B',twinbladeLord:'Demon_E',bloodMouth:'Blood Monster_B',
-  tauren:'Minotaur',
+  tauren:'Minotaur',cursedSkull:'Ghostfire',evilEye:'Eyeball Monster',fleshImp:'Blood Monster_A',
 };
 const felUnits=new Set(['warlock','felSquire','felGuard','felKnight']);
 const warlockRobe=new Map([
@@ -112,7 +112,7 @@ function headRow(sheet,frameWidth){
 
 for(const [order,[id,name]] of Object.entries(names).entries()){
   manifest[id]={};
-  const flying=id==='bat'||id==='hellbat'||id==='bloodMouth';
+  const flying=id==='bat'||id==='hellbat'||id==='bloodMouth'||id==='cursedSkull';
   const idle=flying?'Flying':'Idle';
   const walk=flying?'Flying':['lancer','templar'].includes(id)?'Walk01':'Walk';
   const attack=id==='warlock'?'Attack02':['medic','bone'].includes(id)?'Attack':'Attack01';

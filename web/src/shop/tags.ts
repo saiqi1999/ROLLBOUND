@@ -1,11 +1,11 @@
 import {SLIME_REMOVAL_GAIN,type Offer} from '../data.ts';
 import type {Run} from '../engine.ts';
-import {GROWTH_TAG_GAIN,MIDAS_GOLD_GAIN,isRemovalTag,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
+import {GROWTH_TAG_GAIN,MIDAS_GOLD_GAIN,addTag,isRemovalTag,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {grantGrowth} from './model.ts';
 import {detachShopUnit,resolveShopEvolutions,rewardHellSlimeRemoval} from './rules.ts';
 
 type TagActionResult =
-  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;goldGained?:number}
+  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;goldGained?:number;copiedTag?:AppliedTag}
   | {ok:false;reason:'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
 
 function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag'}>):TagActionResult{
@@ -26,6 +26,10 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   const previous=unit.tag;
   if(!isRemovalTag(tag)){
     unit.tag=tag;
+    if(unit.kind==='fleshImp'){
+      addTag(run.tagInventory,tag);
+      return {ok:true,unitId,previous,removed:false,copiedTag:tag};
+    }
     return {ok:true,unitId,previous,removed:false};
   }
 

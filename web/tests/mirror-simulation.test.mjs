@@ -4,7 +4,7 @@ import {BATTLE_RULESET} from '../src/battle/model.ts';
 import {MIRROR_BATCH_ID} from '../src/shadow-selection.ts';
 import {mirrorRounds} from '../src/mirror-lineups.ts';
 import {newRun} from '../src/engine.ts';
-import {tagOffer,unitOffer} from '../src/data.ts';
+import {shopKinds,tagOffer,unitOffer,unitRaces} from '../src/data.ts';
 import {buy} from '../src/shop/rules.ts';
 import {appendBundle,digest,validateSample} from '../scripts/mirror-sample.mjs';
 import {playShop,basePriority,estimatePriority} from '../scripts/shop-policy.mjs';
@@ -46,7 +46,9 @@ test('all strategy arms face the same schedule and finish at seven wins or three
     assert.ok(row.cleared?row.trophies===7:row.battles.length-row.trophies===3);
     assert.ok(row.battles.every(b=>b.roster.length&&b.steps.every(a=>a.after>=0)));
     if(p.skip)assert.equal(row.purchases[p.skip],undefined);
-    if(!p.monsters&&p.style==='open')assert.ok(!row.purchases.bat&&!row.purchases.slime);
+    if(!p.neutrals&&p.style==='open'){
+      assert.ok(shopKinds.filter(kind=>!unitRaces(kind).length).every(kind=>!row.purchases[kind]));
+    }
   }
   assert.equal(digest(pool),original);
 });
@@ -108,7 +110,9 @@ test('new store units have a generic price and stat heuristic, and dual races ge
   assert.ok(estimatePriority({atk:6,hp:10},3,1)>estimatePriority({atk:3,hp:10},3,1));
   assert.equal(basePriority('guard','unconfigured'),estimatePriority({atk:2,hp:12},2,1));
   assert.deepEqual(unitPlans('felSquire').map(p=>p.race),['orc','orc','undead','undead']);
-  assert.equal(unitPlans('slime').length,10);
+  assert.equal(unitPlans('slime').length,8);
+  assert.deepEqual(unitPlans('evilEye').map(p=>p.race),
+    ['human','human','orc','orc','undead','undead','demon','demon']);
   assert.throws(()=>unitPlans('unknown'),/Unknown shop/);
   assert.throws(()=>unitPlans('guard',{priority:NaN}),/Priority/);
 });

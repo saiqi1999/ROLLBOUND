@@ -2,11 +2,12 @@ import {scaledHealth,statGain} from '../health.ts';
 import {
   ARMORED_ORC_EVOLUTION_ATTACK,ARMORED_ORC_NEIGHBOR_GAIN,
   BLOOD_MOUTH_PACT_COUNT,BONE_ATTACK_GAIN,DEMON_ARCHER_SPELL_ATTACK,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
-  FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,
-  HELLHOUND_PACT_COUNT,NECROMANCER_GAIN,NECROMANCER_GOLD,
+  EVIL_EYE_GAIN,EVIL_EYE_GOLD,EVIL_EYE_RACE_COUNT,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,
+  GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,HELLHOUND_PACT_COUNT,NECROMANCER_GOLD,
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
-  shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,unitGrade,unitOffer,units,wizardEntryGain,
+  SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,
+  unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
@@ -392,10 +393,10 @@ function writeSpinSlot(spin:Spin,index:number,slot:ShopSlot){
   queueSpinLinks(spin,index);
 }
 
-function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0){
+function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0,position?:number){
   const unit=recruitForShop(spin.run,kind,attack,health);
   spin.units.set(unit.id,unit);
-  const open=randomOpenSlot(spin.board,spin.random);
+  const open=position??randomOpenSlot(spin.board,spin.random);
   if(open!==undefined){
     writeSpinSlot(spin,open,unitSlot(unit));
     spin.joined.add(unit.id);
@@ -596,27 +597,30 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
   const targets=positions.flatMap(position=>{
     const slot=board[position];
     const victim=slot?.type==='unit'?spin.units.get(slot.id):undefined;
-    if(!victim||!hasRace(victim.kind,'undead')||(necromancer&&victim.kind==='king'))return [];
+    if(!victim||!hasRace(victim.kind,'undead'))return [];
     // Death effects can raise other targets' stats or place recruits during the sweep.
-    const {attack,health}=necromancer?{attack:NECROMANCER_GAIN,health:NECROMANCER_GAIN}:unitStats(victim);
-    return [{position,id:victim.id,attack,health}];
+    return [{position,id:victim.id,stats:unitStats(victim)}];
   });
   if(!targets.length)return;
   const removed:string[]=[],names:string[]=[],rewards:string[]=[];
   const buffed=[source.id];
   let archerTriggers=0,cornerArchers=0,attackGain=0,healthGain=0;
-  for(const {position,id,attack,health} of targets){
+  for(const {position,id,stats} of targets){
     const victim=detachShopUnit(run,id);
     if(!victim)continue;
     spin.units.delete(victim.id);
     writeSpinSlot(spin,position,null);
     removed.push(victim.id);
     names.push(name(victim));
+    const gain=necromancerKillGain(source.necromancerSacrifices);
+    const {attack,health}=necromancer?{attack:gain,health:gain}:stats;
     grantGrowth(source,{attack,health});
     attackGain+=attack;
     healthGain+=health;
-    if(necromancer)run.gold+=NECROMANCER_GOLD;
-    else run.pendingRecruits.push({...victim,id:nextUnitId(run),atRoundEnd:true});
+    if(necromancer){
+      source.necromancerSacrifices=(source.necromancerSacrifices??0)+1;
+      run.gold+=NECROMANCER_GOLD;
+    }else run.pendingRecruits.push({...victim,id:nextUnitId(run),atRoundEnd:true});
     if(victim.kind==='greatswordSkeleton'){
       const copies=takeCornerActivation(spin,victim,position)?2:1;
       for(let count=0;count<copies;count++){
@@ -644,9 +648,11 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
   }
   if(!removed.length)return;
   const survivingBuffs=buffed.filter(id=>spin.units.has(id));
+  const nextGain=necromancerKillGain(source.necromancerSacrifices);
   const details=[
     '消灭'+names.join('、'),'永久 '+statGain(attackGain,healthGain),
-    necromancer?'金币 +'+removed.length*NECROMANCER_GOLD:'本回合 '+limitFelKnightReturns(run)+' 名复制在回合结束时入队',
+    necromancer?'金币 +'+removed.length*NECROMANCER_GOLD:'回合结束时召回 '+limitFelKnightReturns(run)+' 名亡灵',
+    ...(necromancer?['下次每名 '+statGain(nextGain,nextGain)]:[]),
     ...rewards,
     ...(archerTriggers?['骷髅弓箭手触发 '+archerTriggers+' 次，各次自身永久 +'+BONE_ATTACK_GAIN+' 攻击']:[]),
     ...(cornerArchers?['角落额外触发 '+cornerArchers+' 次']:[]),
@@ -666,6 +672,30 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
     if(changed.length)announce(text,targets,changed);
   };
   switch(source.kind){
+    case 'cursedSkull':{
+      const open=positions.filter(position=>board[position]===null);
+      if(!open.length||!takeLinkActivation(spin,source,'cursedSkull',extra))break;
+      const recruit=addSpinUnit(spin,'page',0,0,pick(open,spin.random));
+      announce('招募 '+name(recruit)+'，放入相邻空格。',[recruit]);
+      break;
+    }
+    case 'page':{
+      const skeletons=neighbors.filter(unit=>unit.kind==='page');
+      const gain=SKELETON_NEIGHBOR_GAIN;
+      if(skeletons.length&&grantLinkGrowth(spin,source,'page',{attack:gain,health:gain},extra)){
+        announce('相邻有其他骷髅兵，永久 '+statGain(gain,gain)+'。',skeletons,[source]);
+      }
+      break;
+    }
+    case 'evilEye':{
+      const types=new Set(neighbors.flatMap(unit=>unitRaces(unit.kind)));
+      if(types.size<EVIL_EYE_RACE_COUNT||
+        !grantLinkGrowth(spin,source,'evilEye',{attack:EVIL_EYE_GAIN,health:EVIL_EYE_GAIN},extra))break;
+      run.gold+=EVIL_EYE_GOLD;
+      announce('相邻有 '+types.size+' 个种族，永久 '+statGain(EVIL_EYE_GAIN,EVIL_EYE_GAIN)+
+        '，金币 +'+EVIL_EYE_GOLD+'。',neighbors,[source]);
+      break;
+    }
     case 'king':
     case 'felKnight':
       resolveUndeadDestruction(spin,source,positions,prefix);

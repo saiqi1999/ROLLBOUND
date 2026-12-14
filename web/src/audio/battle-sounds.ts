@@ -24,6 +24,7 @@ const unitMaterials:Record<Kind,Material>={
   felSquire:'armor',felGuard:'armor',felKnight:'armor',hellbat:'flesh',hellhound:'flesh',
   demonArcher:'flesh',demonImp:'flesh',tridentGuard:'flesh',hammerPunisher:'armor',hellSlime:'gel',
   succubusReaper:'flesh',flailBearer:'flesh',twinbladeLord:'flesh',bloodMouth:'flesh',flameGolem:'stone',
+  cursedSkull:'bone',evilEye:'flesh',fleshImp:'flesh',
 };
 
 const releases:Partial<Record<Kind,EffectSound>>={

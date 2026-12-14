@@ -122,6 +122,10 @@
   --hand-fold: 1;
   --hand-info-visibility: hidden;
 }
+#app[data-hand-aiming] .shop,
+.shop[data-hand-collapsed] {
+  --hand-reopen-display: block;
+}
 
 .reel-panel {
   position: relative;
@@ -390,6 +394,23 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   place-items: center;
   color: #f2dbb6;
 }
+.hand-reopen,
+.hand-reopen:hover:not(:disabled),
+.hand-reopen:active:not(:disabled) {
+  position: absolute;
+  z-index: 5;
+  inset: auto var(--fan-end) 0 0;
+  height: calc(var(--dock-height) + max(0px, var(--hand-peek)));
+  min-height: 0;
+  display: var(--hand-reopen-display, none);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+}
+#app.hand-dragging .hand-reopen,
+.shop:has(#reels[aria-busy='true']) .hand-reopen,
+.shop:not(:has(#shop-hand .hand-card)) .hand-reopen { display: none; }
 
 .shop-purse {
   --purse-unit-size: clamp(12px, 1.9vw, 29px);
@@ -557,8 +578,6 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-outgoing { position: absolute; inset: 0; pointer-events: none; }
 .hand-outgoing > .hand-card { position: absolute; }
 .hand-outgoing :is(.hand-face, .hand-info) { pointer-events: none; }
-#app:not(.hand-dragging) .shop[data-hand-collapsed] #shop-hand .hand-card { pointer-events: auto; }
-.shop[data-hand-collapsed] #shop-hand .hand-face:disabled,
 #app.hand-dragging .hand-tray .hand-face { pointer-events: none; }
 .hand-card:is(:hover, :focus-within, :has(.hand-face[aria-pressed='true'])) { z-index: 1; }
 .hand-card::before {
