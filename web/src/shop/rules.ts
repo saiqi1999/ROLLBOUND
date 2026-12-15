@@ -6,7 +6,7 @@ import {
   GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,HELLHOUND_PACT_COUNT,NECROMANCER_GOLD,
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
-  SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellOffer,spells,tagOffer,
+  SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellbladeGain,spellOffer,spells,tagOffer,
   unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
@@ -782,6 +782,16 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       const gain=wizardEntryGain(run.spellCasts);
       for(const unit of neighbors)grantGrowth(unit,{attack:gain,health:gain});
       announce('相邻友方永久 '+statGain(gain,gain)+'。',neighbors,neighbors);
+      break;
+    }
+    case 'spellblade':{
+      if(!takeLinkActivation(spin,source,'spellblade',extra))break;
+      const humans=neighbors.filter(human);
+      const gain=spellbladeGain(source.spellbladeActivations);
+      for(const unit of humans)grantGrowth(unit,{attack:gain,health:gain});
+      source.spellbladeActivations=(source.spellbladeActivations??0)+1;
+      const applied=humans.length?'相邻人类永久 '+statGain(gain,gain)+'。':'没有相邻人类。';
+      announce(applied+'下次强化 '+statGain(gain+1,gain+1)+'。',humans,humans);
       break;
     }
   }

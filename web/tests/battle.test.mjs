@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {encounters,hasRace,races,shopKinds,spellOffer,spells,tagOffer,unitEffectText,unitGrade,unitKinds,unitOffer,unitRaces,units} from '../src/data.ts';
 import {advance,canStartBattle,commitBattleWindow,newRun,RUN_SAVE_VERSION,simulateBattleWindow,startBattle} from '../src/engine.ts';
 import {EXPEDITION_MAX_ROUNDS,expeditionProgress} from '../src/expedition.ts';
-import {addTag,magicTags,tagCount,tagIds,teamTagGain} from '../src/magic-tags.ts';
+import {MIDAS_GOLD_GAIN,addTag,magicTags,tagCount,tagIds,teamTagGain} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {loadRun,saveRun} from '../src/save.ts';
 import {buy,frozenShopSlots,hasShopAction,recruit,refreshShop,resolveSpin,shopOffers,spinCost,toggleShopFreeze} from '../src/shop/rules.ts';
@@ -436,7 +436,7 @@ test('a corner Orc can take a second promotion when its armored attack also meet
   assert.ok(roll.events.some(event=>event.text.startsWith('角落')&&event.focus.includes(orc.id)));
 });
 
-test('a Flame Golem creates half the stats of the strongest adjacent unit',()=>{
+test('a Flame Golem gains 20 percent of the strongest adjacent unit’s stats, rounded up',()=>{
   const {run,roster:[golem,guard,bear,wolf],roll}=sampleSpin(['flameGolem','guard','werebear','werewolf'],[],
     (near,[source,highest,attacker,distant],_,result)=>{
       const slot=unit=>result.drawn.findIndex(entry=>entry?.id===unit.id);
@@ -454,20 +454,20 @@ test('a Flame Golem creates half the stats of the strongest adjacent unit',()=>{
   assert.equal(unitOffer(golem.kind).price,3);
   assert.equal(unitOffer(golem.kind).title,'熔岩傀儡');
   assert.deepEqual(roll.events.map(event=>event.focus),[[golem.id,guard.id]]);
-  assert.deepEqual(unitStats(golem),{attack:12,health:23});
+  assert.deepEqual(unitStats(golem),{attack:7,health:14});
   assert.equal(golem.startingArmor,0);
   assert.deepEqual(unitStats(guard),{attack:17,health:32,tag:'shield'});
   assert.equal(unitStats(bear).attack,30);
   assert.equal(unitStats(wolf).attack,93);
   assert.ok(startBattle(run));
-  assert.equal(run.battle.units.find(unit=>unit.id===golem.id).hp,69);
+  assert.equal(run.battle.units.find(unit=>unit.id===golem.id).hp,42);
 });
 
 test('adjacent Flame Golems cannot use each other as a source of stats',()=>{
   const {roster:[first,second,guard],roll}=sampleSpin(['flameGolem','flameGolem','guard'],[],
     (near,[first,second,guard])=>near(first,second)&&near(first,guard)&&!near(second,guard),
     ([,second])=>Object.assign(second,{gainedAttack:90,gainedHealth:90}));
-  assert.deepEqual(unitStats(first),{attack:4,health:13});
+  assert.deepEqual(unitStats(first),{attack:4,health:10});
   assert.deepEqual(unitStats(second),{attack:93,health:97});
   assert.deepEqual(roll.events.map(event=>event.focus),[[first.id,guard.id]]);
 });
@@ -481,7 +481,7 @@ test('a wheel change can recheck a Flame Golem without granting stats twice in t
   assert.equal(roll.events.filter(event=>event.buffed?.includes(golem.id)).length,1);
   assert.deepEqual(roll.events[0].focus,[golem.id,guard.id]);
   assert.ok(roll.events.some(event=>event.focus.includes(king.id)));
-  assert.deepEqual(unitStats(golem),{attack:4,health:13});
+  assert.deepEqual(unitStats(golem),{attack:4,health:10});
 });
 
 test('paid spins cost 1, 1, 2, 2, 3, 3 with no counter change on refresh or rejection',()=>{
@@ -884,13 +884,14 @@ test('the evil eye counts distinct adjacent races, including each of a dual-race
   assert.deepEqual([duplicate.roster[0].gainedAttack,duplicate.roster[0].gainedHealth,duplicate.run.gold],[0,0,19]);
 });
 
-test('a flesh imp gives back either a held or a purchased tag when it is equipped',()=>{
+test('a flesh imp’s tag copy limit survives reloading until the next shop round',t=>{
   const run=newRun(1);
   run.shop.offers=[unitOffer('fleshImp'),tagOffer('growth')];
   assert.ok(buy(run,0,5));
   const [imp]=run.roster;
   const price=run.shop.offers[1].price;
   const gold=run.gold;
+  assert.deepEqual(applyMagicTag(run,imp.id,'growth'),{ok:false,reason:'outOfStock'});
   assert.equal(buyAndApplyMagicTag(run,1,imp.id).copiedTag,'growth');
   assert.equal(imp.tag,'growth');
   assert.equal(run.gold,gold-price);
@@ -898,14 +899,48 @@ test('a flesh imp gives back either a held or a purchased tag when it is equippe
   assert.deepEqual(applyMagicTag(run,imp.id,'growth'),{ok:false,reason:'alreadyApplied'});
   assert.equal(run.tagInventory.growth,1);
   addTag(run.tagInventory,'shield');
-  assert.equal(applyMagicTag(run,imp.id,'shield').copiedTag,'shield');
+  assert.equal(applyMagicTag(run,imp.id,'shield').copiedTag,undefined);
   assert.equal(imp.tag,'shield');
-  assert.equal(run.tagInventory.shield,1);
-  addTag(run.tagInventory,'remove');
-  const removed=applyMagicTag(run,imp.id,'remove');
-  assert.ok(removed.ok&&removed.removed);
-  assert.equal(removed.copiedTag,undefined);
-  assert.equal(tagCount(run.tagInventory,'remove'),0);
+  assert.equal(tagCount(run.tagInventory,'shield'),0);
+
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  assert.ok(resolveSpin(loaded));
+  assert.equal(applyMagicTag(loaded,imp.id,'growth').copiedTag,undefined);
+  assert.equal(tagCount(loaded.tagInventory,'growth'),0);
+  assert.ok(startBattle(loaded));
+  loaded.phase='result';
+  loaded.results.push('胜利');
+  advance(loaded);
+  addTag(loaded.tagInventory,'shield');
+  assert.equal(applyMagicTag(loaded,imp.id,'shield').copiedTag,'shield');
+  assert.equal(tagCount(loaded.tagInventory,'shield'),1);
+});
+
+test('a fresh flesh imp copies removal and Midas tags while their effects still remove it',()=>{
+  for(const tag of ['remove','midas']){
+    const run=newRun(1);
+    const alreadyUsed=recruit(run,'fleshImp');
+    addTag(run.tagInventory,'growth');
+    assert.equal(applyMagicTag(run,alreadyUsed.id,'growth').copiedTag,'growth');
+    const offer=tagOffer(tag);
+    run.shop.offers=[unitOffer('fleshImp'),offer];
+    assert.ok(buy(run,0,5));
+    const imp=run.roster.at(-1);
+    const gold=run.gold;
+    if(tag==='remove')addTag(run.tagInventory,tag);
+    const result=tag==='remove'?applyMagicTag(run,imp.id,tag):buyAndApplyMagicTag(run,1,imp.id);
+    assert.ok(result.ok&&result.removed);
+    assert.equal(result.copiedTag,tag);
+    assert.equal(tagCount(run.tagInventory,tag),1);
+    assert.equal(run.gold,tag==='midas'?gold-offer.price+MIDAS_GOLD_GAIN:gold);
+    assert.equal(run.roster.includes(imp),false);
+    assert.equal(run.shop.board.some(slot=>slot?.id===imp.id),false);
+    assert.equal(applyMagicTag(run,alreadyUsed.id,tag).copiedTag,undefined);
+    assert.equal(tagCount(run.tagInventory,tag),0);
+    assert.equal(run.roster.includes(alreadyUsed),false);
+  }
 });
 
 test('greatsword copies keep permanent stats and join at checkout even after a reload',t=>{
@@ -1350,6 +1385,47 @@ test('the wizard shows the current bonus in both the shop and battle',()=>{
   assert.equal(unitEffectText('wizard',{spellCasts:9,inBattle:true}),'激活时，使相邻单位 +10/+30。');
 });
 
+test('a four-star spellblade buffs adjacent humans and preserves its next bonus after reload and into battle',t=>{
+  assert.equal(unitGrade('spellblade'),4);
+  assert.ok(shopKinds.includes('spellblade')&&hasRace('spellblade','human'));
+  const {run,roster:[blade,first,second,demon,distant],roll}=sampleSpin(
+    ['spellblade','guard','guard','demonImp','guard'],[],
+    (near,[source,first,second,demon,distant])=>near(source,first)&&near(source,second)&&near(source,demon)&&!near(source,distant),
+  );
+  assert.deepEqual([blade,first,second,demon,distant].map(unit=>unit.gainedHealth),[0,1,1,0,0]);
+  assert.deepEqual(roll.events[0].buffed.sort(),[first.id,second.id].sort());
+  assert.equal(blade.spellbladeActivations,1);
+  mockStorage(t);
+  assert.ok(saveRun(run));
+  const loaded=loadRun();
+  const source=loaded.roster[0];
+  assert.match(unitEffectText(source.kind,source),/\+2\/\+6/);
+  const next=resolveSpin(loaded);
+  const positions=neighborSlots(next.drawn.findIndex(slot=>slot?.id===source.id));
+  const buffed=positions.flatMap(index=>next.drawn[index]?.kind==='guard'?[next.drawn[index].id]:[]);
+  for(const [index,unit] of loaded.roster.entries()){
+    const gain=buffed.includes(unit.id)?2:0;
+    assert.equal(unit.gainedAttack,run.roster[index].gainedAttack+gain);
+    assert.equal(unit.gainedHealth,run.roster[index].gainedHealth+gain);
+  }
+  assert.equal(source.spellbladeActivations,2);
+  assert.ok(startBattle(loaded));
+  const fighter=loaded.battle.units.find(unit=>unit.id===source.id);
+  assert.match(unitEffectText(fighter.kind,{...fighter,inBattle:true}),/\+3\/\+9/);
+});
+
+test('a corner spellblade improves after both activations and skips incidental rechecks',()=>{
+  const run=newRun(1306);
+  const [blade,king,page,guard]=['spellblade','king','page','guard'].map(kind=>recruit(run,kind));
+  blade.tag='corner';
+  const roll=resolveSpin(run);
+  assert.ok(roll.settled.every(slot=>slot?.id!==page.id));
+  assert.deepEqual(roll.events.map(event=>event.source),[blade.id,blade.id,king.id]);
+  assert.match(roll.events[1].text,/^角落/);
+  assert.equal(guard.gainedHealth,3);
+  assert.equal(blade.spellbladeActivations,2);
+});
+
 test('unit descriptions use at most four lines and distinguish spin and event triggers',()=>{
   for(const kind of unitKinds){
     const text=unitEffectText(kind);
@@ -1364,7 +1440,7 @@ test('unit descriptions use at most four lines and distinguish spin and event tr
   assert.equal(unitEffectText('templar'),'死亡时，使其他人类获得 +8/+24。');
   assert.equal(unitEffectText('medic'),'激活时，触发相邻单位的死亡效果。');
   for(const kind of ['king','felKnight'])assert.doesNotMatch(unitEffectText(kind),/触发.*死亡效果/);
-  assert.equal(unitEffectText('flameGolem'),'激活时，获得相邻最强友方 50% 的攻血。');
+  assert.equal(unitEffectText('flameGolem'),'激活时，获得相邻最强友方 20% 的攻血。');
 });
 
 test('summoning circle places a boosted human who can trigger links in the same roll',()=>{

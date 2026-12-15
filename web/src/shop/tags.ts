@@ -5,7 +5,7 @@ import {grantGrowth} from './model.ts';
 import {detachShopUnit,resolveShopEvolutions,rewardHellSlimeRemoval} from './rules.ts';
 
 type TagActionResult =
-  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;goldGained?:number;copiedTag?:AppliedTag}
+  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;goldGained?:number;copiedTag?:TagId}
   | {ok:false;reason:'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
 
 function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag'}>):TagActionResult{
@@ -23,14 +23,16 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   }else if(stock===1)delete run.tagInventory[tag];
   else run.tagInventory[tag]=stock-1;
 
-  const previous=unit.tag;
-  if(!isRemovalTag(tag)){
+  const removed=isRemovalTag(tag);
+  const result:Extract<TagActionResult,{ok:true}>={ok:true,unitId,previous:unit.tag,removed};
+  if(unit.kind==='fleshImp'&&unit.fleshImpTagCopyStage!==run.stage){
+    unit.fleshImpTagCopyStage=run.stage;
+    addTag(run.tagInventory,tag);
+    result.copiedTag=tag;
+  }
+  if(!removed){
     unit.tag=tag;
-    if(unit.kind==='fleshImp'){
-      addTag(run.tagInventory,tag);
-      return {ok:true,unitId,previous,removed:false,copiedTag:tag};
-    }
-    return {ok:true,unitId,previous,removed:false};
+    return result;
   }
 
   detachShopUnit(run,unitId);
@@ -43,9 +45,9 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   if(unit.kind==='hellSlime')rewardHellSlimeRemoval(run);
   if(tag==='midas'){
     run.gold+=MIDAS_GOLD_GAIN;
-    return {ok:true,unitId,previous,removed:true,goldGained:MIDAS_GOLD_GAIN};
+    result.goldGained=MIDAS_GOLD_GAIN;
   }
-  return {ok:true,unitId,previous,removed:true};
+  return result;
 }
 
 export function applyMagicTag(run:Run,unitId:string,tag:TagId):TagActionResult{

@@ -33,7 +33,7 @@ export function estimatePriority({atk,hp},price,grade){
 export const basePriority=(kind,race)=>priorities[race]?.[kind]??
   estimatePriority(units[kind],unitOffer(kind).price,unitGrade(kind));
 const preferred=[5,6,9,10,1,2,4,7,8,11,13,14,0,3,12,15];
-const centers=new Set(['king','felKnight','wizard','medic','eliteOrc','warlock','flailBearer','succubusReaper','flameGolem','evilEye']);
+const centers=new Set(['king','felKnight','wizard','spellblade','medic','eliteOrc','warlock','flailBearer','succubusReaper','flameGolem','evilEye']);
 const death=new Set(['templar','felSquire','felGuard','hammerPunisher']);
 const power=({attack,health})=>Math.sqrt(attack*health);
 
@@ -178,7 +178,7 @@ function spinValue(run,c){
   const price=spinCost(run.shop.paidSpins);
   if(run.shop.paidSpins>=18||!canSpin(run))return 0;
   const casts=run.spells.length>0;
-  const engine=k.wizard||k.flailBearer||k.bloodMouth||k.flameGolem||k.hellhound&&n<15||
+  const engine=k.wizard||k.spellblade||k.flailBearer||k.bloodMouth||k.flameGolem||k.hellhound&&n<15||
     k.armoredOrc||k.eliteOrc&&k.warlock||k.king&&affinity>k.king||k.felKnight&&affinity>1||
     k.swordsman&&affinity>=10||k.medic&&run.roster.some(u=>death.has(u.kind)||u.tag==='team');
   const minor=unscored.some(kind=>k[kind])||k.archer||k.soldier||k.lancer&&n<16||run.pendingRecruits.some(u=>!u.atRoundEnd);

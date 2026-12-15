@@ -3,7 +3,9 @@ import {scaledHealth,statGain} from './health.ts';
 
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', demon:'恶魔'} as const;
 type Race = keyof typeof races;
-export type UnitEffectContext = {spellCasts?:number;necromancerSacrifices?:number;inBattle?:boolean};
+export type UnitEffectContext = {
+  spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
+};
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
@@ -29,7 +31,7 @@ export const GREATSWORD_COPY_GAIN=8;
 export const WEREWOLF_RECRUIT_GAIN=2;
 export const WEREWOLF_RECRUIT_GOLD=1;
 export const WEREBEAR_PURCHASE_MAX_GRADE=2;
-export const FLAME_GOLEM_STAT_PERCENT=50;
+export const FLAME_GOLEM_STAT_PERCENT=20;
 export const DEMON_PACT_INITIAL_STRENGTH=1;
 export const DEMON_PACT_GAIN=2;
 export const DEMON_ARCHER_SPELL_ATTACK=2;
@@ -41,6 +43,7 @@ export const BLOOD_MOUTH_PACT_COUNT=2;
 export const DEMON_IMP_ROUND_END_GOLD=2;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 export const necromancerKillGain=(sacrifices=0)=>NECROMANCER_GAIN+sacrifices;
+export const spellbladeGain=(activations=0)=>1+activations;
 const effectLines=(...lines:[string,string?,string?,string?])=>lines.join('\n');
 
 export const units = {
@@ -133,7 +136,15 @@ export const units = {
     `激活时，若相邻单位包含至少 ${EVIL_EYE_RACE_COUNT} 个不同种族，`,
     `自身 ${statGain(EVIL_EYE_GAIN,EVIL_EYE_GAIN)}，获得 ${EVIL_EYE_GOLD} 金币。`) },
   fleshImp: { name:'血肉小鬼', race:'demon', hp:5, atk:2,
-    text:'被贴上标签时，获得 1 枚相同的标签。' },
+    text:({fleshImpTagCopied})=>{
+      const effect='每回合首次对其使用标签时，获得 1 枚相同标签。移除和点金也可触发。';
+      return fleshImpTagCopied?effectLines(effect,'本回合已复制标签。'):effect;
+    } },
+  spellblade: { name:'魔导剑士', race:'human', hp:10, atk:4, text:({spellbladeActivations,inBattle})=>{
+    const gain=spellbladeGain(spellbladeActivations);
+    const activation=`激活时，使相邻人类 ${statGain(gain,gain)}。`;
+    return inBattle?activation:effectLines(activation,'每次激活后，强化幅度 +1/+3。');
+  } },
 } as const satisfies Record<string,UnitDefinition>;
 export type Kind = keyof typeof units;
 export const unitKinds=Object.keys(units) as Kind[];
@@ -191,6 +202,7 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   cursedSkull:{price:2,grade:1},
   evilEye:{price:4,grade:3},
   fleshImp:{price:2,grade:1},
+  spellblade:{price:5,grade:4},
 };
 export const shopKinds=Object.keys(shopUnits) as Kind[];
 export function unitGrade(kind:Kind){return shopUnits[kind].grade;}

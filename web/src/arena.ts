@@ -283,7 +283,7 @@ class Stage extends Phaser.Scene {
         detail:{
           kind:current.kind,side:current.side,hp:current.hp,maxHp:maxHealth(current),atk:currentAttack(current),shield:current.shield,
           temporary:current.temporary,tag:current.tag,cloneOf:current.cloneOf,personalName:current.personalName,
-          necromancerSacrifices:current.necromancerSacrifices,
+          necromancerSacrifices:current.necromancerSacrifices,spellbladeActivations:current.spellbladeActivations,
         },
       }));
     });

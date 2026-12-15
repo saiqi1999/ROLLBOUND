@@ -1,9 +1,10 @@
-import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import {copyFile, readFile, writeFile, mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {crc32,deflateSync} from 'node:zlib';
 import path from 'node:path';
 import {PNG} from 'pngjs';
 const root=fileURLToPath(new URL('../../Assets/Game/Art/Characters(100x100 split)/',import.meta.url));
+const customRoot=fileURLToPath(new URL('../art/units/',import.meta.url));
 const dest=fileURLToPath(new URL('../public/art/',import.meta.url));
 const bundled=fileURLToPath(new URL('../.generated/',import.meta.url));
 await mkdir(dest,{recursive:true});
@@ -19,6 +20,7 @@ const names={
   succubusReaper:'Demoness_A',flailBearer:'Demoness_B',twinbladeLord:'Demon_E',bloodMouth:'Blood Monster_B',
   tauren:'Minotaur',cursedSkull:'Ghostfire',evilEye:'Eyeball Monster',fleshImp:'Blood Monster_A',
 };
+const customUnits={spellblade:'tideguard'};
 const felUnits=new Set(['warlock','felSquire','felGuard','felKnight']);
 const warlockRobe=new Map([
   [0x321717,0x2f193c],[0x52122f,0x492060],[0x6e1d33,0x662984],
@@ -110,15 +112,21 @@ function headRow(sheet,frameWidth){
   return 32;
 }
 
-for(const [order,[id,name]] of Object.entries(names).entries()){
+for(const [order,[id,name]] of Object.entries({...names,...customUnits}).entries()){
   manifest[id]={};
+  const custom=Object.hasOwn(customUnits,id);
+  const source=custom?path.join(customRoot,name):path.join(root,name,id==='bloodMouth'?name:name+' with shadows');
+  if(custom){
+    for(const suffix of ['.png','-portrait.png']){
+      await copyFile(path.join(source,name+suffix),path.join(dest,id+suffix));
+    }
+  }
   const flying=id==='bat'||id==='hellbat'||id==='bloodMouth'||id==='cursedSkull';
   const idle=flying?'Flying':'Idle';
   const walk=flying?'Flying':['lancer','templar'].includes(id)?'Walk01':'Walk';
   const attack=id==='warlock'?'Attack02':['medic','bone'].includes(id)?'Attack':'Attack01';
   for(const [move,suffix] of Object.entries({idle,walk,attack,death:id==='king'?'DEATH':'Death'})){
-    const directory=id==='bloodMouth'?name:name+' with shadows';
-    const src=PNG.sync.read(await readFile(path.join(root,name,directory,name+'_'+suffix+'.png')));
+    const src=PNG.sync.read(await readFile(path.join(source,name+'_'+suffix+'.png')));
     if(src.height!==100||src.width%100)throw Error('Invalid sheet: '+name+' '+move);
     if(felUnits.has(id))applyFelPalette(src,id);
     const count=src.width/100, frame=80;
@@ -128,7 +136,7 @@ for(const [order,[id,name]] of Object.entries(names).entries()){
     manifest[id][move]=count;
     // Use one head position across the idle and walking frames.
     if(move==='idle'||move==='walk')arenaHeadRows[id]=Math.min(arenaHeadRows[id]??sheet.height,headRow(sheet,frame));
-    if(move==='idle'){
+    if(move==='idle'&&!custom){
       const height=id==='lancer'||id==='felSquire'?44:36;
       const left=id==='felKnight'||id==='tauren'?35:id==='greatswordSkeleton'?24:30;
       const badges=Array.from({length:count},(_,index)=>{
