@@ -26,13 +26,19 @@ Effects
   impactGeneric_light_002.ogg, impactMining_001.ogg, impactGlass_light_000.ogg,
   and impactGlass_light_002.ogg.
   https://kenney.nl/assets/impact-sounds
+- Armor and shield impacts, Kenney's Impact Sounds
+  impactPunch_medium_002.ogg, impactPunch_medium_004.ogg, and
+  impactSoft_heavy_000.ogg through impactSoft_heavy_004.ogg.
+  https://kenney.nl/assets/impact-sounds
 - Gelatin impacts and falls, Gelatinous Cube Approach by e_r_r_1012
   https://freesound.org/people/e_r_r_1012/sounds/837146/
-- S15 jingles_NES11.ogg, Kenney
-  https://opengameart.org/content/85-short-music-jingles
+- Victory and defeat, Kenney's Music Jingles
+  jingles_NES03.ogg (victory) and jingles_NES00.ogg (defeat).
+  https://kenney.nl/assets/music-jingles
 
-The attack cues, victory fanfare, summoning circle, and shop freeze cue were synthesized for this game.
+The attack cues, summoning circle, and shop freeze cue were synthesized for this game.
 Battle impacts and falls combine edited Foley with synthesized accents.
+The armor, shield, and settlement clips were filtered, gain-matched, and faded.
 
 Music uses the complete tracks with playback gain and MP3 encoding adjusted.
 Effect clips were trimmed and gathered into a single PCM file.
