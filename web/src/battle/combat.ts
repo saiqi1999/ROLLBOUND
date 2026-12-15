@@ -25,8 +25,8 @@ export function spawnActor(battle:Battle,unit:Unit){
     let widest=0;
     position=positions[0];
     // Even if the home side is crowded, summons are placed in the widest gap.
-    for(let x=COMBAT.separation;x<COMBAT.width/2;x+=COMBAT.separation){
-      for(let y=COMBAT.separation;y<COMBAT.height;y+=COMBAT.separation){
+    for(let x=COMBAT.fieldMargin;x<COMBAT.width/2;x+=COMBAT.separation){
+      for(let y=COMBAT.fieldMargin;y<=COMBAT.height-COMBAT.fieldMargin;y+=COMBAT.separation){
         const candidate={x:unit.side?COMBAT.width-x:x,y};
         const clearance=occupied.reduce((nearest,other)=>Math.min(nearest,distance(candidate,other)),Infinity);
         if(clearance>widest){widest=clearance;position=candidate;}

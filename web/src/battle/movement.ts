@@ -2,7 +2,7 @@ import {COMBAT,type Point} from './model.ts';
 
 const MIN_DISTANCE=COMBAT.separation;
 const EPSILON=1e-7;
-const FIELD_MARGIN=MIN_DISTANCE/2;
+const FIELD_MARGIN=COMBAT.fieldMargin;
 const DETOUR_STEP=24;
 const neighbors=[
   [1,0],[1,1],[1,-1],[0,1],[0,-1],[-1,1],[-1,-1],[-1,0],

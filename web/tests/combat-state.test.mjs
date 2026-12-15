@@ -199,7 +199,7 @@ test('a werewolf gets to attack against a full opposing team',()=>{
 });
 
 test('a blocked wolf steps sideways around an ally and strikes the enemy after reload',()=>{
-  const {battle}=scenario([['werewolf',200,300],['orc',262,300]],[['bone',460,300]]);
+  const {battle}=scenario([['werewolf',200,300],['orc',200+COMBAT.separation,300]],[['bone',460,300]]);
   for(const unit of battle.units.slice(1))Object.assign(battle.runtime.actors[unit.id],{phase:'recover',readyAt:30});
   const [wolf,blocker,archer]=battle.units.map(unit=>unit.id);
   const actors=battle.runtime.actors;
@@ -215,6 +215,41 @@ test('a blocked wolf steps sideways around an ally and strikes the enemy after r
     assert.equal(actors[wolf].targetId,archer);
     assert.ok(distance(actors[wolf].position,actors[blocker].position)>=COMBAT.separation-1e-6);
   }
+});
+
+test('a tank can advance between two allies without hopping through either',()=>{
+  const {battle}=scenario(
+    [['armoredOrc',302,317],['guard',375,282],['guard',375,352]],
+    [['armoredSkeleton',620,317]],
+  );
+  for(const unit of battle.units.slice(1))Object.assign(battle.runtime.actors[unit.id],{phase:'recover',readyAt:100});
+  const [tank,left,right,enemy]=battle.units.map(unit=>unit.id);
+  const window=simulateBattleWindow(battle,{tickLimit:12});
+  const tankPositions=window.ticks.map(({state})=>state.runtime.actors[tank].position);
+  assert.ok(tankPositions.some(point=>point.x>375));
+  for(const point of tankPositions){
+    for(const ally of [left,right])assert.ok(distance(point,battle.runtime.actors[ally].position)>=COMBAT.separation-1e-6);
+  }
+  assert.ok(window.events.some(event=>event.source===tank&&event.target===enemy&&event.action==='attack'));
+});
+
+test('units with different movement and attack speeds use their own pace in combat',()=>{
+  const times=[];
+  for(const kind of ['werewolf','hammerPunisher']){
+    const {battle}=scenario([[kind,260,320]],[['guard',650,320]]);
+    const [fighter,target]=battle.units;
+    battle.runtime.actors[target.id].phase='recover';
+    battle.runtime.actors[target.id].readyAt=100;
+    target.hp=1000;
+    const {events,ticks}=simulateBattleWindow(battle,{tickLimit:36});
+    const attacks=events.filter(event=>event.action==='attack'&&event.source===fighter.id);
+    const pace=profile(kind);
+    assert.equal(ticks[0].state.runtime.actors[fighter.id].position.x,260+pace.speed);
+    assert.ok(attacks.length>=2);
+    assert.equal(attacks[1].tick-attacks[0].tick,pace.windup+pace.recover);
+    times.push(attacks[0].tick);
+  }
+  assert.ok(times[0]<times[1]);
 });
 
 test('a fighter stops to engage the enemy that is closest after both sides move into range',()=>{

@@ -74,23 +74,67 @@ export const DEATHS_PER_REINFORCEMENT=2;
 export const COMBAT = {
   width:1000,
   height:640,
-  separation:62,
+  separation:31,
+  fieldMargin:31,
   ticksPerWindow:10,
   maxTicks:1000,
 } as const;
 
-const melee={speed:64,range:112,windup:2,recover:7};
-const ranged={speed:51,range:374,windup:3,recover:7};
-const rangedKinds=new Set<Kind>(['archer','bone','demonArcher','wizard','medic','king','warlock']);
-const overrides:Partial<Record<Kind,Partial<typeof melee>>>={
-  axeman:{speed:52},
-  templar:{speed:56},
-  lancer:{range:154},
+const ranged=374;
+// Speed is battlefield units per tick. Interval includes both windup and recovery.
+const pace=(speed:number,interval:number,windup:number,range=112)=>({speed,range,windup,recover:interval-windup});
+const profiles:Record<Kind,ReturnType<typeof pace>>={
+  guard:pace(54,10,2),
+  archer:pace(60,9,3,ranged),
+  medic:pace(47,11,3,ranged),
+  soldier:pace(64,9,2),
+  swordsman:pace(72,8,2),
+  axeman:pace(46,11,3),
+  lancer:pace(62,10,2,154),
+  templar:pace(48,11,3),
+  wizard:pace(43,12,4,ranged),
+  spellblade:pace(68,8,2),
+
+  king:pace(41,13,4,ranged),
+  page:pace(66,8,2),
+  bone:pace(54,10,3,ranged),
+  armoredSkeleton:pace(44,12,3),
+  greatswordSkeleton:pace(47,12,4),
+  cursedSkull:pace(78,9,2),
+
+  orc:pace(60,9,2),
+  armoredOrc:pace(44,11,3),
+  tauren:pace(43,12,3),
+  orcRider:pace(79,10,2),
+  eliteOrc:pace(55,9,2),
+  werebear:pace(45,12,3),
+  werewolf:pace(81,7,2),
+  warlock:pace(46,12,4,ranged),
+  felSquire:pace(57,9,2),
+  felGuard:pace(45,11,3),
+  felKnight:pace(70,10,3),
+
+  hellbat:pace(82,8,2),
+  hellhound:pace(78,7,2),
+  demonArcher:pace(56,9,3,ranged),
+  demonImp:pace(74,8,2),
+  tridentGuard:pace(53,10,3),
+  hammerPunisher:pace(42,12,4),
+  hellSlime:pace(40,10,2),
+  succubusReaper:pace(64,8,2),
+  flailBearer:pace(50,11,3),
+  twinbladeLord:pace(67,7,2),
+  bloodMouth:pace(65,10,2),
+  flameGolem:pace(38,12,4),
+  fleshImp:pace(70,8,2),
+
+  slime:pace(36,11,2),
+  bat:pace(84,8,2),
+  evilEye:pace(56,10,3),
 };
 
 export function profile(kind:Kind){
-  const base=rangedKinds.has(kind)?ranged:melee;
-  return overrides[kind]?{...base,...overrides[kind]}:base;
+  return profiles[kind];
 }
 
 export function createCombat(seed:number):CombatRuntime{
