@@ -24,7 +24,7 @@ const groups=Object.keys(volumeGroups) as VolumeGroup[];
 const soundMix:Record<EffectSound,SoundMix>={
   confirm:{group:'actions',level:.38},
   pickup:{group:'actions',level:.55},
-  recruit:{group:'actions',level:.88,priority:2},
+  recruit:{group:'actions',level:.88,priority:1},
   spend:{group:'actions',level:.48},
   refresh:{group:'actions',level:.70,priority:1},
   freeze:{group:'actions',level:.57,priority:1},

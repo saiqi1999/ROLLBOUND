@@ -3,6 +3,7 @@ export const effectSampleRate=24000;
 export const effectSlices={
   confirm:[[0,1272]],
   pickup:[[1512,4632]],
+  recruit:[[6384,3000]],
   spend:[[9624,6824]],
   refresh:[[16688,15364]],
   tag:[[32292,2760]],
@@ -30,7 +31,6 @@ export const effectSlices={
   deathBone:[[244827,3480],[248547,3480]],
   deathArmor:[[252267,4776],[257283,4776]],
   deathStone:[[262299,4320],[266859,4320]],
-  recruit:[[271659,10560]],
 } as const;
 
 export type EffectSound=keyof typeof effectSlices;
