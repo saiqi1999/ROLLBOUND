@@ -36,7 +36,7 @@ Effects
   jingles_NES03.ogg (victory) and jingles_NES00.ogg (defeat).
   https://kenney.nl/assets/music-jingles
 
-The attack cues, summoning circle, and shop freeze cue were synthesized for this game.
+The recruitment and attack cues, summoning circle, and shop freeze cue were synthesized for this game.
 Battle impacts and falls combine edited Foley with synthesized accents.
 The armor, shield, and settlement clips were filtered, gain-matched, and faded.
 
