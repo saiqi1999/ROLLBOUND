@@ -7,11 +7,22 @@ import {createBattle} from '../src/battle/resolve.ts';
 import {battleStatistics} from '../src/battle/statistics.ts';
 import {createEffects} from '../src/battle/effects.ts';
 import {COMBAT,FIELD_LIMIT,profile} from '../src/battle/model.ts';
+import {battleUnitScale,heavyAttackShake} from '../src/battle/presentation.ts';
 import {currentAttack,deployed,maxHealth} from '../src/battle/unit-state.ts';
 import {distance,resolveMovement} from '../src/battle/movement.ts';
 import {actorFeedback,frameMessage,playbackFrames} from '../src/playback.ts';
 import {recruit,resolveSpin} from '../src/shop/rules.ts';
 import {COMBAT_TICK_MS,EFFECT_MS} from '../src/timing.ts';
+
+test('large health pools progressively scale fighters and only heavy swings shake the arena',()=>{
+  assert.equal(battleUnitScale(36),1);
+  const sizes=[100,300,1_000,10_000,1_000_000].map(battleUnitScale);
+  assert.ok(sizes.slice(1).every((size,index)=>size>sizes[index]));
+  assert.ok(battleUnitScale(1_000_000_000)<=3);
+  assert.equal(heavyAttackShake(999),0);
+  assert.ok(heavyAttackShake(1_000)>0);
+  assert.ok(heavyAttackShake(1_000_000)>heavyAttackShake(10_000));
+});
 
 function scenario(allies,enemies){
   const run=newRun(365);

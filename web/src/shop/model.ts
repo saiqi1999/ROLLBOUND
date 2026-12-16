@@ -4,6 +4,7 @@ import type {AppliedTag} from '../magic-tags.ts';
 export type UnitInstance = {
   id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;
   necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopyStage?:number;
+  lockedSlot?:number;
 };
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
 export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});
@@ -23,12 +24,14 @@ export type ShopEvent = {
   after:ShopFrame;
 };
 export type WheelStats = {attack:number;health:number;tag?:AppliedTag};
-export type ShopFrame = {board:ShopSlot[];stats:Record<string,WheelStats>};
+export type ShopFrame = {board:ShopSlot[];stats:Record<string,WheelStats>;lockedSlots?:number[]};
 export type ShopSpinResult = {
   drawn:ShopSlot[];
   drawnStats:ShopFrame['stats'];
   settled:ShopSlot[];
   settledStats:ShopFrame['stats'];
+  drawnLocks?:number[];
+  settledLocks?:number[];
   events:ShopEvent[];
   positioned:number;
   fallbackDraws:number;
@@ -57,7 +60,7 @@ export function unitStats(unit:UnitInstance):WheelStats{
   };
 }
 
-export function wheelFrame(board:ShopSlot[],roster:UnitInstance[]):ShopFrame{
+export function wheelFrame(board:ShopSlot[],roster:UnitInstance[],lockedSlots?:number[]):ShopFrame{
   const rosterById=new Map(roster.map(unit=>[unit.id,unit]));
   const stats:ShopFrame['stats']={};
   for(const slot of board){
@@ -65,5 +68,5 @@ export function wheelFrame(board:ShopSlot[],roster:UnitInstance[]):ShopFrame{
     const unit=rosterById.get(slot.id);
     if(unit)stats[slot.id]=unitStats(unit);
   }
-  return {board:board.slice(),stats};
+  return {board:board.slice(),stats,...(lockedSlots?.length?{lockedSlots}:{})};
 }

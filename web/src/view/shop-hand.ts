@@ -1,7 +1,7 @@
 import type {TagId} from '../magic-tags.ts';
 import {playSound} from '../audio/mixer.ts';
 
-export type HandCard={type:'offer';index:number}|{type:'tag';tag:TagId;offerIndex?:number};
+export type HandCard={type:'offer';index:number;kind:'unit'|'spell'}|{type:'tag';tag:TagId;offerIndex?:number};
 export type HandTarget={slot?:number;unitId?:string};
 type CardDetails={title:string;html:string};
 
@@ -24,7 +24,7 @@ function handCard(face:HTMLButtonElement):HandCard{
   const tag=face.dataset.handTag as TagId|undefined;
   const offer=face.dataset.handOffer;
   if(tag)return {type:'tag',tag,offerIndex:offer===undefined?undefined:Number(offer)};
-  return {type:'offer',index:Number(offer)};
+  return {type:'offer',index:Number(offer),kind:face.closest('.hand-card')?.getAttribute('data-card-type')==='spell'?'spell':'unit'};
 }
 
 function handTile(target:EventTarget|null){
@@ -32,7 +32,8 @@ function handTile(target:EventTarget|null){
 }
 
 function dropZone(card:HandCard,element:Element|null){
-  const selector=card.type==='tag'?'#reels [data-unit-id]':'#wheel-panel [data-wheel-slot], #wheel-panel';
+  const selector=card.type==='tag'?'#reels [data-unit-id]':card.kind==='unit'?
+    '#wheel-panel':'#wheel-panel [data-wheel-slot]:not([data-locked-slot]), #wheel-panel';
   return element?.closest<HTMLElement>(selector)??undefined;
 }
 
@@ -140,8 +141,9 @@ export function bindShopHand(
   function aim(face:HTMLButtonElement,card:HandCard,mode:'drag'|'select'){
     selected=face;
     face.setAttribute('aria-pressed','true');
-    root.dataset.handAiming=card.type;
-    setPickHint(mode==='drag'?'':card.type==='offer'?'选择一个格子来添加':'选择一个棋子使用标签');
+    root.dataset.handAiming=card.type==='tag'?'tag':card.kind;
+    setPickHint(mode==='drag'?'':card.type==='tag'?'选择一个棋子使用标签':
+      card.kind==='unit'?'点轮盘招募':'选择轮盘上的位置');
   }
 
   function drawDrag(){
@@ -322,8 +324,9 @@ export function bindShopHand(
     if(!selected)return;
     if(event.key==='Escape'){clear();return;}
     if((event.key==='Enter'||event.key===' ')&&(event.target as Element).id==='reels'){
-      event.preventDefault();
       const card=handCard(selected);
+      if(card.type==='tag')return;
+      event.preventDefault();
       clear();
       commit(card,{});
     }

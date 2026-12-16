@@ -10,7 +10,6 @@ import {unitStats} from '../shop/model.ts';
 import {COMBAT_TICK_MS} from '../timing.ts';
 import {header,lineupExport} from './common.ts';
 import {battleRewards,lineupGrid} from './battle-settlement.ts';
-import arenaArt from './pixel/cavern-arena.png';
 import './battle.css';
 import './expedition-clear.css';
 
@@ -22,9 +21,10 @@ export function renderBattle(root:HTMLElement,run:Run,replay:boolean){
   root.innerHTML=header(run)+'<section class="battle"><div class="battle-title"><h1>'+opponentName(run)+'</h1>'+
     '<span class="round" id="battle-time"></span></div>'+
     '<div class="commanders"><span id="team0"></span><b>VS</b><span id="team1"></span></div>'+
-    '<div class="theatre"><div class="arena-wrap"><div class="arena-backdrop" aria-hidden="true">'+
-    '<img src="'+arenaArt+'" alt=""></div>'+
-    '<div id="arena" aria-label="自动战斗场面"></div>'+
+    '<div class="theatre"><div class="arena-wrap"><div class="arena-scene">'+
+    '<div class="arena-backdrop" aria-hidden="true"><div class="arena-depth arena-far"></div>'+
+    '<div class="arena-depth arena-mid"></div><div class="arena-depth arena-ground"></div></div>'+
+    '<div id="arena" aria-label="自动战斗场面"></div></div>'+
     '<p id="arena-notice" role="status">正在载入战斗画面…</p></div>'+
     '<section id="battle-settlement" class="battle-settlement" aria-labelledby="battle-settlement-title" hidden></section></div>'+
     '<aside class="feed" id="battle-feed" aria-live="polite"><b id="phase"></b><span id="message"></span></aside>'+

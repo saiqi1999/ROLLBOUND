@@ -5,7 +5,7 @@ import {magicTags} from '../magic-tags.ts';
 import type {ShopEvent,ShopFrame,ShopSlot,ShopSpinResult,WheelStats} from '../shop/model.ts';
 import {WHEEL_WIDTH} from '../shop/wheel.ts';
 import {afterNextPaint} from '../timing.ts';
-import {art,heart,spellArt,sword,tagBadge} from './common.ts';
+import {art,heart,spellArt,sword,tagArt,tagBadge} from './common.ts';
 
 const stopTimes=[600,710,820,930];
 const columns=Array.from({length:WHEEL_WIDTH},(_,column)=>
@@ -39,8 +39,9 @@ function unitPortrait(kind:Kind,animate:boolean){
   return '<span class="wheel-portrait">'+art(kind,'',animate)+'</span>';
 }
 
-function symbol(slot:ShopSlot,stats:ShopFrame['stats']){
-  if(!slot)return '<span class="cell empty" aria-label="空格"></span>';
+function symbol(slot:ShopSlot,stats:ShopFrame['stats'],locked=false){
+  if(!slot)return '<span class="cell empty" role="img" aria-label="'+(locked?'锁定预留格':'空格')+'">'+
+    (locked?tagArt('lock'):'')+'</span>';
   const unit=slot.type==='unit'?units[slot.kind]:undefined;
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
   const strength=slot.kind==='demonPact'?slot.strength:undefined;
@@ -60,8 +61,10 @@ function rollingTile(slot:ShopSlot){
 }
 
 export function renderReels(host:HTMLElement,frame:ShopFrame){
+  const locked=new Set(frame.lockedSlots);
   host.innerHTML=columns.map(column=>'<div class="reel">'+column.map(index=>
-    '<div class="reel-slot" data-wheel-slot="'+index+'">'+symbol(frame.board[index],frame.stats)+'</div>').join('')+'</div>').join('');
+    '<div class="reel-slot" data-wheel-slot="'+index+'"'+(locked.has(index)?' data-locked-slot':'')+'>'+
+    symbol(frame.board[index],frame.stats,locked.has(index))+'</div>').join('')+'</div>').join('');
 }
 
 async function waitForAnimations(animations:Animation[],signal:AbortSignal){
@@ -147,9 +150,12 @@ function paintLinkChanges(host:HTMLElement,before:ShopFrame,after:ShopFrame,buff
     const previous=before.board[index],next=after.board[index];
     const oldStats=previous?.type==='unit'?before.stats[previous.id]:undefined;
     const stats=next?.type==='unit'?after.stats[next.id]:undefined;
+    const locked=after.lockedSlots?.includes(index)??false;
+    const lockChanged=locked!==container.hasAttribute('data-locked-slot');
+    container.toggleAttribute('data-locked-slot',locked);
     const strengthChanged=previous?.kind==='demonPact'&&next?.kind==='demonPact'&&previous.strength!==next.strength;
-    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag||strengthChanged){
-      container.innerHTML=symbol(next,after.stats);
+    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag||strengthChanged||lockChanged){
+      container.innerHTML=symbol(next,after.stats,locked);
     }else if(next&&stats&&!buffed?.has(next.id)&&(oldStats?.attack!==stats.attack||oldStats?.health!==stats.health)){
       updateStats(container.firstElementChild as HTMLElement,stats);
     }
@@ -226,9 +232,9 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
 export async function playShopSpin(
   host:HTMLElement,previous:ShopFrame,result:ShopSpinResult,signal:AbortSignal,onEvent:(event:ShopEvent)=>void,
 ){
-  const settled={board:result.settled,stats:result.settledStats};
+  const settled={board:result.settled,stats:result.settledStats,lockedSlots:result.settledLocks};
   if(!signal.aborted&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof host.animate==='function'){
-    let frame={board:result.drawn,stats:result.drawnStats};
+    let frame:ShopFrame={board:result.drawn,stats:result.drawnStats,lockedSlots:result.drawnLocks};
     let chain=0;
     await playReels(host,previous,frame,signal);
     if(!signal.aborted)renderReels(host,frame);

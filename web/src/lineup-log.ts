@@ -46,7 +46,7 @@ function snapshot(unit:Unit,ruleset:number):LineupUnit{
   const attack=oldBase===undefined?currentAttack(unit):oldBase+unit.bonus+(unit.battleAttackBonus??0);
   return {
     id:unit.id,kind:unit.kind,atk:attack,hp:unscaledMaxHealth(unit),armor:unit.shield,
-    ...(unit.tag?{tag:unit.tag}:{}),...(unit.cloneOf?{cloneOf:unit.cloneOf}:{}),
+    ...(unit.tag&&unit.tag!=='lock'?{tag:unit.tag}:{}),...(unit.cloneOf?{cloneOf:unit.cloneOf}:{}),
   };
 }
 

@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import {ATTACK_MS,COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from './timing.ts';
 import {arenaHeadRows,decodeArenaSprite} from './arena-art.ts';
 import {actorFeedback,type ActorFeedback,type ActorEffect,type PlaybackFrame} from './playback.ts';
-import {COMBAT,type Point} from './battle/model.ts';
+import {COMBAT,isRanged,type Point} from './battle/model.ts';
+import {battleUnitScale,heavyAttackShake,OPENING_ADVANCE_TICKS} from './battle/presentation.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
 import {orcKinds,type Kind} from './data.ts';
 import {currentAttack,maxHealth,type Battle,type Unit} from './engine.ts';
@@ -19,7 +20,7 @@ const footprintHeight=12;
 const focusTexture='unit-focus';
 const focusWidth=footprintWidth+6;
 const UNIT_VISUAL_SCALE=1.5;
-// The inner sand rectangle shared by the portrait and widescreen backgrounds.
+// Match the playable ground below the distant ridges.
 const sand={side:.085,top:.45,bottom:.955};
 const HEALTH_PIPS=6;
 const HEALTH_BAR_DEPTH=10000;
@@ -43,21 +44,32 @@ let scene:Stage|undefined,game:Phaser.Game|undefined,observer:ResizeObserver|und
 let latest:{battle:Battle;frame:PlaybackFrame|undefined}|undefined;
 let playing={speed:1,paused:false};
 
+function actorHitArea(kind:Kind){
+  const head=arenaHeadRows[kind]??fallbackHeadRow;
+  return new Phaser.Geom.Rectangle(24,head,32,footRow-head+4);
+}
+
 class Stage extends Phaser.Scene {
   ready=false;
   views=new Map<string,ActorView>();
   stillEffects:Phaser.GameObjects.GameObject[]=[];
   private readonly kinds:Set<Kind>;
   private readonly highestHeadRow:number;
+  private readonly battlefield:HTMLElement;
+  private readonly scenery={x:0};
+  private sceneryGoal=0;
+  private shake?:Animation;
+  private shakeFrame?:PlaybackFrame;
 
   onReady:()=>void;
 
-  constructor(battle:Battle,onReady:()=>void){
+  constructor(battle:Battle,battlefield:HTMLElement,onReady:()=>void){
     super();
     this.kinds=new Set(battle.units.map(unit=>unit.kind));
     if(this.kinds.has('armoredSkeleton'))this.kinds.add('page');
     if(this.kinds.has('tauren'))for(const kind of orcKinds)this.kinds.add(kind);
     this.highestHeadRow=Math.min(fallbackHeadRow,...Array.from(this.kinds,kind=>arenaHeadRows[kind]??fallbackHeadRow));
+    this.battlefield=battlefield;
     this.onReady=onReady;
   }
 
@@ -110,14 +122,40 @@ class Stage extends Phaser.Scene {
     this.time.timeScale=playing.speed;
     this.tweens.timeScale=playing.speed;
     this.anims.globalTimeScale=playing.speed;
-    if(playing.paused&&!this.scene.isPaused())this.scene.pause();
+    if(playing.paused){
+      this.shake?.cancel();
+      if(!this.scene.isPaused())this.scene.pause();
+    }
     if(!playing.paused&&this.scene.isPaused())this.scene.resume();
+  }
+
+  private panScenery(x:number,animate:boolean){
+    if(x===this.sceneryGoal&&animate)return;
+    this.sceneryGoal=x;
+    this.tweens.killTweensOf(this.scenery);
+    const sync=()=>this.battlefield.style.setProperty('--arena-drift',this.scenery.x+'px');
+    if(animate)this.tweens.add({targets:this.scenery,x,duration:COMBAT_TICK_MS,onUpdate:sync});
+    else{
+      this.scenery.x=x;
+      sync();
+    }
+  }
+
+  private shakeArena(frame:PlaybackFrame,pixels:number){
+    if(!pixels||frame===this.shakeFrame||typeof this.battlefield.animate!=='function')return;
+    this.shakeFrame=frame;
+    this.shake?.cancel();
+    const movement=[[0,0],[-1,.3],[.78,-.44],[-.45,.25],[.22,-.12],[0,0]];
+    this.shake=this.battlefield.animate(movement.map(([x,y])=>({
+      transform:'translate('+Math.round(x*pixels)+'px, '+Math.round(y*pixels)+'px)',
+    })),{duration:ATTACK_MS/playing.speed,easing:'ease-out'});
   }
 
   paint(battle:Battle,frame:PlaybackFrame|undefined,snap=false,showEffects=true){
     if(!this.ready)return;
     const {width,height}=this.scale;
-    const animate=!playing.paused&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const animate=!playing.paused&&!reducedMotion;
     const scale=UNIT_VISUAL_SCALE*Math.max(.75,Math.min(width/370,height/205,2.2));
     const sandSide=width*sand.side;
     const unitSpacing=(width-sandSide*2)*COMBAT.separation/COMBAT.width;
@@ -127,15 +165,19 @@ class Stage extends Phaser.Scene {
     const pipWidth=Math.max(2,Math.min(Math.round(3*scale),Math.floor((unitSpacing-3-(HEALTH_PIPS-1)*pipGap)/HEALTH_PIPS)));
     const pipHeight=Math.max(4,Math.min(8,Math.round(4*scale)));
     const barPadding=pipHeight+SHIELD_BAR_SPACE+Math.max(3,Math.round(2*scale));
-    const barOffset=(head:number)=>spriteOffset+Math.floor((head-footRow)*scale)-barPadding;
+    const barOffset=(head:number,size:number)=>spriteOffset+Math.floor((head-footRow)*size)-barPadding;
     const footPadding=footprintHeight*scale/2+1;
-    const floorTop=Math.max(height*sand.top+footPadding,2-barOffset(this.highestHeadRow));
+    const floorTop=Math.max(height*sand.top+footPadding,2-barOffset(this.highestHeadRow,scale));
     const floorBottom=height*sand.bottom-footPadding;
     const cues=actorFeedback(frame?.moments??[]);
-    const project=(position:Point)=>({
-      x:xInset+(width-2*xInset)*position.x/COMBAT.width,
+    const advance=Math.min(1,battle.runtime.tick/OPENING_ADVANCE_TICKS);
+    const entryOffset=reducedMotion?0:Math.min(width*.082,xInset-2)*(1-advance);
+    this.panScenery(reducedMotion?0:width*.084*advance,animate&&!snap);
+    const project=(position:Point,direction:number)=>({
+      x:xInset+(width-2*xInset)*position.x/COMBAT.width+direction*entryOffset,
       y:floorTop+(floorBottom-floorTop)*position.y/COMBAT.height,
     });
+    let shake=0;
     if(showEffects){
       for(const effect of this.stillEffects)effect.destroy();
       this.stillEffects=[];
@@ -149,31 +191,39 @@ class Stage extends Phaser.Scene {
         if(view&&(!animate||(!view.deathTimer&&!(view.pose==='death'&&view.sprite.anims.isPlaying))))this.removeActor(view);
         continue;
       }
-      const {x,y}=project(actor.position);
+      const {x,y}=project(actor.position,unit.side?1:-1);
       if(!view)view=this.createActor(unit,x,y);
       if(view.unit.kind!==unit.kind){
         view.pose=undefined;
         view.sprite.stop().setTexture(...this.idleFrame(unit));
+        if(view.sprite.input)view.sprite.input.hitArea=actorHitArea(unit.kind);
       }
       view.unit=unit;
       const {sprite,focus}=view;
+      const health=maxHealth(unit);
+      const head=arenaHeadRows[unit.kind]??fallbackHeadRow;
+      const fit=(floorTop+spriteOffset-barPadding-4)/Math.max(1,footRow-head);
+      const visualScale=Math.min(scale*battleUnitScale(health),Math.max(scale,fit));
       this.moveActor(view,x,y,animate&&!snap);
-      sprite.setScale(scale).setFlipX(actor.facing===-1);
+      sprite.setScale(visualScale).setFlipX(actor.facing===-1);
       focus.setVisible(cue?.marked===true&&!cue.death).setScale(focusScaleX,scale);
 
-      const health=maxHealth(unit);
-      const barY=barOffset(arenaHeadRows[unit.kind]??fallbackHeadRow);
+      const barY=barOffset(head,visualScale);
       const healthKey=[unit.side,unit.hp,health,unit.shield,pipWidth,pipHeight,pipGap,barY].join('/');
       if(view.healthKey!==healthKey){
         this.drawHealthBar(view.healthBar,unit,health,pipWidth,pipHeight,pipGap,barY);
         view.healthKey=healthKey;
       }
       if(showEffects){
-        this.playActor(view,cue,animate,scale/UNIT_VISUAL_SCALE);
+        const target=cue?.attackTarget?battle.runtime.actors[cue.attackTarget]:undefined;
+        const contact=target&&!isRanged(unit.kind)?project(target.position,unit.side?-1:1):undefined;
+        if(cue?.attack&&animate&&!snap)shake=Math.max(shake,heavyAttackShake(health));
+        this.playActor(view,cue,animate,visualScale/UNIT_VISUAL_SCALE,contact);
       }else if(!sprite.anims.currentAnim&&!view.pose){
         this.playLocomotion(view,animate);
       }
     }
+    if(frame&&animate)this.shakeArena(frame,Math.min(shake,width*.018));
   }
 
   moveActor(view:ActorView,x:number,y:number,tween:boolean){
@@ -196,15 +246,27 @@ class Stage extends Phaser.Scene {
     }
   }
 
-  playActor(view:ActorView,cue:ActorFeedback|undefined,animate:boolean,scale:number){
+  playActor(view:ActorView,cue:ActorFeedback|undefined,animate:boolean,scale:number,contact?:Point){
     const {sprite,unit,root}=view;
     if(!animate){
       view.deathTimer?.remove(false);
       view.deathTimer=undefined;
       view.pose=undefined;
       clearHitFlash(sprite);
+      this.tweens.killTweensOf(sprite);
+      sprite.setPosition(0,spriteOffset);
     }
     if(animate&&view.pose&&!sprite.anims.isPlaying)view.pose=undefined;
+    if(animate&&cue?.attack&&contact){
+      const dx=contact.x-view.goal.x,dy=contact.y-view.goal.y;
+      const gap=Math.hypot(dx,dy);
+      if(gap>1){
+        const ratio=Math.min(.42,16*scale/gap);
+        this.tweens.killTweensOf(sprite);
+        sprite.setPosition(0,spriteOffset);
+        this.tweens.add({targets:sprite,x:dx*ratio,y:spriteOffset+dy*ratio,duration:ATTACK_MS*.29,yoyo:true,ease:'Sine.easeOut'});
+      }
+    }
 
     // A unit that hit earlier in this tick can finish the swing before falling.
     if(cue?.death&&!unit.field){
@@ -222,7 +284,10 @@ class Stage extends Phaser.Scene {
     }
 
     if(!cue)return;
-    if(cue.hit&&animate)flashHit(sprite);
+    if(cue.hit&&animate){
+      if(heavyAttackShake(maxHealth(unit)))flashHit(sprite,62,.42);
+      else flashHit(sprite);
+    }
     for(const effect of cue.effects)this.playEffect(effect,0,3,scale,animate,root);
     const values=cue.values.filter(value=>!/[0-9]/.test(value));
     values.forEach((value,index)=>{
@@ -277,7 +342,7 @@ class Stage extends Phaser.Scene {
     const root=this.add.container(x,y,[focus,sprite]).setDepth(y);
     const view:ActorView={root,sprite,focus,healthBar,unit,goal:{x,y},walking:false};
     this.views.set(unit.id,view);
-    sprite.setInteractive().on('pointerdown',()=>{
+    sprite.setInteractive(actorHitArea(unit.kind),Phaser.Geom.Rectangle.Contains).on('pointerdown',()=>{
       const current=view.unit;
       document.dispatchEvent(new CustomEvent('unit-info',{
         detail:{
@@ -330,7 +395,7 @@ class Stage extends Phaser.Scene {
 
 }
 export function mountArena(parent:HTMLElement,battle:Battle,onReady:()=>void){
-  scene=new Stage(battle,onReady);
+  scene=new Stage(battle,parent.parentElement!,onReady);
   game=new Phaser.Game({type:Phaser.CANVAS,parent,transparent:true,pixelArt:true,banner:false,audio:{noAudio:true},scene,scale:{width:parent.clientWidth,height:parent.clientHeight}});
   observer=new ResizeObserver(()=>{if(parent.clientWidth&&parent.clientHeight)game?.scale.resize(parent.clientWidth,parent.clientHeight);});observer.observe(parent);
 }

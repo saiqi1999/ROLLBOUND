@@ -65,9 +65,40 @@
   border: 1px solid #6f5966;
   background: #2c2532;
 }
-.arena-backdrop, #arena { position: absolute; inset: 0; }
-.arena-backdrop { pointer-events: none; }
-.arena-backdrop img, #arena canvas {
+.arena-scene, .arena-backdrop, #arena { position: absolute; inset: 0; }
+.arena-backdrop {
+  inset: -9px;
+  pointer-events: none;
+  background: #858096;
+}
+.arena-depth {
+  position: absolute;
+  left: -12%;
+  width: 124%;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  translate: calc(var(--arena-drift, 0px) * var(--depth-motion)) 0;
+}
+.arena-far {
+  top: 0;
+  height: 61%;
+  --depth-motion: -.14;
+  background-image: url('./pixel/battle-far.png');
+}
+.arena-mid {
+  top: 20%;
+  height: 35%;
+  --depth-motion: -.46;
+  background-image: url('./pixel/battle-mid.png');
+}
+.arena-ground {
+  top: 33%;
+  height: 67%;
+  --depth-motion: -.91;
+  background-image: url('./pixel/battle-ground.png');
+}
+#arena canvas {
   display: block;
   width: 100%;
   height: 100%;

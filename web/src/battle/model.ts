@@ -137,6 +137,10 @@ export function profile(kind:Kind){
   return profiles[kind];
 }
 
+export function isRanged(kind:Kind){
+  return profiles[kind].range===ranged;
+}
+
 export function createCombat(seed:number):CombatRuntime{
   return {tick:0,rng:(seed^0xb28e8d6b)>>>0,effectRandom:{rng:(seed^0x92dbf76b)>>>0},actors:{}};
 }

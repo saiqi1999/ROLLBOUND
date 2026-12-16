@@ -25,14 +25,14 @@ export function clearHitFlash(sprite: Phaser.GameObjects.Sprite) {
 }
 
 /** Briefly flashes a sprite's visible pixels white and fades back to its normal art. */
-export function flashHit(sprite: Phaser.GameObjects.Sprite, durationMs = 96) {
+export function flashHit(sprite: Phaser.GameObjects.Sprite, durationMs = 96, opacity = 1) {
   if (!sprite.scene || !sprite.active) return;
   clearHitFlash(sprite);
   const scene = sprite.scene;
   const key = whiteTexture(scene, sprite.frame);
   if (!key) return;
 
-  const overlay = scene.add.image(sprite.x, sprite.y, key).setDepth(sprite.depth);
+  const overlay = scene.add.image(sprite.x, sprite.y, key).setDepth(sprite.depth).setAlpha(opacity);
   const parent=sprite.parentContainer;
   if(parent){
     parent.add(overlay);

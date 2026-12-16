@@ -7,6 +7,7 @@ import {isRemovalTag} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {buy,canSpin,canRefreshShop,resolveSpin,refreshShop,spinCost,toggleShopFreeze,frozenShopSlots} from '../src/shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
+import {shopReservations} from '../src/shop/wheel.ts';
 
 const priorities={
   human:{guard:92,soldier:74,lancer:86,archer:84,swordsman:84,axeman:104,wizard:129,templar:101,medic:64},
@@ -56,7 +57,8 @@ function inspect(run,enemy,race){
   const last=trophies===EXPEDITION_TROPHIES-1&&hearts===1;
   const removal=run.tagInventory.remove||run.tagInventory.midas||
     run.shop.offers.some(o=>!o.sold&&o.type==='tag'&&isRemovalTag(o.tag));
-  return {count,stats,affinity,top,visible,n,stage,danger,last,removal};
+  const positions=new Map(run.shop.board.flatMap((slot,index)=>slot?.type==='unit'?[[slot.id,index]]:[]));
+  return {count,stats,affinity,top,visible,n,stage,danger,last,removal,positions};
 }
 
 function unitValue(kind,c,{race,style,neutrals,probe,priority}){
@@ -165,6 +167,7 @@ function tagValue(tag,u,c,plan,free){
     case 'growth':return stage<=3?98+12*relative+(disposable?0:9):add;
     case 'corner':return centers.has(kind)||['armoredOrc','bloodMouth','hellhound','swordsman'].includes(kind)?76+add:0;
     case 'center':return centers.has(kind)?103+add:0;
+    case 'lock':return centers.has(kind)&&preferred.slice(0,4).includes(c.positions.get(u.id))?69+add:0;
     case 'team':return unitStats(u).health>=20&&(k.medic||k.king||stage>=5)?(k.medic?102:66)+relative*29+add:0;
     case 'poisonBurst':return stage>=3&&relative<.4&&danger?82-relative*24+add:0;
     case 'clone':case 'lifesteal':case 'shield':case 'double':case 'triple':
@@ -258,10 +261,13 @@ export function playShop(run,opponent,plan,onAction,onShelf){
     const {type,index,id,tag}=action,before=run.gold;
     let ok;
     switch(type){
-      case 'unit':case 'spell':
-        action.slot=preferred.find(slot=>!run.shop.board[slot]);
+      case 'unit':ok=buy(run,index);break;
+      case 'spell':{
+        const reserved=shopReservations(run);
+        action.slot=preferred.find(slot=>!run.shop.board[slot]&&!reserved.has(slot));
         ok=buy(run,index,action.slot);
         break;
+      }
       case 'tag':ok=buyAndApplyMagicTag(run,index,id).ok;break;
       case 'inventory':ok=applyMagicTag(run,id,tag).ok;break;
       case 'refresh':ok=refreshShop(run);break;

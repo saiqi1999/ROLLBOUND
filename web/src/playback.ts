@@ -41,6 +41,7 @@ export function frameMessage(frame:PlaybackFrame|undefined){
 export type ActorEffect = 'fireball'|'empower';
 export type ActorFeedback = {
   attack?:true;
+  attackTarget?:string;
   hit?:true;
   death?:true;
   marked?:true;
@@ -65,6 +66,7 @@ export function actorFeedback(moments:Moment[]){
     if(action==='attack'&&source&&target){
       const attacker=feedback(source),victim=feedback(target);
       attacker.attack=true;
+      attacker.attackTarget??=target;
       attacker.shield+=moment.shieldGain??0;
       attacker.healing+=moment.healing??0;
       if(moment.followUp)attacker.values.push('连击');

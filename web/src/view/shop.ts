@@ -6,6 +6,7 @@ import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
 import {unitStats,wheelFrame,type SpellInstance} from '../shop/model.ts';
 import {canRefreshShop,canSpin,frozenShopSlots,hasShopAction,spinCost} from '../shop/rules.ts';
+import {shopReservations} from '../shop/wheel.ts';
 import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from './common.ts';
 import {renderReels} from './reels.ts';
 import './shop.css';
@@ -204,6 +205,22 @@ export function showShopSpend(root:HTMLElement,amount:number){
   root.querySelector('.shop-spend')!.replaceChildren(pop);
 }
 
+export function paintShopFight(root:HTMLElement,run:Run,spinning=false){
+  const ready=canStartBattle(run);
+  const stranded=!ready&&!run.shop.offers.some(offer=>
+    offer.type==='unit'&&!offer.sold&&offer.price<=run.gold)&&run.gold<=REFRESH_COST;
+  const fight=root.querySelector<HTMLButtonElement>('[data-act="fight"]')!;
+  const state=fight.dataset.fightStage;
+  fight.disabled=spinning||!ready;
+  fight.hidden=stranded;
+  fight.classList.toggle('fight-cued',!fight.disabled&&!state&&!hasShopAction(run));
+  fight.querySelector('small')!.textContent=state==='matching'?'匹配中…':state==='countdown'?
+    '准备中…':ready?'第'+(run.stage+1)+'战':'先招募单位';
+  const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
+  reset.hidden=!stranded;
+  reset.disabled=spinning;
+}
+
 export function paintShopControls(root:HTMLElement,run:Run,mode:HandPaintMode|'spinning'='normal'){
   const spinning=mode==='spinning';
   const frozenSlots=frozenShopSlots(run);
@@ -220,19 +237,8 @@ export function paintShopControls(root:HTMLElement,run:Run,mode:HandPaintMode|'s
   }else paintHand(root,run,mode,frozenSlots);
 
   const count=run.roster.length;
-  const ready=canStartBattle(run);
   const recruitsWaiting=run.pendingRecruits.filter(unit=>!unit.atRoundEnd).length;
-  const stranded=!ready&&!run.shop.offers.some(offer=>
-    offer.type==='unit'&&!offer.sold&&offer.price<=run.gold)&&run.gold<=REFRESH_COST;
-  const fight=root.querySelector<HTMLButtonElement>('[data-act="fight"]')!;
-  const matching=fight.getAttribute('aria-busy')==='true';
-  fight.disabled=spinning||!ready||matching;
-  fight.hidden=stranded;
-  fight.classList.toggle('fight-cued',!fight.disabled&&!hasShopAction(run));
-  fight.innerHTML='<span>开战</span><small>'+(matching?'匹配中…':ready?'第'+(run.stage+1)+'战':'先招募单位')+'</small>';
-  const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
-  reset.hidden=!stranded;
-  reset.disabled=spinning;
+  paintShopFight(root,run,spinning);
   root.querySelector('#roster-count')!.textContent=String(count);
 
   const symbols=count+recruitsWaiting+run.spells.length;
@@ -261,7 +267,7 @@ export function paintSpinSummary(root:HTMLElement,run:Run){
 }
 
 export function paintShopBoard(root:HTMLElement,run:Run){
-  renderReels(root.querySelector('#reels')!,wheelFrame(run.shop.board,run.roster));
+  renderReels(root.querySelector('#reels')!,wheelFrame(run.shop.board,run.roster,[...shopReservations(run).keys()]));
 }
 
 export function paintShopOpponent(root:HTMLElement,run:Run){
@@ -290,7 +296,7 @@ export function renderShop(root:HTMLElement,run:Run){
     '<div class="spin-controls"><button class="spin-button" data-act="spin" aria-describedby="wheel-status"></button>'+
     '<button class="spin-button" data-act="skip-spin" hidden>跳过动画</button>'+
     '<small id="wheel-status" class="sr-only"></small></div>'+
-    '<button class="fight-button" data-act="fight"></button>'+
+    '<button class="fight-button" data-act="fight"><span>开战</span><small></small></button>'+
     '<button class="fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div></div>'+
     '<aside class="shop-purse" aria-label="金币余额"><span class="shop-balance" role="status" aria-atomic="true">'+
@@ -300,7 +306,7 @@ export function renderShop(root:HTMLElement,run:Run){
     '<div class="hand-outgoing" inert aria-hidden="true"></div>'+
     '<div id="shop-hand" role="group" aria-labelledby="hand-title"></div>'+
     '<p id="tag-help" class="sr-only">拖到棋子上使用</p>'+
-    '<p id="hand-help" class="sr-only">拖商品到轮盘购买，标签拖到棋子上。</p></section>'+
+    '<p id="hand-help" class="sr-only">拖棋子到轮盘任意位置招募，标签拖到目标棋子上。</p></section>'+
     '<div class="hand-dock"><span id="hand-title">商店</span></div>'+
     '<button type="button" class="hand-reopen" aria-label="展开手牌" aria-controls="shop-hand" aria-expanded="false"></button>'+
     '<div class="shelf-actions" role="group" aria-label="商品操作">'+

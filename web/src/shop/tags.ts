@@ -14,7 +14,8 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   const stock=tagCount(run.tagInventory,tag);
   if(!offer&&!stock)return {ok:false,reason:'outOfStock'};
   const unit=run.roster.find(candidate=>candidate.id===unitId);
-  if(!unit||(offer&&!run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===unitId)))return {ok:false,reason:'unknownTarget'};
+  const slot=run.shop.board.findIndex(symbol=>symbol?.type==='unit'&&symbol.id===unitId);
+  if(!unit||((offer||tag==='lock')&&slot<0))return {ok:false,reason:'unknownTarget'};
   if(unit.tag===tag)return {ok:false,reason:'alreadyApplied'};
 
   if(offer){
@@ -32,11 +33,12 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   }
   if(!removed){
     unit.tag=tag;
+    if(tag==='lock')unit.lockedSlot=slot;
+    else delete unit.lockedSlot;
     return result;
   }
 
   detachShopUnit(run,unitId);
-  const slot=run.shop.board.findIndex(symbol=>symbol?.id===unitId);
   if(slot>=0)run.shop.board[slot]=null;
   if(unit.kind==='slime'){
     for(const ally of run.roster)grantGrowth(ally,{attack:SLIME_REMOVAL_GAIN,health:SLIME_REMOVAL_GAIN});

@@ -19,7 +19,7 @@ import {
   grantGrowth,unitStats,wheelFrame,type ShopEvent,type ShopSlot,type ShopState,
   type PendingRecruit,type SpellInstance,type UnitGrowth,type UnitInstance,
 } from './model.ts';
-import {drawPaidShopBoard,drawShopBoard,neighborSlots,randomOpenSlot,spellSlot,unitSlot} from './wheel.ts';
+import {drawPaidShopBoard,drawShopBoard,neighborSlots,randomOpenSlot,shopReservations,spellSlot,unitSlot,wheelReservations} from './wheel.ts';
 
 function shelfRandom(seed:number,stage:number,refreshes:number){
   return {rng:(seed^Math.imul(stage+1,0x9e3779b1)^Math.imul(refreshes+1,0x85ebca6b))>>>0};
@@ -29,17 +29,22 @@ function previewRandom(seed:number,stage:number,salt=0){
   return {rng:(seed^Math.imul(stage+1,0x343fd)^Math.imul(salt+1,0x65941))>>>0};
 }
 
-function placePreview(board:ShopSlot[],symbol:NonNullable<ShopSlot>,random:RandomState,preferredSlot?:number){
-  const open=preferredSlot!==undefined&&board[preferredSlot]===null?preferredSlot:randomOpenSlot(board,random);
+function placePreview(
+  board:ShopSlot[],symbol:NonNullable<ShopSlot>,random:RandomState,reserved:ReadonlyMap<number,string>,preferredSlot?:number,
+){
+  const open=preferredSlot!==undefined&&board[preferredSlot]===null&&!reserved.has(preferredSlot)?
+    preferredSlot:randomOpenSlot(board,random,reserved);
   if(open===undefined)return false;
   board[open]=symbol;
   return true;
 }
 
-function placeSpellPreviews(board:ShopSlot[],spells:SpellInstance[],random:RandomState,preferredSlot?:number){
+function placeSpellPreviews(
+  board:ShopSlot[],spells:SpellInstance[],random:RandomState,reserved:ReadonlyMap<number,string>,preferredSlot?:number,
+){
   for(const spell of spells){
     if(board.some(slot=>slot?.id===spell.id))continue;
-    if(!placePreview(board,spellSlot(spell),random,preferredSlot))break;
+    if(!placePreview(board,spellSlot(spell),random,reserved,preferredSlot))break;
     preferredSlot=undefined;
   }
 }
@@ -143,7 +148,7 @@ export function createShop(
   const slots=keptOffers.flatMap((offer,index)=>offer?[index]:[]);
   const random=previewRandom(seed,stage);
   const board=drawShopBoard(roster,[],random);
-  placeSpellPreviews(board,spells,random);
+  placeSpellPreviews(board,spells,random,wheelReservations(roster));
   return {
     offers:nameOffers(shopOffers(seed,stage,0,keptOffers),seed+':'+stage+':0',roster),refreshes:0,paidSpins:0,openingSpells:[],
     ...(slots.length?{freeze:{throughStage:stage,slots}}:{}),
@@ -237,7 +242,7 @@ export function rewardHellSlimeRemoval(run:Run){
   strengthenDemonPacts(run,HELL_SLIME_PACT_STRENGTH);
   const previousSpells=run.spells.length;
   addDemonPacts(run,HELL_SLIME_PACT_COUNT);
-  placeSpellPreviews(run.shop.board,run.spells.slice(previousSpells),previewRandom(run.seed,run.stage,run.nextId));
+  placeSpellPreviews(run.shop.board,run.spells.slice(previousSpells),previewRandom(run.seed,run.stage,run.nextId),shopReservations(run));
 }
 
 export function buy(run:Run,index:number,preferredSlot?:number){
@@ -245,6 +250,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
   if(run.phase!=='shop'||!offer||offer.sold||run.gold<offer.price)return false;
   const previousSpells=run.spells.length;
   const board=run.shop.board;
+  const reserved=shopReservations(run);
   run.gold-=offer.price;
   offer.sold=true;
   if(offer.type==='tag')addTag(run.tagInventory,offer.tag);
@@ -261,7 +267,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
     if(kind==='guard')recruits.push(recruitForShop(run,kind));
     const random=previewRandom(run.seed,run.stage,run.nextId);
     for(const [index,unit] of recruits.entries()){
-      if(!placePreview(board,unitSlot(unit),random,index===0?preferredSlot:undefined))break;
+      if(!placePreview(board,unitSlot(unit),random,reserved,index===0?preferredSlot:undefined))break;
     }
     if(hasRace(kind,'human')){
       for(const unit of run.roster){
@@ -274,7 +280,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
       addSpell(run,pick(shopSpellKinds,rewardRandom));
     }
   }
-  placeSpellPreviews(board,run.spells.slice(previousSpells),previewRandom(run.seed,run.stage,run.nextId),
+  placeSpellPreviews(board,run.spells.slice(previousSpells),previewRandom(run.seed,run.stage,run.nextId),reserved,
     offer.type==='spell'?preferredSlot:undefined);
   return true;
 }
@@ -396,7 +402,7 @@ function writeSpinSlot(spin:Spin,index:number,slot:ShopSlot){
 function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0,position?:number){
   const unit=recruitForShop(spin.run,kind,attack,health);
   spin.units.set(unit.id,unit);
-  const open=position??randomOpenSlot(spin.board,spin.random);
+  const open=position??randomOpenSlot(spin.board,spin.random,shopReservations(spin.run));
   if(open!==undefined){
     writeSpinSlot(spin,open,unitSlot(unit));
     spin.joined.add(unit.id);
@@ -408,7 +414,7 @@ function recordEffect(spin:Spin,text:string,focus:string[],buffed:string[] = [],
   const {run,board}=spin;
   spin.events.push({
     text,...(source?{source}:{}),focus:unique(focus),...(buffed.length?{buffed:unique(buffed)}:{}),
-    after:wheelFrame(board,run.roster),
+    after:wheelFrame(board,run.roster,[...shopReservations(run).keys()]),
   });
 }
 
@@ -625,6 +631,10 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
       const copies=takeCornerActivation(spin,victim,position)?2:1;
       for(let count=0;count<copies;count++){
         const copy={...victim,...newRecruitIdentity(run,victim.kind)};
+        if(copy.tag==='lock'){
+          delete copy.tag;
+          delete copy.lockedSlot;
+        }
         grantGrowth(copy,{attack:GREATSWORD_COPY_GAIN,health:GREATSWORD_COPY_GAIN});
         run.pendingRecruits.push(copy);
       }
@@ -673,7 +683,8 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
   };
   switch(source.kind){
     case 'cursedSkull':{
-      const open=positions.filter(position=>board[position]===null);
+      const reserved=shopReservations(run);
+      const open=positions.filter(position=>board[position]===null&&!reserved.has(position));
       if(!open.length||!takeLinkActivation(spin,source,'cursedSkull',extra))break;
       const recruit=addSpinUnit(spin,'page',0,0,pick(open,spin.random));
       announce('招募 '+name(recruit)+'，放入相邻空格。',[recruit]);
@@ -860,8 +871,9 @@ export function resolveSpin(run:Run){
   run.gold-=spinCost(run.shop.paidSpins);
   const waiting=joinPendingRecruits(run);
   const seed=(run.seed^Math.imul(run.stage+1,0xb4b82e39)^Math.imul(++run.shop.paidSpins,0x7f4a7c15))>>>0;
-  const {board,positioned}=drawPaidShopBoard(run.roster,run.spells,{rng:seed});
-  const drawn=wheelFrame(board,run.roster);
+  const reserved=shopReservations(run);
+  const {board,positioned}=drawPaidShopBoard(run.roster,run.spells,{rng:seed},reserved);
+  const drawn=wheelFrame(board,run.roster,[...reserved.keys()]);
   const spin:Spin={
     run,board,units:new Map(run.roster.map(unit=>[unit.id,unit])),random:{rng:(seed^0x92dbf76b)>>>0},events:[],
     pending:new Set(board.keys()),examined:new Set(),joined:new Set(),
@@ -883,10 +895,14 @@ export function resolveSpin(run:Run){
     });
   }while(spin.pending.size||evolved);
   // Add newly earned scrolls to the preview once the current links have resolved.
-  placeSpellPreviews(board,run.spells.filter(spell=>!previousSpells.has(spell.id)),previewRandom(run.seed,run.stage,run.nextId));
-  const settled=wheelFrame(board,run.roster);
+  const afterReservations=shopReservations(run);
+  placeSpellPreviews(board,run.spells.filter(spell=>!previousSpells.has(spell.id)),
+    previewRandom(run.seed,run.stage,run.nextId),afterReservations);
+  const settled=wheelFrame(board,run.roster,[...afterReservations.keys()]);
   const result={
     drawn:drawn.board,drawnStats:drawn.stats,settled:settled.board,settledStats:settled.stats,events:spin.events,
+    ...(drawn.lockedSlots?{drawnLocks:drawn.lockedSlots}:{}),
+    ...(settled.lockedSlots?{settledLocks:settled.lockedSlots}:{}),
     positioned,fallbackDraws:drawn.board.filter(Boolean).length-positioned,
   };
   run.shop.board=board;

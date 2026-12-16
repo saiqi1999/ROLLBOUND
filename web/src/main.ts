@@ -15,6 +15,7 @@ import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMi
 import {unitStats,wheelFrame} from './shop/model.ts';
 import {buy,canSpin,frozenShopSlots,refreshShop,resolveSpin,spinCost,toggleShopFreeze} from './shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
+import {shopReservations} from './shop/wheel.ts';
 import {loadRun,saveRun} from './save.ts';
 import {unitNames} from './unit-names.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
@@ -23,7 +24,7 @@ import {recordPlaytestBattle} from './playtest-run.ts';
 import {art,fullscreenLabel,spellArt,unitTags} from './view/common.ts';
 import {audioSettings,bindAudioSettings,paintAudioButtons} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
-import {paintShopBoard,paintShopControls,paintShopGold,paintShopOpponent,paintSpinSummary,renderShop,shopRoster,showShopSpend} from './view/shop.ts';
+import {paintShopBoard,paintShopControls,paintShopFight,paintShopGold,paintShopOpponent,paintSpinSummary,renderShop,shopRoster,showShopSpend} from './view/shop.ts';
 import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
 import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
@@ -39,6 +40,8 @@ const getSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const loaded=loadRun();
 let run:Run=loaded??newRun(getSeed());
 let spinController:AbortController|undefined;
+const fightDelayMs=1250;
+let fightConfirmation:AbortController|undefined;
 let arena:typeof Arena|undefined,arenaReady=false,arenaToken=0,arenaWait=0;
 let timer=0,startedAt=0,remaining=0,paused=false,speed=1;
 let frames:PlaybackFrame[]=[],frameIndex=0,pending:BattleWindow|undefined,playbackStart:Battle|undefined;
@@ -52,6 +55,7 @@ const clearShopHand=bindShopHand(app,playHandCard,face=>{
 });
 portraitPhone.addEventListener('change',()=>{
   clearShopHand();
+  cancelFightConfirmation();
   if(run.phase!=='battle'&&replayIndex===undefined)return;
   arena?.setArenaPlayback(speed,paused||portraitPhone.matches);
   if(portraitPhone.matches){
@@ -147,6 +151,45 @@ function launchBattle(){
   render();
   playSound('fight');
   return true;
+}
+
+function cancelFightConfirmation(announce=false){
+  if(!fightConfirmation)return;
+  fightConfirmation.abort();
+  fightConfirmation=undefined;
+  const button=app.querySelector<HTMLButtonElement>('[data-act="fight"]');
+  if(!button||run.phase!=='shop')return;
+  delete button.dataset.fightStage;
+  button.removeAttribute('aria-describedby');
+  paintShopFight(app,run,!!spinController);
+  if(announce)shopNotice('已取消开战。');
+}
+
+function confirmFight(button:HTMLButtonElement){
+  if(fightConfirmation){cancelFightConfirmation(true);return;}
+  const current=run;
+  const stage=current.stage;
+  const confirmation=fightConfirmation=new AbortController();
+  const download=isMirrorRound(stage+1)&&!mirrorLineup(current)?prepareMirrors():undefined;
+  clearShopHand();
+  button.dataset.fightStage='countdown';
+  button.style.setProperty('--fight-delay',fightDelayMs+'ms');
+  button.setAttribute('aria-describedby','spin-event');
+  paintShopFight(app,run);
+  shopNotice('即将开战，再点开战或操作商店可取消。');
+  playSound('confirm');
+  const timeout=window.setTimeout(async()=>{
+    if(download&&!mirrorLineup(current)){
+      button.dataset.fightStage='matching';
+      paintShopFight(app,run);
+      shopNotice('正在匹配影子对手…');
+      await download.catch(()=>{});
+    }
+    if(confirmation.signal.aborted||run!==current||run.stage!==stage||run.phase!=='shop')return;
+    cancelFightConfirmation();
+    if(!spinController)launchBattle();
+  },fightDelayMs);
+  confirmation.signal.addEventListener('abort',()=>window.clearTimeout(timeout),{once:true});
 }
 
 function modal(title:string,html:string){
@@ -273,7 +316,7 @@ async function spinShop(){
   message.textContent='转动中…';
   try{
     await afterNextPaint();
-    const previous=wheelFrame(run.shop.board,run.roster);
+    const previous=wheelFrame(run.shop.board,run.roster,[...shopReservations(run).keys()]);
     const result=resolveSpin(run);
     if(!result)return;
     save();
@@ -476,6 +519,7 @@ function mountBattle(){
   const token=++arenaToken;
   arenaReady=false;
   const host=renderBattle(app,run,replayIndex!==undefined);
+  window.scrollTo(0,0);
   const notice=app.querySelector<HTMLElement>('#arena-notice')!;
   const ready=(message?:string)=>{
     if(token!==arenaToken)return;
@@ -504,6 +548,7 @@ function mountBattle(){
 }
 
 function render(){
+  cancelFightConfirmation();
   clearShopHand();
   if(run.phase==='shop'){
     renderShop(app,run);
@@ -529,8 +574,9 @@ function shopSpend(amount:number,gain=1){
 
 function playHandCard(card:HandCard,target:HandTarget){
   if(run.phase!=='shop'||spinController)return;
+  cancelFightConfirmation();
   const focused=app.contains(document.activeElement);
-  if(card.type==='offer')buyFromHand(card.index,target.slot);
+  if(card.type==='offer')buyFromHand(card.index,card.kind==='spell'?target.slot:undefined);
   else markFromHand(card,target.unitId);
   if(focused&&document.activeElement===document.body){
     const next=app.querySelector<HTMLElement>('.hand-face:enabled')??
@@ -551,19 +597,19 @@ function buyFromHand(index:number,slot?:number){
   save();
   paintShopBoard(app,run);
   paintShopControls(app,run);
-  if(kind)playSound('place');
+  if(kind)playSound('recruit');
   shopSpend(offer.price);
   const newSpells=run.spells.slice(priorSpells);
   if(offer.type==='spell'){
     const visible=run.shop.board.some(symbol=>symbol?.id===newSpells[0].id);
-    shopNotice(offer.title+(visible?'已上盘，摇中时释放。':'已加入待抽取法术，轮盘已满。'));
+    shopNotice(offer.title+(visible?'已上盘，摇中时释放。':'已加入待抽取法术，暂无可用格。'));
     return;
   }
   const bonusSpells=hasRace(offer.kinds[0],'human')?newSpells.filter(spell=>spell.kind==='surge').length:0;
   const pacts=newSpells.filter(spell=>spell.kind==='demonPact').length;
   const recruits=run.roster.slice(priorCount);
   const onWheel=recruits.filter(unit=>run.shop.board.some(slot=>slot?.id===unit.id)).length;
-  const placement=onWheel===recruits.length?'已上盘':onWheel===0?'轮盘已满，已加入阵容':
+  const placement=onWheel===recruits.length?'已上盘':onWheel===0?'暂无可用格，已加入阵容':
     onWheel+' 名上盘，'+(recruits.length-onWheel)+' 名加入阵容';
   const rewardGold=run.gold-priorGold+offer.price;
   const growth=rewardGold?' · 狼人触发 '+rewardGold/WEREWOLF_RECRUIT_GOLD+' 次，永久 '+
@@ -599,13 +645,22 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   const name=unitNames(unit).label;
   const message=result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
     (unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
-    name+'已贴上'+magicTags[tag].name+'标签。'+(result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');
+    name+'已贴上'+magicTags[tag].name+'标签。'+(tag==='lock'?'已预留所在格。':'')+
+    (result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');
   const pacts=run.spells.length-previousSpells;
   const strength=(run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH)-previousStrength;
   const reward=(pacts?'获得 '+pacts+' 张恶魔契约。':'')+(strength?'恶魔契约强度 +'+strength+'。':'')+
     (result.copiedTag?'获得 1 枚'+magicTags[result.copiedTag].name+'标签。':'');
   shopNotice((offerIndex===undefined?'':'已扣 '+run.shop.offers[offerIndex].price+' 金。')+message+reward);
 }
+
+function cancelFightForOtherAction(event:Event){
+  if(fightConfirmation&&event.target instanceof Element&&!event.target.closest('[data-act="fight"]')){
+    cancelFightConfirmation(true);
+  }
+}
+document.addEventListener('pointerdown',cancelFightForOtherAction,true);
+document.addEventListener('click',cancelFightForOtherAction,true);
 
 app.addEventListener('click',event=>{
   const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button');
@@ -655,26 +710,7 @@ app.addEventListener('click',event=>{
         if(keepFocus&&button.disabled)app.querySelector<HTMLElement>('[data-act="freeze"]')?.focus({preventScroll:true});
       }
       break;
-    case 'fight':{
-      const current=run;
-      const stage=current.stage;
-      const download=isMirrorRound(stage+1)&&!mirrorLineup(current)?prepareMirrors():undefined;
-      if(download){
-        button.disabled=true;
-        button.setAttribute('aria-busy','true');
-        button.querySelector('small')!.textContent='匹配中…';
-        shopNotice('正在匹配影子对手…');
-        void download.then(()=>{
-          if(run!==current||run.stage!==stage||run.phase!=='shop')return;
-          button.removeAttribute('aria-busy');
-          if(spinController)return;
-          if(!launchBattle())paintShopControls(app,run);
-        });
-      }else{
-        launchBattle();
-      }
-      break;
-    }
+    case 'fight':confirmFight(button);break;
     case 'pause':togglePause();break;
     case 'step':paused=true;stopTimer();stopEffects('battle');tick();break;
     case 'speed':stopTimer();speed=speed===1?2:speed===2?4:1;paintControls();schedule();break;
@@ -711,11 +747,13 @@ app.addEventListener('click',event=>{
 });
 
 document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&fightConfirmation)cancelFightConfirmation(true);
   if(settlingBattle||dialog.open||(replayIndex===undefined&&run.phase!=='battle')||['BUTTON','SELECT'].includes((event.target as HTMLElement).tagName))return;
   if(event.code==='Space'){event.preventDefault();togglePause();}
   if(event.code==='ArrowRight'&&paused){event.preventDefault();stopEffects('battle');tick();}
 });
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)cancelFightConfirmation();
   if(document.hidden&&(run.phase==='battle'||replayIndex!==undefined)&&!paused)togglePause();
   if(!document.hidden){
     void flushLineupLogs();

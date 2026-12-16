@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tagOffer} from '../src/data.ts';
+import {spellOffer,tagOffer,unitOffer} from '../src/data.ts';
 import {newRun,startBattle} from '../src/engine.ts';
 import {addTag,cornerSlots,magicTags,normalizeAppliedTag,tagCount,tagIds,tagRegions} from '../src/magic-tags.ts';
 import {wheelFrame} from '../src/shop/model.ts';
 import {buy,recruit,resolveSpin,shopOffers} from '../src/shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
-import {drawPaidShopBoard,unitSlot} from '../src/shop/wheel.ts';
+import {drawPaidShopBoard,shopReservations,unitSlot} from '../src/shop/wheel.ts';
 
 test('the mixed slot splits categories evenly in grades with both spells and tags',()=>{
   const samples=4096, kinds=new Set();
@@ -24,6 +24,56 @@ test('the mixed slot splits categories evenly in grades with both spells and tag
   }
   assert.ok(Math.abs(spells/(spells+lowerGradeTags)-.5)<.025);
   assert.deepEqual([...kinds].sort(),[...tagIds].sort());
+});
+
+test('a locked slot stays assigned even on rolls that miss its owner',()=>{
+  const run=newRun(34);
+  const owner=recruit(run,'guard');
+  const centered=recruit(run,'wizard');
+  centered.tag='center';
+  addTag(run.tagInventory,'lock');
+  assert.equal(applyMagicTag(run,owner.id,'lock').reason,'unknownTarget');
+  assert.equal(tagCount(run.tagInventory,'lock'),1);
+
+  run.shop.board[5]=unitSlot(owner);
+  assert.ok(applyMagicTag(run,owner.id,'lock').ok);
+  assert.equal(owner.lockedSlot,5);
+  for(let i=0;i<30;i++)recruit(run,'archer');
+
+  let misses=0;
+  for(let seed=1;seed<=80;seed++){
+    const {board}=drawPaidShopBoard(run.roster,[{id:'test-spell',kind:'surge'}],{rng:seed});
+    assert.ok(board[5]===null||board[5].id===owner.id);
+    assert.ok(board.some((slot,index)=>slot?.id===centered.id&&tagRegions.center.includes(index)));
+    assert.ok(board.every((slot,index)=>slot?.id!==owner.id||index===5));
+    if(board[5]===null)misses++;
+  }
+  assert.ok(misses>0&&misses<80);
+
+  addTag(run.tagInventory,'growth');
+  assert.equal(applyMagicTag(run,owner.id,'growth').previous,'lock');
+  assert.equal(owner.lockedSlot,undefined);
+  assert.equal(shopReservations(run).size,0);
+});
+
+test('neither recruit previews nor spells fill an empty reserved slot',()=>{
+  const run=newRun(55);
+  const owner=recruit(run,'guard');
+  run.shop.board[5]=unitSlot(owner);
+  run.shop.offers=[tagOffer('lock'),unitOffer('soldier'),spellOffer('fireball'),unitOffer('archer')];
+  run.gold=30;
+  assert.ok(buyAndApplyMagicTag(run,0,owner.id).ok);
+  run.shop.board=run.shop.board.map((_,slot)=>slot===5?null:unitSlot(recruit(run,'medic')));
+  assert.ok(buy(run,1,5));
+  assert.ok(buy(run,2,5));
+  assert.equal(run.shop.board[5],null);
+  assert.equal(run.roster.at(-1).kind,'soldier');
+  assert.equal(run.spells.at(-1).kind,'fireball');
+
+  addTag(run.tagInventory,'remove');
+  assert.ok(applyMagicTag(run,owner.id,'remove').ok);
+  assert.ok(buy(run,3,5));
+  assert.equal(run.shop.board[5].kind,'archer');
 });
 
 test('buying a tag pays once, and replacing a tag updates only the live wheel',()=>{

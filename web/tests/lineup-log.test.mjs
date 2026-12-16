@@ -32,6 +32,18 @@ test('lineup snapshots preserve older opening attack values and label new combat
   assert.deepEqual(old.lineup.starters.map(unit=>unit.atk),[5,7]);
 });
 
+test('a fighter keeps its lock badge locally without exporting shop placement',()=>{
+  const run=newRun(161);
+  const owner=recruit(run,'orc');
+  owner.tag='lock';
+  owner.lockedSlot=5;
+  startLoggedBattle(run);
+  assert.equal(run.battle.units[0].tag,'lock');
+  const [saved]=captureLineup(run).lineup.starters;
+  assert.equal(saved.tag,undefined);
+  assert.equal(Object.hasOwn(saved,'lockedSlot'),false);
+});
+
 function database(t){
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());

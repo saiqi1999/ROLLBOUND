@@ -7,8 +7,21 @@ export const WHEEL_SIZE=WHEEL_WIDTH**2;
 export const unitSlot=({id,kind}:UnitInstance)=>({type:'unit' as const,id,kind});
 export const spellSlot=(spell:SpellInstance)=>({...spell,type:'spell' as const});
 
-export function randomOpenSlot(board:ShopSlot[],random:RandomState){
-  const open=[...board.keys()].filter(index=>board[index]===null);
+export function wheelReservations(units:Iterable<UnitInstance>){
+  const reserved=new Map<number,string>();
+  for(const {id,tag,lockedSlot} of units){
+    if(tag==='lock'&&lockedSlot!==undefined&&Number.isInteger(lockedSlot)&&
+      lockedSlot>=0&&lockedSlot<WHEEL_SIZE&&!reserved.has(lockedSlot))reserved.set(lockedSlot,id);
+  }
+  return reserved;
+}
+
+export function shopReservations({roster,pendingRecruits}:{roster:UnitInstance[];pendingRecruits:UnitInstance[]}){
+  return wheelReservations([...roster,...pendingRecruits]);
+}
+
+export function randomOpenSlot(board:ShopSlot[],random:RandomState,reserved:ReadonlyMap<number,string>){
+  const open=[...board.keys()].filter(index=>board[index]===null&&!reserved.has(index));
   return open.length?pick(open,random):undefined;
 }
 
@@ -24,7 +37,7 @@ export function neighborSlots(index:number){
   return neighbors;
 }
 
-function symbolPool(roster:UnitInstance[],spells:SpellInstance[]):ShopSlot[]{
+function symbolPool(roster:UnitInstance[],spells:SpellInstance[]):NonNullable<ShopSlot>[]{
   return [
     ...roster.map(unitSlot),
     ...spells.map(spellSlot),
@@ -32,16 +45,41 @@ function symbolPool(roster:UnitInstance[],spells:SpellInstance[]):ShopSlot[]{
 }
 
 export function drawShopBoard(roster:UnitInstance[],spells:SpellInstance[],random:RandomState){
-  const board=shuffle(symbolPool(roster,spells),random).slice(0,WHEEL_SIZE);
+  const reserved=wheelReservations(roster);
+  if(reserved.size){
+    const board:ShopSlot[]=Array(WHEEL_SIZE).fill(null);
+    fillBoard(board,symbolPool(roster,spells),random,reserved);
+    return board;
+  }
+  const board:ShopSlot[]=shuffle(symbolPool(roster,spells),random).slice(0,WHEEL_SIZE);
   while(board.length<WHEEL_SIZE)board.push(null);
   return shuffle(board,random);
 }
 
-export function drawPaidShopBoard(roster:UnitInstance[],spells:SpellInstance[],random:RandomState){
+function fillBoard(board:ShopSlot[],pool:NonNullable<ShopSlot>[],random:RandomState,reserved:ReadonlyMap<number,string>){
+  const open=shuffle([...board.keys()].filter(slot=>!board[slot]&&!reserved.has(slot)),random);
+  const drawn=shuffle(pool,random);
+  const byOwner=new Map([...reserved].map(([slot,id])=>[id,slot]));
+  let positioned=0;
+  // A reservation changes placement. The owner still has to be among the randomly drawn symbols.
+  for(const symbol of drawn.slice(0,open.length+reserved.size)){
+    const slot=byOwner.get(symbol.id);
+    if(slot===undefined)continue;
+    board[slot]=symbol;
+    positioned++;
+  }
+  const ordinary=drawn.filter(({id})=>!byOwner.has(id));
+  for(const [index,symbol] of ordinary.slice(0,open.length).entries())board[open[index]]=symbol;
+  return positioned;
+}
+
+export function drawPaidShopBoard(
+  roster:UnitInstance[],spells:SpellInstance[],random:RandomState,reserved=wheelReservations(roster),
+){
   const candidates=roster.flatMap(unit=>
-    isRegionTag(unit.tag)?[{unit,slots:shuffle([...tagRegions[unit.tag]],random)}]:[],
+    isRegionTag(unit.tag)?[{unit,slots:shuffle(tagRegions[unit.tag].filter(slot=>!reserved.has(slot)),random)}]:[],
   );
-  if(!candidates.length)return {board:drawShopBoard(roster,spells,random),positioned:0};
+  if(!candidates.length&&!reserved.size)return {board:drawShopBoard(roster,spells,random),positioned:0};
 
   type Candidate=typeof candidates[number];
   const matches=new Map<number,Candidate>();
@@ -66,8 +104,6 @@ export function drawPaidShopBoard(roster:UnitInstance[],spells:SpellInstance[],r
     board[slot]=unitSlot(unit);
     matchedIds.add(unit.id);
   }
-  const open=shuffle([...board.keys()].filter(slot=>!board[slot]),random);
   const pool=symbolPool(roster.filter(unit=>!matchedIds.has(unit.id)),spells);
-  for(const [index,symbol] of shuffle(pool,random).slice(0,open.length).entries())board[open[index]]=symbol;
-  return {board,positioned:matches.size};
+  return {board,positioned:matches.size+fillBoard(board,pool,random,reserved)};
 }
