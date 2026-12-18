@@ -1,4 +1,4 @@
-import {units,type Kind,type Offer,type ShopSpellKind} from '../data.ts';
+import {units,type Kind,type Race,type Offer,type ShopSpellKind} from '../data.ts';
 import type {AppliedTag} from '../magic-tags.ts';
 
 export type UnitInstance = {
@@ -37,6 +37,7 @@ export type ShopSpinResult = {
   fallbackDraws:number;
 };
 export type ShopState = {
+  searches?:{race:Race;choices:Kind[]}[];
   offers:Offer[];
   freeze?:{throughStage:number;slots:number[]};
   refreshes:number;

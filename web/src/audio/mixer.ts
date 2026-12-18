@@ -43,6 +43,10 @@ const soundMix:Record<EffectSound,SoundMix>={
   hitStone:{group:'battle',level:.61,priority:2,pitchCents:45},
   shieldContact:{group:'battle',level:.48,priority:2,pitchCents:40},
   shieldBreak:{group:'battle',level:.60,priority:2,pitchCents:35},
+  deathOrc:{group:'battle',level:.42,priority:2,pitchCents:70},
+  deathHuman:{group:'battle',level:.43,priority:2,pitchCents:75},
+  deathDemon:{group:'battle',level:.47,priority:2,pitchCents:75},
+  deathUndead:{group:'battle',level:.52,priority:2,pitchCents:85},
   deathFlesh:{group:'battle',level:.52,priority:2,pitchCents:50},
   deathGel:{group:'battle',level:.51,priority:2,pitchCents:65},
   deathBone:{group:'battle',level:.51,priority:2,pitchCents:45},
@@ -54,7 +58,7 @@ const soundMix:Record<EffectSound,SoundMix>={
   verdict:{group:'battle',level:.88,priority:3},
 };
 
-export const effectVoiceLimit=3;
+export const effectVoiceLimit=4;
 const voices=new Set<Voice>();
 const fadingVoices=new Set<Voice>();
 const variants=new Map<EffectSound,VariantHistory>();

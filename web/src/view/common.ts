@@ -16,11 +16,11 @@ export function art(kind:Kind,cls='',animate=true){
   return '<img class="sprite '+cls+'" src="'+base+'art/'+portrait+'.png" alt="">';
 }
 export function spellArt(kind:SpellKind,cls=''){
-  return '<img class="sprite '+cls+'" src="'+base+'spells/'+kind+'.png" alt="">';
+  return '<img class="sprite '+cls+'" src="'+base+'spells/'+kind+(kind==='search'?'.svg':'.png')+'" alt="">';
 }
 export const tagArt=(tag:TagId,cls='')=>tag==='corner'?
   '<i class="tag-icon corner-icon '+cls+'" aria-hidden="true"></i>':
-  '<img class="tag-icon '+cls+'" src="'+base+'tags/'+tag+'.png" alt="">';
+  '<img class="tag-icon '+cls+'" src="'+base+'tags/'+tag+(tag==='mutate'||tag==='midasBomb'?'.svg':'.png')+'" alt="">';
 export const tagBadge=(tag:TagId)=>'<span class="tag-badge"'+tooltip(magicTags[tag].name+'标签。'+magicTags[tag].text)+'>'+
   tagArt(tag)+'<span class="sr-only">'+magicTags[tag].name+'标签</span></span>';
 export const lineupExport=lineupLogging?

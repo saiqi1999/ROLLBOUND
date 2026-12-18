@@ -86,7 +86,7 @@ test('shield contact, shattering and through-damage stay distinct from release',
 
 test('fireball uses a cast and the struck material rather than a generic impact',()=>{
   const fireball={phase:'法术',spell:'fireball',source:'spell-0',target:'golem',healthLost:7,shieldLost:0};
-  assert.deepEqual(sounds(cues([fireball,death('golem')])),['hitStone','deathStone','attackCast']);
+  assert.deepEqual(sounds(cues([fireball,death('golem')])),['hitStone','deathDemon','attackCast']);
   assert.deepEqual(sounds(cues([{phase:'法术',spell:'fireball',source:'spell-0'}])),[]);
 });
 
@@ -95,10 +95,10 @@ test('victims that also attack play their fall after their swing',()=>{
   const result=cues(moments);
   const falls=result.filter(cue=>cue.sound.startsWith('death'));
   assert.equal(falls.length,1);
-  assert.equal(falls[0].sound,'deathBone');
+  assert.equal(falls[0].sound,'deathUndead');
   assert.ok(falls[0].delayMs>attackContactMs('page'));
   assert.ok(falls[0].delayMs>attackContactMs('axeman'));
-  assert.deepEqual(sounds(cues([death('bear')])),['deathFlesh']);
+  assert.deepEqual(sounds(cues([death('bear')])),['deathOrc']);
 });
 
 test('zero-damage attacks still have a release and movement and buffs have none',()=>{
@@ -118,5 +118,18 @@ test('the combat sound slices match the packed mono PCM file',()=>{
       assert.ok(offset>=end&&length>0&&44+2*(offset+length)<=wav.length);
       end=offset+length;
     }
+  }
+});
+
+test('death voices are race-specific even for armored units, with material hits kept separate',()=>{
+  for(const [target,hit,fall] of [
+    ['guard','hitArmor','deathHuman'],['plate','hitArmor','deathOrc'],
+    ['bone','hitBone','deathUndead'],['golem','hitStone','deathDemon'],
+  ]){
+    assert.deepEqual(sounds(cues([attack('sword','strike',9,0,target),death(target)])),[hit,fall,'attackSwing']);
+    assert.ok(effectSlices[fall].length>=2);
+  }
+  for(const key of ['hitFlesh','hitBone','hitGel','hitStone','hitArmor']){
+    assert.ok(effectSlices[key].every(([,length])=>length>=effectSampleRate*.2));
   }
 });

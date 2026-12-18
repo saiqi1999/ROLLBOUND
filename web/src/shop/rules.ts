@@ -7,14 +7,14 @@ import {
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellbladeGain,spellOffer,spells,tagOffer,
-  unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
+  races,type Race,unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
 import type {Run} from '../engine.ts';
-import {pick,rng,type RandomState} from '../battle/random.ts';
-import {addTag,cornerSlots,magicTags,tagCount,tagIds,type TagId} from '../magic-tags.ts';
+import {pick,shuffle,rng,type RandomState} from '../battle/random.ts';
+import {addTag,cornerSlots,magicTags,randomTagIds,tagCount,tagIds,type TagId} from '../magic-tags.ts';
 import {
   grantGrowth,unitStats,wheelFrame,type ShopEvent,type ShopSlot,type ShopState,
   type PendingRecruit,type SpellInstance,type UnitGrowth,type UnitInstance,
@@ -54,7 +54,7 @@ const kindsByGrade=grades.map(grade=>shopKinds.filter(kind=>unitGrade(kind)===gr
 const lowestUnitPrices=kindsByGrade.map(kinds=>Math.min(...kinds.map(kind=>unitOffer(kind).price)));
 const mixedByGrade=grades.map(grade=>({
   spells:shopSpellKinds.filter(kind=>spells[kind].grade===grade),
-  tags:tagIds.filter(tag=>magicTags[tag].grade===grade),
+  tags:randomTagIds.filter(tag=>magicTags[tag].grade===grade),
 }));
 const higherGradeOrcs=orcKinds.filter(kind=>unitGrade(kind)>=ORC_SUMMON_MIN_GRADE);
 const gradeOdds=[
@@ -260,7 +260,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
     if(unitGrade(kind)<=WEREBEAR_PURCHASE_MAX_GRADE){
       const rewardRandom=previewRandom(run.seed,run.stage,run.nextId);
       for(const unit of run.roster){
-        if(unit.kind==='werebear')addTag(run.tagInventory,pick(tagIds,rewardRandom));
+        if(unit.kind==='werebear')addTag(run.tagInventory,pick(randomTagIds,rewardRandom));
       }
     }
     const recruits=offer.kinds.map((kind,slot)=>recruitForShop(run,kind,0,0,slot===0?offer.identity?.personalName:undefined));
@@ -307,7 +307,7 @@ export function detachShopUnit(run:Run,id:string){
 }
 
 export const spinCost=(paidSpins:number)=>1+Math.floor(paidSpins/2);
-export const canSpin=(run:Run)=>run.phase==='shop'&&run.gold>=spinCost(run.shop.paidSpins)&&
+export const canSpin=(run:Run)=>run.phase==='shop'&&!run.shop.searches?.length&&run.gold>=spinCost(run.shop.paidSpins)&&
   (run.roster.length+run.spells.length>0||run.pendingRecruits.some(unit=>!unit.atRoundEnd));
 
 export function hasShopAction(run:Run){
@@ -317,7 +317,7 @@ export function hasShopAction(run:Run){
     weight>0&&goldAfterRefresh>=lowestUnitPrices[grade])))return true;
 
   const boardUnits=run.roster.filter(unit=>run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===unit.id));
-  const canTag=(tag:TagId)=>boardUnits.some(unit=>unit.tag!==tag);
+  const canTag=(tag:TagId)=>boardUnits.some(unit=>unit.tag!==tag&&(tag!=='mutate'||unitGrade(unit.kind)<4));
   return run.shop.offers.some(offer=>!offer.sold&&run.gold>=offer.price&&
     (offer.type!=='tag'||canTag(offer.tag)))||
     tagIds.some(tag=>tagCount(run.tagInventory,tag)>0&&canTag(tag));
@@ -468,6 +468,32 @@ function grantLinkGrowth(spin:Spin,unit:UnitInstance,ability:Kind,amount:UnitGro
   return true;
 }
 
+function queueSearch(run:Run,random:RandomState){
+  const counts=new Map((Object.keys(races) as Race[]).map(race=>[race,0]));
+  for(const unit of run.roster){
+    for(const race of unitRaces(unit.kind))counts.set(race,counts.get(race)!+1);
+  }
+  const highest=Math.max(...counts.values());
+  const race=pick([...counts.keys()].filter(key=>counts.get(key)===highest),random);
+  const choices=shuffle(shopKinds.filter(kind=>hasRace(kind,race)),random).slice(0,3);
+  (run.shop.searches??=[]).push({race,choices});
+  return race;
+}
+
+export function chooseSearch(run:Run,index:number){
+  const queue=run.shop.searches;
+  const kind=queue?.[0]?.choices[index];
+  if(run.phase!=='shop'||!queue||!kind||!Number.isInteger(index))return;
+  queue.shift();
+  const previous=run.spells.length;
+  const unit=recruitForShop(run,kind);
+  const random=previewRandom(run.seed,run.stage,run.nextId);
+  const reserved=shopReservations(run);
+  placePreview(run.shop.board,unitSlot(unit),random,reserved);
+  placeSpellPreviews(run.shop.board,run.spells.slice(previous),random,reserved);
+  return unit;
+}
+
 function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
   const {run,random}=spin;
   const focus=[slot.id];
@@ -475,6 +501,11 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
   writeSpinSlot(spin,index,null);
   let description:string;
   switch(slot.kind){
+    case 'search':{
+      const race=queueSearch(run,random);
+      description='搜寻'+races[race]+'棋子，联动结束后选择。';
+      break;
+    }
     case 'surge':{
       const targets=onBoard(spin,neighborSlots(index));
       for(const unit of targets){
@@ -563,7 +594,7 @@ function triggerShopDeath(spin:Spin,source:UnitInstance){
       descriptions.push(recruits.map(name).join('、')+'入队，'+placed+' 名入盘');
     },
     rewardTag(){
-      const tag=pick(tagIds,spin.random);
+      const tag=pick(randomTagIds,spin.random);
       addTag(spin.run.tagInventory,tag);
       descriptions.push('获得'+magicTags[tag].name+'标签');
     },

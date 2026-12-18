@@ -3,7 +3,7 @@ import path from 'node:path';
 import {encounters,REFRESH_COST} from '../src/data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle} from '../src/engine.ts';
 import {expeditionProgress} from '../src/expedition.ts';
-import {buy,refreshShop,resolveSpin,spinCost} from '../src/shop/rules.ts';
+import {buy,chooseSearch,refreshShop,resolveSpin,spinCost} from '../src/shop/rules.ts';
 import {unitStats} from '../src/shop/model.ts';
 import {applyMagicTag} from '../src/shop/tags.ts';
 import {isRegionTag,isRemovalTag,tagCount,tagIds} from '../src/magic-tags.ts';
@@ -68,6 +68,7 @@ export function spendShopGold(run,{spins=2,maxRefreshes=1,buySpells=true,buyUnit
   for(let count=0;count<spinCount;count++){
     const result=resolveSpin(run);
     if(!result)break;
+    while(run.shop.searches?.length)chooseSearch(run,pick([0,1,2],random));
     positioned+=result.positioned;
     fallbackDraws+=result.fallbackDraws;
   }

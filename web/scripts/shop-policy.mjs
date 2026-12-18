@@ -5,9 +5,9 @@ import {expeditionProgress,EXPEDITION_TROPHIES} from '../src/expedition.ts';
 import {FIELD_LIMIT} from '../src/battle/model.ts';
 import {isRemovalTag} from '../src/magic-tags.ts';
 import {unitStats} from '../src/shop/model.ts';
-import {buy,canSpin,canRefreshShop,resolveSpin,refreshShop,spinCost,toggleShopFreeze,frozenShopSlots} from '../src/shop/rules.ts';
+import {buy,chooseSearch,canSpin,canRefreshShop,resolveSpin,refreshShop,spinCost,toggleShopFreeze,frozenShopSlots} from '../src/shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
-import {shopReservations} from '../src/shop/wheel.ts';
+import {neighborSlots,shopReservations} from '../src/shop/wheel.ts';
 
 const priorities={
   human:{guard:92,soldier:74,lancer:86,archer:84,swordsman:84,axeman:104,wizard:129,templar:101,medic:64},
@@ -138,6 +138,7 @@ function unitValue(kind,c,{race,style,neutrals,probe,priority}){
 function spellValue(kind,{race,style},c){
   const {count:k,n,stage,danger}=c;
   switch(kind){
+    case 'search':return n<14?99:0;
     case 'recruit':return race==='human'&&n<15?102:style==='open'&&n<6?78:0;
     case 'summonSkeletons':return k.king&&n<13?94:race==='undead'&&n<6&&k.bone?73:0;
     case 'summonOrc':return race==='orc'&&n<14?85:0;
@@ -152,6 +153,12 @@ function tagValue(tag,u,c,plan,free){
   const kind=u.kind,p=stats.get(u.id),relative=p/top;
   if(tag===u.tag)return 0;
   const disposable=!hasRace(kind,plan.race)||['page','guard','slime','bat','hellSlime'].includes(kind);
+  if(tag==='mutate')return unitGrade(kind)<4&&disposable&&relative<.55&&!u.tag?79:0;
+  if(tag==='midasBomb'){
+    const index=c.positions.get(u.id);
+    const group=c.visible.filter(other=>neighborSlots(index).includes(c.positions.get(other.id))||other===u);
+    return group.length<n&&group.every(other=>stats.get(other.id)<top*.22&&!other.tag)?95:0;
+  }
   if(isRemovalTag(tag)){
     if(n<=1)return 0;
     if(kind==='slime'||kind==='hellSlime')return (tag==='midas'?165:135)+n;
@@ -272,7 +279,14 @@ export function playShop(run,opponent,plan,onAction,onShelf){
       case 'inventory':ok=applyMagicTag(run,id,tag).ok;break;
       case 'refresh':ok=refreshShop(run);break;
       case 'thaw':case 'freeze':ok=toggleShopFreeze(run);break;
-      case 'spin':ok=resolveSpin(run);break;
+      case 'spin':
+        ok=resolveSpin(run);
+        while(run.shop.searches?.length){
+          const context=inspect(run,enemy,plan.race);
+          const scores=run.shop.searches[0].choices.map(kind=>unitValue(kind,context,plan));
+          chooseSearch(run,scores.indexOf(Math.max(...scores)));
+        }
+        break;
     }
     if(!ok||run.gold<0)throw Error('Illegal shop action '+JSON.stringify(action));
     onAction({...action,before,after:run.gold});

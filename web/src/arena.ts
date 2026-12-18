@@ -3,7 +3,7 @@ import {ATTACK_MS,COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from './timing.ts';
 import {arenaHeadRows,decodeArenaSprite} from './arena-art.ts';
 import {actorFeedback,type ActorFeedback,type ActorEffect,type ActorImpact,type PlaybackFrame} from './playback.ts';
 import {COMBAT,isRanged,type Point} from './battle/model.ts';
-import {battleCameraX,battleUnitScale,heavyAttackShake} from './battle/presentation.ts';
+import {openingProjection,ARENA_APPROACH_MS,battleUnitScale,heavyAttackShake} from './battle/presentation.ts';
 import {attackContactFrame,attackContactMs,HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from './battle/attack-presentation.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
 import {orcKinds,type Kind} from './data.ts';
@@ -22,7 +22,7 @@ const focusTexture='unit-focus';
 const focusWidth=footprintWidth+6;
 const UNIT_VISUAL_SCALE=1.5;
 // Match the playable ground below the distant ridges.
-const sand={side:.085,top:.45,bottom:.955};
+const sand={side:.18,top:.45,bottom:.955};
 const HEALTH_PIPS=6;
 const HEALTH_BAR_DEPTH=10000;
 const SHIELD_BAR_SPACE=5;
@@ -61,9 +61,8 @@ class Stage extends Phaser.Scene {
   private readonly kinds:Set<Kind>;
   private readonly highestHeadRow:number;
   private readonly battlefield:HTMLElement;
-  private readonly alliedStartX:number;
-  private readonly viewpoint={x:0};
-  private cameraGoal?:number;
+  private approach={progress:1};
+  private entrance?:Phaser.Tweens.Tween;
   private shake?:Animation;
   private shakeFrame?:PlaybackFrame;
   private presentedFrame?:PlaybackFrame;
@@ -76,11 +75,7 @@ class Stage extends Phaser.Scene {
     if(this.kinds.has('armoredSkeleton'))this.kinds.add('page');
     if(this.kinds.has('tauren'))for(const kind of orcKinds)this.kinds.add(kind);
     this.highestHeadRow=Math.min(fallbackHeadRow,...Array.from(this.kinds,kind=>arenaHeadRows[kind]??fallbackHeadRow));
-    const allies=battle.units.flatMap(unit=>{
-      const actor=battle.runtime.actors[unit.id];
-      return unit.side===0&&unit.field&&actor?[actor.position.x]:[];
-    });
-    this.alliedStartX=allies.length?allies.reduce((sum,x)=>sum+x,0)/allies.length:COMBAT.width/5;
+    if(!battle.openingResolved&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)this.approach.progress=0;
     this.battlefield=battlefield;
     this.onReady=onReady;
   }
@@ -112,6 +107,17 @@ class Stage extends Phaser.Scene {
     await Promise.all([...actors,...effects]);
     if(scene!==this)return;
     if(latest)this.paint(latest.battle,latest.frame,true,false);
+    if(this.approach.progress===0&&latest&&!latest.battle.openingResolved){
+      for(const view of this.views.values()){
+        view.walking=true;
+        this.playLocomotion(view,true);
+      }
+      this.entrance=this.tweens.add({
+        targets:this.approach,progress:1,duration:ARENA_APPROACH_MS,
+        onUpdate:()=>this.projectEntrance(),
+        onComplete:()=>this.finishEntrance(),
+      });
+    }
     this.onReady();
   }
 
@@ -141,20 +147,27 @@ class Stage extends Phaser.Scene {
     if(!playing.paused&&this.scene.isPaused())this.scene.resume();
   }
 
-  private moveCamera(x:number,animate:boolean){
-    if(animate&&this.cameraGoal===x)return;
-    this.cameraGoal=x;
-    this.tweens.killTweensOf(this.viewpoint);
-    const sync=()=>{
-      const offset=Math.round(this.scale.width/2-this.viewpoint.x);
-      this.cameras.main.centerOnX(this.scale.width/2-offset);
-      // The ground uses the same transform as the actors' world coordinates.
-      this.battlefield.style.setProperty('--arena-camera-x',offset+'px');
-    };
-    if(animate)this.tweens.add({targets:this.viewpoint,x,duration:COMBAT_TICK_MS,onUpdate:sync});
-    else{
-      this.viewpoint.x=x;
-      sync();
+  private projectEntrance(){
+    const width=this.scale.width;
+    // The lead actor starts at 20.4% of the simulation width.
+    const home=width*(sand.side+.204*(1-2*sand.side));
+    const projection=openingProjection(width,home,this.approach.progress);
+    this.cameras.main.centerOnX(projection.camera);
+    this.battlefield.style.setProperty('--arena-camera-x',projection.groundOffset+'px');
+    for(const view of this.views.values()){
+      const x=projection.worldX(view.goal.x-.625*width,view.unit.side);
+      view.root.x=x;
+      view.healthBar.x=Math.round(x);
+    }
+  }
+
+  private finishEntrance(){
+    this.approach.progress=1;
+    this.projectEntrance();
+    this.entrance=undefined;
+    for(const view of this.views.values()){
+      view.walking=false;
+      this.playLocomotion(view,true);
     }
   }
 
@@ -173,6 +186,15 @@ class Stage extends Phaser.Scene {
     const {width,height}=this.scale;
     const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const animate=!playing.paused&&!reducedMotion;
+    if(battle.openingResolved&&this.approach.progress<1){
+      this.entrance?.stop();
+      this.finishEntrance();
+    }
+    // A fast playback tick can arrive before Phaser reaches the contact frame.
+    // Deliver outstanding hits before another attack replaces them.
+    if(showEffects&&animate&&frame!==this.presentedFrame){
+      for(const view of this.views.values())this.emitContacts(view,Infinity);
+    }
     if(showEffects&&!animate&&frame!==this.presentedFrame){
       for(const view of this.views.values()){
         view.contacts=undefined;
@@ -185,7 +207,7 @@ class Stage extends Phaser.Scene {
     const sandSide=width*sand.side;
     const unitSpacing=(width-sandSide*2)*COMBAT.separation/COMBAT.width;
     const focusScaleX=Math.min(scale,Math.max(.65,unitSpacing/footprintWidth));
-    const xInset=sandSide+focusWidth*focusScaleX/2;
+    const xInset=sandSide;
     const pipGap=width<600?1:2;
     const pipWidth=Math.max(2,Math.min(Math.round(3*scale),Math.floor((unitSpacing-3-(HEALTH_PIPS-1)*pipGap)/HEALTH_PIPS)));
     const pipHeight=Math.max(4,Math.min(8,Math.round(4*scale)));
@@ -195,9 +217,11 @@ class Stage extends Phaser.Scene {
     const floorTop=Math.max(height*sand.top+footPadding,2-barOffset(this.highestHeadRow,scale));
     const floorBottom=height*sand.bottom-footPadding;
     const cues=actorFeedback(frame?.moments??[]);
-    const projectX=(x:number)=>xInset+(width-2*xInset)*x/COMBAT.width;
-    const cameraX=reducedMotion?width/2:battleCameraX(width,projectX(this.alliedStartX),battle.runtime.tick);
-    this.moveCamera(cameraX,animate&&!snap&&this.cameraGoal!==undefined);
+    const projectX=(x:number)=>.625*width+xInset+(width-2*xInset)*x/COMBAT.width;
+    if(this.approach.progress===1){
+      this.cameras.main.centerOnX(1.125*width);
+      this.battlefield.style.setProperty('--arena-camera-x','0px');
+    }
     const project=(position:Point)=>({
       x:projectX(position.x),
       y:floorTop+(floorBottom-floorTop)*position.y/COMBAT.height,
@@ -273,7 +297,7 @@ class Stage extends Phaser.Scene {
           if(--remainingHits===0||hit.lethal)paintBar(unit);
           this.reactToImpact(targetView,hit,hit.source?this.views.get(hit.source):undefined,animate,frame);
         };
-        if(animate&&source){
+        if(animate&&source&&cues.get(source.id)?.attack&&battle.runtime.actors[source.id]){
           const contacts=strikes.get(source.id)??[];
           contacts.push({frame:attackContactFrame(source.kind,hit.followUp),react});
           strikes.set(source.id,contacts);
@@ -281,6 +305,7 @@ class Stage extends Phaser.Scene {
       }
       if(cue?.death&&!cue.impacts.some(impact=>impact.lethal))reactions.push(()=>this.fall(targetView,animate));
     }
+    if(this.approach.progress<1)this.projectEntrance();
     for(const pose of poses)pose();
     for(const react of reactions)react();
   }
@@ -290,7 +315,7 @@ class Stage extends Phaser.Scene {
     const due=view.contacts.filter(contact=>contact.frame<=index);
     view.contacts=view.contacts.filter(contact=>contact.frame>index);
     for(const contact of due)contact.react();
-    if(!view.contacts.length&&view.afterContact){
+    if(!view.contacts?.length&&view.afterContact){
       const fall=view.afterContact;
       view.afterContact=undefined;
       fall();

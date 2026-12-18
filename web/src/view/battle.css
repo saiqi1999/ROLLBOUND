@@ -141,3 +141,12 @@
   .commanders { padding-inline: 5px; font-size: .625rem; }
   .controls button { font-size: .69rem; }
 }
+
+/* Mirror the adjoining landscape so the camera can pan a full 5/8 screen. */
+.arena-depth::before {
+  content: '';
+  position: absolute;
+  inset: 0 100% 0 -100%;
+  background: inherit;
+  transform: scaleX(-1);
+}

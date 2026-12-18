@@ -23,7 +23,7 @@ test('the mixed slot splits categories evenly in grades with both spells and tag
     if(index<10)assert.deepEqual(shopOffers(seed,index%7,index%9)[3],mixed);
   }
   assert.ok(Math.abs(spells/(spells+lowerGradeTags)-.5)<.025);
-  assert.deepEqual([...kinds].sort(),[...tagIds].sort());
+  assert.deepEqual([...kinds].sort(),[...tagIds].filter(tag=>tag!=='midasBomb').sort());
 });
 
 test('a locked slot stays assigned even on rolls that miss its owner',()=>{

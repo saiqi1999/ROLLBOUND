@@ -1,6 +1,6 @@
 import type {Battle,Moment,Unit} from '../battle/model.ts';
 import {maxHealth} from '../battle/unit-state.ts';
-import type {Kind} from '../data.ts';
+import {unitRaces,type Kind} from '../data.ts';
 import type {PlaybackFrame} from '../playback.ts';
 import {attackContactMs} from '../battle/attack-presentation.ts';
 import type {EffectSound} from './effect-slices.ts';
@@ -46,6 +46,12 @@ const fallAfterImpactMs=24;
 
 function material(unit:Unit|undefined){
   return materialSounds[unit?unitMaterials[unit.kind]:'flesh'];
+}
+
+const raceDeaths={human:'deathHuman',orc:'deathOrc',undead:'deathUndead',demon:'deathDemon'} as const;
+function deathSound(unit:Unit|undefined){
+  const race=unit&&unitRaces(unit.kind)[0];
+  return race?raceDeaths[race]:material(unit).death;
 }
 
 function releaseSound(moment:Moment|undefined,units:Map<string,Unit>):EffectSound|undefined{
@@ -122,7 +128,7 @@ export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:num
   if(shieldBreak)cues.push({sound:'shieldBreak',gain:1,delayMs:contactDelay(shieldBreak,units)});
   if(primary)cues.push(impact(primary,contactDelay(primary.moment,units),shieldBreak ? .78 : 1));
   if(fallen)cues.push({
-    sound:material(units.get(fallen)).death,gain:1,
+    sound:deathSound(units.get(fallen)),gain:1,
     delayMs:Math.max(contactDelay(lastContact.get(fallen),units)+fallAfterImpactMs,contactDelay(attacks.get(fallen),units)),
   });
   if(summon)cues.push({sound:'summon',gain:summon});

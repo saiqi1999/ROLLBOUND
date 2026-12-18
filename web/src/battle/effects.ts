@@ -2,7 +2,7 @@ import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
 import {statGain} from '../health.ts';
-import {magicTags,tagIds} from '../magic-tags.ts';
+import {magicTags,randomTagIds} from '../magic-tags.ts';
 import {deployUnit,interruptActor} from './combat.ts';
 import type {Battle,RecordMoment,Unit} from './model.ts';
 import {pick} from './random.ts';
@@ -76,7 +76,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
       },
       rewardTag(){
         if(unit.side!==0)return;
-        const tag=pick(tagIds,battle.runtime.effectRandom);
+        const tag=pick(randomTagIds,battle.runtime.effectRandom);
         (battle.tagRewards??=[]).push(tag);
         record('阵亡',label(unit)+'使你获得'+magicTags[tag].name+'标签。',[unit.id],{source:unit.id});
       },

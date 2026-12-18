@@ -5,7 +5,7 @@ import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
 import type {PendingRecruit,ShopState,SpellInstance,UnitInstance} from './shop/model.ts';
 import {applyShopEndOrcs,createShop,joinPendingRecruits,offersForNextShop,strengthenDemonPacts} from './shop/rules.ts';
 import {applyShopEndTags} from './shop/tags.ts';
-import {addTag,type TagInventory} from './magic-tags.ts';
+import {addTag,type TagId,type TagInventory} from './magic-tags.ts';
 import {COMBAT_TICK_MS} from './timing.ts';
 import {mirrorLineup,type MirrorBundle} from './mirror-lineups.ts';
 import type {PlaytestProgress} from './playtest-run.ts';
@@ -35,11 +35,17 @@ export function newRun(seed:number):Run{
 }
 
 export function canStartBattle(run:Run){
-  return run.phase==='shop'&&(run.roster.length+run.pendingRecruits.length)>0;
+  return run.phase==='shop'&&!run.shop.searches?.length&&(run.roster.length+run.pendingRecruits.length)>0;
 }
 
-export function isRemovalRewardRound(stage:number){
-  return (stage+1)%2===0;
+export function roundRewards(stage:number):TagId[]{
+  switch(stage+1){
+    case 2:return ['remove'];
+    case 4:return ['midasBomb'];
+    case 6:return ['midas'];
+    case 8:return ['midas','midas'];
+    default:return [];
+  }
 }
 
 export function startBattle(run:Run){
@@ -83,12 +89,10 @@ function finishBattle(run:Run,battle:Battle,outcome:Outcome){
     unit.gainedHealth=result.healthBonus;
   }
   run.results.push(outcome);
+  const rewards=roundRewards(run.stage);
+  if(rewards.length)(battle.tagRewards??=[]).push(...rewards);
   for(const tag of battle.tagRewards??[])addTag(run.tagInventory,tag);
   if(battle.pactStrengthReward)strengthenDemonPacts(run,battle.pactStrengthReward);
-  if(isRemovalRewardRound(run.stage)){
-    battle.roundRemovalReward=true;
-    addTag(run.tagInventory,'remove');
-  }
   run.phase='result';
 }
 

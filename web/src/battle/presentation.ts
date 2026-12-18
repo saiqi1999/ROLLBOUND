@@ -1,11 +1,18 @@
 const growthHealth=100;
-const openingTravelTicks=4;
-export const ARENA_OPENING_HOLD_MS=220;
+export const ARENA_APPROACH_MS=1000;
 
-export function battleCameraX(width:number,alliedStartX:number,tick:number){
-  const initialOffset=Math.max(0,width/3-alliedStartX);
-  const progress=Math.min(1,tick/openingTravelTicks);
-  return width/2-initialOffset*(1-progress);
+// World distances are measured in viewport widths. The two formations run
+// equal distances to their deployment lines, then combat movement takes over.
+export function openingProjection(width:number,homeX:number,progress:number){
+  const center=1.125*width;
+  const travel=.875*width-(width/2-homeX);
+  const remaining=1-Math.min(1,Math.max(0,progress));
+  const camera=center-.625*width*remaining;
+  return {
+    camera,
+    groundOffset:center-camera,
+    worldX:(x:number,side:0|1)=>center+(x-width/2)+(side?1:-1)*travel*remaining,
+  };
 }
 
 export function battleUnitScale(maxHealth:number){

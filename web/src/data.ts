@@ -2,7 +2,7 @@ import {magicTags,type TagId} from './magic-tags.ts';
 import {scaledHealth,statGain} from './health.ts';
 
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', demon:'恶魔'} as const;
-type Race = keyof typeof races;
+export type Race = keyof typeof races;
 export type UnitEffectContext = {
   spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
 };
@@ -210,6 +210,7 @@ export const RECRUIT_GAIN=3;
 export const SKELETON_SUMMON_COUNT=2;
 export const ORC_SUMMON_MIN_GRADE=3;
 const shopSpells = {
+  'search': {name:'搜索', price:2, grade:3, text:'激活时，从队伍中数量最多的种族搜寻 1 名棋子。三选一，免费招募。'},
   'surge': {name:'魔力强化', price:3, grade:2, text:'使相邻友方单位永久获得 '+statGain(2,2)+'。'},
   'fireball': {name:'火球术', price:4, grade:2, text:'装填。开场消灭一个随机在场敌人，并触发其死亡效果。'},
   'recruit': {name:'召唤法阵', price:2, grade:2, text:'随机招募一名人类，永久获得 '+statGain(RECRUIT_GAIN,RECRUIT_GAIN)+'，并放入一个随机空格。'},

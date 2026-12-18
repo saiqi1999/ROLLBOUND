@@ -1,7 +1,7 @@
 import {unitRaces,type Kind} from '../data.ts';
 import {unitNames} from '../unit-names.ts';
 import {playSound} from '../audio/mixer.ts';
-import {isRemovalRewardRound,type Run} from '../engine.ts';
+import type {Run} from '../engine.ts';
 import {expeditionProgress} from '../expedition.ts';
 import {HEALTH_MULTIPLIER} from '../health.ts';
 import {computeSettlement} from '../battle/settlement-client.ts';
@@ -29,9 +29,7 @@ const shownStat=(value:number)=>value>=10000?compactFormat.format(value):numberF
 export function battleRewards(run:Run){
   const rewards=new Map<TagId,number>();
   for(const tag of run.battle?.tagRewards??[])rewards.set(tag,(rewards.get(tag)??0)+1);
-  // Earlier saves tracked the even-round victory reward in inventory only.
-  const roundRemoval=run.battle?.roundRemovalReward??(isRemovalRewardRound(run.stage)&&run.results.at(-1)==='胜利');
-  if(roundRemoval)rewards.set('remove',(rewards.get('remove')??0)+1);
+  if(run.battle?.roundRemovalReward)rewards.set('remove',(rewards.get('remove')??0)+1);
   const prizes=[...rewards].map(([tag,count])=>
     '获得 '+magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）');
   if(run.battle?.pactStrengthReward)prizes.push('恶魔契约强度 +'+run.battle.pactStrengthReward);

@@ -1,3 +1,4 @@
+import {neighborSlots} from '../shop/wheel.ts';
 import type {TagId} from '../magic-tags.ts';
 import {playSound} from '../audio/mixer.ts';
 
@@ -120,6 +121,15 @@ export function bindShopHand(
     if(hint)hint.textContent=text;
   }
 
+  function previewBlast(target?:HTMLElement){
+    for(const cell of root.querySelectorAll('.blast-target'))cell.classList.remove('blast-target');
+    const slot=target?.closest<HTMLElement>('[data-wheel-slot]')?.dataset.wheelSlot;
+    if(slot===undefined)return;
+    for(const index of [Number(slot),...neighborSlots(Number(slot))]){
+      root.querySelector('[data-wheel-slot="'+index+'"] [data-unit-id]')?.classList.add('blast-target');
+    }
+  }
+
   function clear(){
     const pointer=gesture;
     gesture=undefined;
@@ -132,6 +142,7 @@ export function bindShopHand(
     hovered=undefined;
     selected?.setAttribute('aria-pressed','false');
     selected=undefined;
+    previewBlast();
     delete root.dataset.handAiming;
     root.classList.remove('hand-dragging');
     setPickHint('');
@@ -155,6 +166,7 @@ export function bindShopHand(
       hovered?.classList.remove('hand-target');
       hovered=target;
       hovered?.classList.add('hand-target');
+      if(card.type==='tag'&&card.tag==='midasBomb')previewBlast(hovered);
     }
     overlay.classList.toggle('on-target',!!target);
     if(card.type==='offer'){
@@ -211,6 +223,10 @@ export function bindShopHand(
   });
 
   document.addEventListener('pointermove',event=>{
+    if(!gesture&&selected?.dataset.handTag==='midasBomb'){
+      const target=(event.target as Element).closest<HTMLElement>('#reels [data-unit-id]')??undefined;
+      if(hovered!==target){hovered=target;previewBlast(target);}
+    }
     if(!gesture||event.pointerId!==gesture.pointerId)return;
     const {card,face,startX,startY}=gesture;
     const x=gesture.x=event.clientX,y=gesture.y=event.clientY;

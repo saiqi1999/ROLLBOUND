@@ -3,10 +3,10 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
+import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,races,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import type {Battle,BattleWindow} from './battle/model.ts';
-import {ARENA_OPENING_HOLD_MS} from './battle/presentation.ts';
+import {ARENA_APPROACH_MS} from './battle/presentation.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
 import {computeSettlement} from './battle/settlement-client.ts';
 import {summarizeBattleStatistics,tallyBattleEvents,type BattleTotals} from './battle/statistics.ts';
@@ -14,7 +14,7 @@ import {scaledHealth,statGain} from './health.ts';
 import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
 import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups,type MirrorBundle} from './mirror-lineups.ts';
 import {unitStats,wheelFrame} from './shop/model.ts';
-import {buy,canSpin,frozenShopSlots,refreshShop,resolveSpin,spinCost,toggleShopFreeze} from './shop/rules.ts';
+import {buy,chooseSearch,canSpin,frozenShopSlots,refreshShop,resolveSpin,spinCost,toggleShopFreeze} from './shop/rules.ts';
 import {applyMagicTag,buyAndApplyMagicTag} from './shop/tags.ts';
 import {shopReservations} from './shop/wheel.ts';
 import {loadRun,saveRun} from './save.ts';
@@ -22,7 +22,7 @@ import {unitNames} from './unit-names.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
-import {art,fullscreenLabel,spellArt,unitTags} from './view/common.ts';
+import {art,fullscreenLabel,spellArt,unitTags,sword,heart} from './view/common.ts';
 import {audioSettings,bindAudioSettings,paintAudioButtons} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
 import {paintShopBoard,paintShopControls,paintShopFight,paintShopGold,paintShopOpponent,paintSpinSummary,renderShop,shopRoster,showShopSpend} from './view/shop.ts';
@@ -310,6 +310,41 @@ document.addEventListener('unit-info',((event:CustomEvent)=>{
     unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
 }) as EventListener);
 
+function showSearch(){
+  const search=run.shop.searches?.[0];
+  if(!search||run.phase!=='shop')return;
+  clearShopHand();
+  dismissTooltip();
+  const picker=document.createElement('dialog');
+  picker.className='search-picker';
+  picker.setAttribute('aria-labelledby','search-title');
+  picker.innerHTML='<h2 id="search-title">搜寻 · '+races[search.race]+'</h2>'+
+    '<p>选择一名棋子免费加入队伍</p><div class="search-cards">'+
+    search.choices.map((kind,index)=>{
+      const unit=units[kind];
+      return '<button type="button" data-choice="'+index+'"><span>'+unitGrade(kind)+' 级</span>'+
+        art(kind)+ '<strong>'+unit.name+'</strong><b>'+sword+unit.atk+'　'+heart+scaledHealth(unit.hp)+'</b>'+
+        '<span class="unit-effect">'+unitEffectText(kind,{spellCasts:run.spellCasts})+'</span></button>';
+    }).join('')+'</div>';
+  picker.addEventListener('cancel',event=>event.preventDefault());
+  picker.addEventListener('click',event=>{
+    const button=(event.target as Element).closest<HTMLButtonElement>('[data-choice]');
+    if(!button||search!==run.shop.searches?.[0])return;
+    const unit=chooseSearch(run,Number(button.dataset.choice));
+    if(!unit)return;
+    save();
+    picker.close();
+    picker.remove();
+    paintShopBoard(app,run);
+    paintShopControls(app,run);
+    shopNotice('搜寻 · '+unitNames(unit).label+'已加入队伍。');
+    playSound('recruit');
+    showSearch();
+  });
+  document.body.append(picker);
+  picker.showModal();
+}
+
 async function spinShop(){
   if(!canSpin(run))return;
   const cost=spinCost(run.shop.paidSpins);
@@ -338,6 +373,7 @@ async function spinShop(){
       host.removeAttribute('aria-busy');
       paintShopControls(app,run);
       paintSpinSummary(app,run);
+      showSearch();
       const spin=app.querySelector<HTMLElement>('[data-act="spin"]:enabled');
       if(document.activeElement===document.body)spin?.focus({preventScroll:true});
     }
@@ -541,7 +577,7 @@ function mountBattle(){
     if(arenaReady)return;
     arenaReady=true;
     if(!message&&!currentState().openingResolved&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-      remaining=ARENA_OPENING_HOLD_MS;
+      remaining=ARENA_APPROACH_MS;
     }
     schedule();
   };
@@ -567,6 +603,7 @@ function render(){
   clearShopHand();
   if(run.phase==='shop'){
     renderShop(app,run);
+    showSearch();
   }else if(run.phase==='battle'){
     mountBattle();
   }else if(hasBattleSettlement(run)){
@@ -647,8 +684,10 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   if(!unit)return;
   const previousSpells=run.spells.length;
   const previousStrength=run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH;
+  const name=unitNames(unit).label;
   const result=offerIndex===undefined?applyMagicTag(run,unit.id,tag):buyAndApplyMagicTag(run,offerIndex,unit.id);
   if(!result.ok){
+    if(result.reason==='maxGrade')shopNotice('4 级棋子无法异变，未消耗金币或标签。');
     if(result.reason==='alreadyApplied')shopNotice(unitNames(unit).label+'已经贴有这枚标签。');
     return;
   }
@@ -657,8 +696,9 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   paintShopControls(app,run);
   playSound('tag');
   if(offerIndex!==undefined)shopSpend(run.shop.offers[offerIndex].price);
-  const name=unitNames(unit).label;
-  const message=result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
+  const message=result.mutated?name+'异变为 '+unitNames(unit).label+'。':
+    result.removedCount?'麦达斯炸弹移除 '+result.removedCount+' 名棋子，获得 '+result.goldGained+' 金。':
+    result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
     (unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
     name+'已贴上'+magicTags[tag].name+'标签。'+(tag==='lock'?'已预留所在格。':'')+
     (result.previous?'原有'+magicTags[result.previous].name+'标签已覆盖。':'');

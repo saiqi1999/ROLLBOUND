@@ -1,12 +1,14 @@
-import {SLIME_REMOVAL_GAIN,type Offer} from '../data.ts';
+import {pick} from '../battle/random.ts';
+import {neighborSlots,unitSlot} from './wheel.ts';
+import {shopKinds,unitGrade,SLIME_REMOVAL_GAIN,type Offer} from '../data.ts';
 import type {Run} from '../engine.ts';
 import {GROWTH_TAG_GAIN,MIDAS_GOLD_GAIN,addTag,isRemovalTag,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {grantGrowth} from './model.ts';
 import {detachShopUnit,resolveShopEvolutions,rewardHellSlimeRemoval} from './rules.ts';
 
 type TagActionResult =
-  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;goldGained?:number;copiedTag?:TagId}
-  | {ok:false;reason:'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
+  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;removedCount?:number;mutated?:true;goldGained?:number;copiedTag?:TagId}
+  | {ok:false;reason:'maxGrade'|'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
 
 function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag'}>):TagActionResult{
   if(run.phase!=='shop')return {ok:false,reason:'notShop'};
@@ -15,9 +17,10 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   if(!offer&&!stock)return {ok:false,reason:'outOfStock'};
   const unit=run.roster.find(candidate=>candidate.id===unitId);
   const slot=run.shop.board.findIndex(symbol=>symbol?.type==='unit'&&symbol.id===unitId);
-  if(!unit||((offer||tag==='lock')&&slot<0))return {ok:false,reason:'unknownTarget'};
+  if(!unit||((offer||tag==='lock'||tag==='midasBomb'||tag==='mutate')&&slot<0))return {ok:false,reason:'unknownTarget'};
   if(unit.tag===tag)return {ok:false,reason:'alreadyApplied'};
 
+  if(tag==='mutate'&&unitGrade(unit.kind)>=4)return {ok:false,reason:'maxGrade'};
   if(offer){
     run.gold-=offer.price;
     offer.sold=true;
@@ -31,6 +34,17 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
     addTag(run.tagInventory,tag);
     result.copiedTag=tag;
   }
+  if(tag==='mutate'){
+    const pool=shopKinds.filter(kind=>unitGrade(kind)===unitGrade(unit.kind)+1);
+    const random={rng:(run.seed^Math.imul(run.nextId+1,0x9e3779b1)^Math.imul(slot+1,0x85ebca6b)^Math.imul(unitGrade(unit.kind),0x7f4a7c15)^run.stage)>>>0};
+    unit.kind=pick(pool,random);
+    delete unit.tag;
+    delete unit.lockedSlot;
+    delete unit.necromancerSacrifices;
+    delete unit.spellbladeActivations;
+    run.shop.board[slot]=unitSlot(unit);
+    return {...result,mutated:true};
+  }
   if(!removed){
     unit.tag=tag;
     if(tag==='lock')unit.lockedSlot=slot;
@@ -38,16 +52,29 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
     return result;
   }
 
-  detachShopUnit(run,unitId);
-  if(slot>=0)run.shop.board[slot]=null;
-  if(unit.kind==='slime'){
-    for(const ally of run.roster)grantGrowth(ally,{attack:SLIME_REMOVAL_GAIN,health:SLIME_REMOVAL_GAIN});
-    resolveShopEvolutions(run);
+  // Snapshot and detach the entire group before any removal effect can fill a slot.
+  const targets=tag==='midasBomb'?[slot,...neighborSlots(slot)]:[slot];
+  const victims=targets.flatMap(index=>{
+    const symbol=run.shop.board[index];
+    const id=index<0?unitId:symbol?.type==='unit'?symbol.id:undefined;
+    const victim=id&&detachShopUnit(run,id);
+    if(!victim)return [];
+    if(index>=0)run.shop.board[index]=null;
+    return [victim];
+  });
+  let grow=false;
+  for(const victim of victims){
+    if(victim.kind==='slime'){
+      for(const ally of run.roster)grantGrowth(ally,{attack:SLIME_REMOVAL_GAIN,health:SLIME_REMOVAL_GAIN});
+      grow=true;
+    }
+    if(victim.kind==='hellSlime')rewardHellSlimeRemoval(run);
   }
-  if(unit.kind==='hellSlime')rewardHellSlimeRemoval(run);
-  if(tag==='midas'){
-    run.gold+=MIDAS_GOLD_GAIN;
-    result.goldGained=MIDAS_GOLD_GAIN;
+  if(grow)resolveShopEvolutions(run);
+  if(tag==='midasBomb')result.removedCount=victims.length;
+  if(tag==='midas'||tag==='midasBomb'){
+    result.goldGained=tag==='midas'?MIDAS_GOLD_GAIN:victims.length;
+    run.gold+=result.goldGained;
   }
   return result;
 }
