@@ -1,5 +1,6 @@
 import type {Battle,BattleWindow,Moment} from './battle/model.ts';
-import {COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from './timing.ts';
+import {HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from './battle/attack-presentation.ts';
+import {ATTACK_MS,COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from './timing.ts';
 
 export type PlaybackFrame = {
   state:Battle;
@@ -10,7 +11,11 @@ export type PlaybackFrame = {
 
 function closingDuration(moments:Moment[]){
   if(moments.some(moment=>moment.spell))return EFFECT_MS;
-  if(moments.some(moment=>moment.action==='death'))return DEATH_MS;
+  if(moments.some(moment=>moment.action==='death')){
+    const flies=[...actorFeedback(moments).values()].some(cue=>
+      cue.impacts.some(impact=>impact.lethal&&impact.power>=HEAVY_ATTACK_POWER));
+    return ATTACK_MS+(flies?KNOCKOUT_FLIGHT_MS:DEATH_MS);
+  }
   return COMBAT_TICK_MS;
 }
 
@@ -39,6 +44,7 @@ export function frameMessage(frame:PlaybackFrame|undefined){
 }
 
 export type ActorEffect = 'fireball'|'empower';
+export type ActorImpact = {source?:string;power:number;followUp?:true;lethal?:true};
 export type ActorFeedback = {
   attack?:true;
   attackTarget?:string;
@@ -50,6 +56,7 @@ export type ActorFeedback = {
   healing:number;
   values:string[];
   effects:Set<ActorEffect>;
+  impacts:ActorImpact[];
 };
 
 export function actorFeedback(moments:Moment[]){
@@ -57,7 +64,7 @@ export function actorFeedback(moments:Moment[]){
   const feedback=(id:string)=>{
     const existing=actors.get(id);
     if(existing)return existing;
-    const cue:ActorFeedback={damage:0,shield:0,healing:0,values:[],effects:new Set()};
+    const cue:ActorFeedback={damage:0,shield:0,healing:0,values:[],effects:new Set(),impacts:[]};
     actors.set(id,cue);
     return cue;
   };
@@ -72,11 +79,21 @@ export function actorFeedback(moments:Moment[]){
       if(moment.followUp)attacker.values.push('连击');
       victim.hit=true;
       victim.damage+=moment.damage??0;
+      victim.impacts.push({source,power:moment.damage??0,followUp:moment.followUp});
       continue;
     }
     for(const id of moment.focus)feedback(id).marked=true;
-    if(action==='death')for(const id of moment.focus)feedback(id).death=true;
-    if(spell==='fireball'&&target)feedback(target).hit=true;
+    if(action==='death')for(const id of moment.focus){
+      const fallen=feedback(id);
+      fallen.death=true;
+      const impact=fallen.impacts.at(-1);
+      if(impact)impact.lethal=true;
+    }
+    if(spell==='fireball'&&target){
+      const victim=feedback(target);
+      victim.hit=true;
+      victim.impacts.push({power:0});
+    }
     const effect=spell??(action==='empower'?action:undefined);
     const recipients=valueTargets??(target?[target]:[]);
     for(const id of recipients){

@@ -12,7 +12,8 @@ import {currentAttack,deployed,maxHealth} from '../src/battle/unit-state.ts';
 import {distance,resolveMovement} from '../src/battle/movement.ts';
 import {actorFeedback,frameMessage,playbackFrames} from '../src/playback.ts';
 import {recruit,resolveSpin} from '../src/shop/rules.ts';
-import {COMBAT_TICK_MS,EFFECT_MS} from '../src/timing.ts';
+import {ATTACK_MS,COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from '../src/timing.ts';
+import {attackContactFrame,attackContactMs,HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from '../src/battle/attack-presentation.ts';
 
 test('large health pools progressively scale fighters and only heavy swings shake the arena',()=>{
   assert.equal(battleUnitScale(36),1);
@@ -22,6 +23,28 @@ test('large health pools progressively scale fighters and only heavy swings shak
   assert.equal(heavyAttackShake(999),0);
   assert.ok(heavyAttackShake(1_000)>0);
   assert.ok(heavyAttackShake(1_000_000)>heavyAttackShake(10_000));
+});
+
+test('a finishing hit records its own power and full closing animation time',()=>{
+  const hit=(power,source)=>({phase:'攻击',action:'attack',tick:1,focus:['target'],source,target:'target',damage:power});
+  const death={phase:'阵亡',action:'death',tick:1,focus:['target']};
+  const window=events=>({events,ticks:[{state:{},from:0,until:events.length}],outcome:'胜利'});
+  const heavy=hit(HEAVY_ATTACK_POWER,'heavy');
+  const regular=hit(12,'regular');
+  const [normalFrame]=playbackFrames(window([heavy,regular,death]));
+  const [flightFrame]=playbackFrames(window([regular,heavy,death]));
+  assert.equal(normalFrame.duration,ATTACK_MS+DEATH_MS);
+  assert.equal(flightFrame.duration,ATTACK_MS+KNOCKOUT_FLIGHT_MS);
+  assert.deepEqual(actorFeedback(flightFrame.moments).get('target').impacts.at(-1),
+    {source:'heavy',power:HEAVY_ATTACK_POWER,followUp:undefined,lethal:true});
+});
+
+test('contact timing follows the attack art and the rider follow-up lands one frame later',()=>{
+  assert.equal(attackContactFrame('lancer'),4);
+  assert.equal(attackContactFrame('hammerPunisher'),8);
+  assert.equal(attackContactFrame('orcRider',true),attackContactFrame('orcRider')+1);
+  assert.ok(attackContactMs('hammerPunisher')>attackContactMs('lancer'));
+  assert.ok(attackContactMs('evilEye')<COMBAT_TICK_MS);
 });
 
 function scenario(allies,enemies){

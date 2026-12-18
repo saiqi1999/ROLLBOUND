@@ -1,4 +1,5 @@
 import {copyFile, readFile, writeFile, mkdir} from 'node:fs/promises';
+import {verifyAttackSheet} from '../src/battle/attack-presentation.ts';
 import {fileURLToPath} from 'node:url';
 import {crc32,deflateSync} from 'node:zlib';
 import path from 'node:path';
@@ -130,6 +131,7 @@ for(const [order,[id,name]] of Object.entries({...names,...customUnits}).entries
     if(src.height!==100||src.width%100)throw Error('Invalid sheet: '+name+' '+move);
     if(felUnits.has(id))applyFelPalette(src,id);
     const count=src.width/100, frame=80;
+    if(move==='attack')verifyAttackSheet(id,count);
     const sheet=new PNG({width:frame*count,height:64});
     for(let i=0;i<count;i++)PNG.bitblt(src,sheet,100*i+10,6,80,64,i*frame,0);
     await writeBattleSheet(id+'-'+move,PNG.sync.write(sheet));

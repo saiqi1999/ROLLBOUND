@@ -4,7 +4,7 @@ import test from 'node:test';
 import {battleSoundCues} from '../src/audio/battle-sounds.ts';
 import {effectSampleRate,effectSlices} from '../src/audio/effect-slices.ts';
 import {makeUnit} from '../src/battle/unit-state.ts';
-import {ATTACK_MS} from '../src/timing.ts';
+import {attackContactMs} from '../src/battle/attack-presentation.ts';
 
 const before={units:[
   makeUnit('sword','swordsman',0),
@@ -33,6 +33,7 @@ test('an isolated lethal arrow schedules release, target hit and death in order'
   const playback=result.slice().sort((a,b)=>(a.delayMs??0)-(b.delayMs??0));
   assert.deepEqual(sounds(playback),['attackBow','hitGel','deathGel']);
   assert.equal(result[0].repeatKey,'slime:hitGel');
+  assert.equal(result[0].delayMs,attackContactMs('archer'));
   assert.ok(result[0].delayMs>0&&result[1].delayMs>result[0].delayMs);
 });
 
@@ -93,7 +94,10 @@ test('victims that also attack play their fall after their swing',()=>{
   const moments=[attack('bone','arrow',2,0,'sword'),attack('axe','strike',6,0,'bone'),death('bone'),death('bone')];
   const result=cues(moments);
   const falls=result.filter(cue=>cue.sound.startsWith('death'));
-  assert.deepEqual(falls,[{sound:'deathBone',gain:1,delayMs:ATTACK_MS/2}]);
+  assert.equal(falls.length,1);
+  assert.equal(falls[0].sound,'deathBone');
+  assert.ok(falls[0].delayMs>attackContactMs('page'));
+  assert.ok(falls[0].delayMs>attackContactMs('axeman'));
   assert.deepEqual(sounds(cues([death('bear')])),['deathFlesh']);
 });
 

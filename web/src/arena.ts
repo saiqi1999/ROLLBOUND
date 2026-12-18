@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import {ATTACK_MS,COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from './timing.ts';
 import {arenaHeadRows,decodeArenaSprite} from './arena-art.ts';
-import {actorFeedback,type ActorFeedback,type ActorEffect,type PlaybackFrame} from './playback.ts';
+import {actorFeedback,type ActorFeedback,type ActorEffect,type ActorImpact,type PlaybackFrame} from './playback.ts';
 import {COMBAT,isRanged,type Point} from './battle/model.ts';
 import {battleCameraX,battleUnitScale,heavyAttackShake} from './battle/presentation.ts';
+import {attackContactFrame,attackContactMs,HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from './battle/attack-presentation.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
 import {orcKinds,type Kind} from './data.ts';
 import {currentAttack,maxHealth,type Battle,type Unit} from './engine.ts';
@@ -28,6 +29,7 @@ const SHIELD_BAR_SPACE=5;
 const teamHealthColors=[0x7fdb73,0xf27076] as const;
 
 type Pose = 'attack'|'death';
+type Contact = {frame:number;react:()=>void};
 type ActorView = {
   root:Phaser.GameObjects.Container;
   sprite:Phaser.GameObjects.Sprite;
@@ -38,7 +40,10 @@ type ActorView = {
   goal:{x:number;y:number};
   walking:boolean;
   pose?:Pose;
-  deathTimer?:Phaser.Time.TimerEvent;
+  contacts?:Contact[];
+  afterContact?:()=>void;
+  waitingForDeath?:boolean;
+  flight?:Phaser.Tweens.Tween;
 };
 let scene:Stage|undefined,game:Phaser.Game|undefined,observer:ResizeObserver|undefined;
 let latest:{battle:Battle;frame:PlaybackFrame|undefined}|undefined;
@@ -61,6 +66,7 @@ class Stage extends Phaser.Scene {
   private cameraGoal?:number;
   private shake?:Animation;
   private shakeFrame?:PlaybackFrame;
+  private presentedFrame?:PlaybackFrame;
 
   onReady:()=>void;
 
@@ -96,7 +102,7 @@ class Stage extends Phaser.Scene {
 
   private async loadArt(){
     const actors=[...this.kinds].flatMap(kind=>actions.map(move=>this.addAnimation(kind+'-'+move,spriteFrame,{
-      frameRate:move==='idle'?7:move==='walk'?12:16,
+      ...(move==='idle'||move==='walk'?{frameRate:move==='idle'?7:12}:{duration:move==='attack'?ATTACK_MS:DEATH_MS}),
       repeat:move==='idle'||move==='walk'?-1:0,
       ...(move==='idle'?{repeatDelay:4000}:{}),
     })));
@@ -167,6 +173,14 @@ class Stage extends Phaser.Scene {
     const {width,height}=this.scale;
     const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const animate=!playing.paused&&!reducedMotion;
+    if(showEffects&&!animate&&frame!==this.presentedFrame){
+      for(const view of this.views.values()){
+        view.contacts=undefined;
+        view.afterContact=undefined;
+        view.waitingForDeath=false;
+      }
+    }
+    if(showEffects)this.presentedFrame=frame;
     const scale=UNIT_VISUAL_SCALE*Math.max(.75,Math.min(width/370,height/205,2.2));
     const sandSide=width*sand.side;
     const unitSpacing=(width-sandSide*2)*COMBAT.separation/COMBAT.width;
@@ -188,7 +202,9 @@ class Stage extends Phaser.Scene {
       x:projectX(position.x),
       y:floorTop+(floorBottom-floorTop)*position.y/COMBAT.height,
     });
-    let shake=0;
+    const strikes=new Map<string,Contact[]>();
+    const poses:Array<()=>void>=[];
+    const reactions:Array<()=>void>=[];
     if(showEffects){
       for(const effect of this.stillEffects)effect.destroy();
       this.stillEffects=[];
@@ -198,8 +214,13 @@ class Stage extends Phaser.Scene {
       if(!actor)continue;
       const cue=cues.get(unit.id);
       let view=this.views.get(unit.id);
+      if(view?.flight){
+        if(!animate&&showEffects)this.removeActor(view);
+        continue;
+      }
       if(!unit.field&&!cue?.death&&!cue?.hit){
-        if(view&&(!animate||(!view.deathTimer&&!(view.pose==='death'&&view.sprite.anims.isPlaying))))this.removeActor(view);
+        if(view&&(!animate||(!view.waitingForDeath&&
+          !(view.pose==='death'&&view.sprite.anims.isPlaying))))this.removeActor(view);
         continue;
       }
       const {x,y}=project(actor.position);
@@ -209,6 +230,7 @@ class Stage extends Phaser.Scene {
         view.sprite.stop().setTexture(...this.idleFrame(unit));
         if(view.sprite.input)view.sprite.input.hitArea=actorHitArea(unit.kind);
       }
+      const previous=view.unit;
       view.unit=unit;
       const {sprite,focus}=view;
       const health=maxHealth(unit);
@@ -220,21 +242,174 @@ class Stage extends Phaser.Scene {
       focus.setVisible(cue?.marked===true&&!cue.death).setScale(focusScaleX,scale);
 
       const barY=barOffset(head,visualScale);
-      const healthKey=[unit.side,unit.hp,health,unit.shield,pipWidth,pipHeight,pipGap,barY].join('/');
-      if(view.healthKey!==healthKey){
-        this.drawHealthBar(view.healthBar,unit,health,pipWidth,pipHeight,pipGap,barY);
-        view.healthKey=healthKey;
+      const targetView=view;
+      const paintBar=(stats:Unit)=>{
+        const key=[stats.side,stats.hp,health,stats.shield,pipWidth,pipHeight,pipGap,barY].join('/');
+        if(targetView.healthKey===key)return;
+        this.drawHealthBar(targetView.healthBar,stats,health,pipWidth,pipHeight,pipGap,barY);
+        targetView.healthKey=key;
+      };
+      paintBar(animate&&showEffects&&cue?.impacts.length?previous:unit);
+      if(!showEffects){
+        if(!sprite.anims.currentAnim&&!view.pose)this.playLocomotion(view,animate);
+        continue;
       }
-      if(showEffects){
-        const target=cue?.attackTarget?battle.runtime.actors[cue.attackTarget]:undefined;
-        const contact=target&&!isRanged(unit.kind)?project(target.position):undefined;
-        if(cue?.attack&&animate&&!snap)shake=Math.max(shake,heavyAttackShake(health));
-        this.playActor(view,cue,animate,visualScale/UNIT_VISUAL_SCALE,contact);
-      }else if(!sprite.anims.currentAnim&&!view.pose){
-        this.playLocomotion(view,animate);
+      const target=cue?.attackTarget?battle.runtime.actors[cue.attackTarget]:undefined;
+      const contact=target&&!isRanged(unit.kind)?project(target.position):undefined;
+      poses.push(()=>{
+        const contacts=strikes.get(unit.id)??[];
+        if(cue?.attack&&animate&&frame&&!snap){
+          const shake=heavyAttackShake(health);
+          if(shake)contacts.push({frame:attackContactFrame(unit.kind),react:()=>this.shakeArena(frame,Math.min(shake,width*.018))});
+        }
+        this.playActor(targetView,cue,animate,visualScale/UNIT_VISUAL_SCALE,contacts,contact);
+      });
+      if(cue?.death&&animate)view.waitingForDeath=true;
+      let remainingHits=cue?.impacts.length??0;
+      for(const hit of cue?.impacts??[]){
+        const source=hit.source?battle.units.find(unit=>unit.id===hit.source):undefined;
+        const react=()=>{
+          if(!targetView.root.active)return;
+          if(--remainingHits===0||hit.lethal)paintBar(unit);
+          this.reactToImpact(targetView,hit,hit.source?this.views.get(hit.source):undefined,animate,frame);
+        };
+        if(animate&&source){
+          const contacts=strikes.get(source.id)??[];
+          contacts.push({frame:attackContactFrame(source.kind,hit.followUp),react});
+          strikes.set(source.id,contacts);
+        }else reactions.push(react);
       }
+      if(cue?.death&&!cue.impacts.some(impact=>impact.lethal))reactions.push(()=>this.fall(targetView,animate));
     }
-    if(frame&&animate)this.shakeArena(frame,Math.min(shake,width*.018));
+    for(const pose of poses)pose();
+    for(const react of reactions)react();
+  }
+
+  private emitContacts(view:ActorView,index:number){
+    if(!view.contacts?.length)return;
+    const due=view.contacts.filter(contact=>contact.frame<=index);
+    view.contacts=view.contacts.filter(contact=>contact.frame>index);
+    for(const contact of due)contact.react();
+    if(!view.contacts.length&&view.afterContact){
+      const fall=view.afterContact;
+      view.afterContact=undefined;
+      fall();
+    }
+  }
+
+  private fall(view:ActorView,animate:boolean,flight?:()=>void){
+    const start=()=>{
+      view.waitingForDeath=false;
+      if(flight)flight();
+      else this.playPose(view,'death',animate);
+    };
+    if(animate&&view.contacts?.length)view.afterContact=start;
+    else start();
+  }
+
+  private reactToImpact(view:ActorView,impact:ActorImpact,source:ActorView|undefined,animate:boolean,frame:PlaybackFrame|undefined){
+    const hardHit=impact.power>=HEAVY_ATTACK_POWER;
+    if(animate){
+      if(hardHit){
+        this.impactBurst(view,source);
+        if(frame)this.shakeArena(frame,Math.min(9,this.scale.width*.018));
+      }
+      if(heavyAttackShake(maxHealth(view.unit)))flashHit(view.sprite,62,.42);
+      else flashHit(view.sprite);
+    }
+    if(impact.lethal)this.fall(view,animate,hardHit&&animate?()=>this.launchKnockout(view,source):undefined);
+  }
+
+  private impactDirection(target:ActorView,source:ActorView|undefined){
+    const gap=source?target.root.x-source.root.x:0;
+    return gap===0?(target.unit.side===1?1:-1):Math.sign(gap);
+  }
+
+  private impactBurst(view:ActorView,source:ActorView|undefined){
+    const x=view.root.x,y=view.root.y-12*view.sprite.scaleY;
+    const direction=this.impactDirection(view,source);
+    const reach=Math.min(42,21+4*view.sprite.scaleX);
+    const burst=this.add.graphics().setPosition(x,y).setDepth(HEALTH_BAR_DEPTH-1);
+    const animation={progress:0};
+    const draw=()=>{
+      const {progress}=animation;
+      const hot=1-progress;
+      burst.clear();
+      const radius=reach*(.25+.75*progress);
+      for(let i=0;i<12;i++){
+        const angle=(i+.5)*Math.PI/6;
+        const dx=Math.cos(angle),dy=Math.sin(angle);
+        const travel=radius*(i%2===0?1.27:1);
+        const size=i%3===0?3:2;
+        burst.fillStyle(i%3===0?0xfff6dc:0xfaae52,hot);
+        const px=Math.round(dx*travel+direction*8*progress),py=Math.round(dy*travel*.7);
+        burst.fillRect(px,py,size,size);
+        if(i%2===0)burst.fillRect(px-Math.sign(dx)*3,py-Math.sign(dy)*2,2,2);
+      }
+      if(progress<.45){
+        const streak=Math.round(reach*(1-progress));
+        burst.fillStyle(0xffc466,hot*.8).fillRect(-streak,-2,streak*2,4);
+        burst.fillStyle(0xffffef,hot).fillRect(-streak/2,-1,streak,2).fillRect(-1,-8,2,16);
+      }
+    };
+    draw();
+    this.tweens.add({targets:animation,progress:1,duration:220,onUpdate:draw,onComplete:()=>burst.destroy()});
+  }
+
+  private airborneDeathKey(kind:Kind){
+    const normal=kind+'-death',airborne=normal+'-airborne';
+    if(this.anims.exists(airborne))return airborne;
+    if(!this.anims.exists(normal))return normal;
+    const sheet=this.textures.get(normal).getSourceImage();
+    if(!(sheet instanceof HTMLCanvasElement)&&!(sheet instanceof HTMLImageElement))return normal;
+    const canvas=document.createElement('canvas');
+    canvas.width=sheet.width;
+    canvas.height=sheet.height;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx)return normal;
+    ctx.drawImage(sheet,0,0);
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+    const {data}=pixels;
+    // The source strips bake a flat contact shadow into the lower rows.
+    for(let i=(footRow-6)*canvas.width*4;i<pixels.data.length;i+=4){
+      if(data[i]===83&&data[i+1]===69&&data[i+2]===69)data[i+3]=0;
+    }
+    ctx.putImageData(pixels,0,0);
+    const texture=this.textures.addCanvas(airborne,canvas);
+    if(!texture)return normal;
+    this.textures.addSpriteSheet(airborne,texture,spriteFrame);
+    this.anims.create({key:airborne,frames:this.anims.generateFrameNumbers(airborne),duration:KNOCKOUT_FLIGHT_MS});
+    return airborne;
+  }
+
+  private launchKnockout(view:ActorView,source:ActorView|undefined){
+    const {root,sprite}=view;
+    const direction=this.impactDirection(view,source);
+    const {x,y}=root;
+    const camera=this.cameras.main;
+    const padding=sprite.displayWidth+32;
+    const outsideX=camera.scrollX+(direction>0?camera.width+padding:-padding);
+    const arc=Math.max(34,this.scale.height*.36);
+    const lift={progress:0};
+    this.tweens.killTweensOf(root);
+    this.tweens.killTweensOf(sprite);
+    sprite.setPosition(0,spriteOffset).disableInteractive();
+    view.healthBar.clear();
+    view.focus.setVisible(false);
+    root.setDepth(HEALTH_BAR_DEPTH-2);
+    this.playPose(view,'death',true,true);
+    view.flight=this.tweens.add({
+      targets:lift,progress:1,duration:KNOCKOUT_FLIGHT_MS,
+      onUpdate:()=>{
+        const {progress}=lift;
+        root.setPosition(x+(outsideX-x)*progress,y-4*arc*progress*(1-progress));
+        sprite.setAngle(direction*progress*150);
+      },
+      onComplete:()=>{
+        view.flight=undefined;
+        this.removeActor(view);
+      },
+    });
   }
 
   moveActor(view:ActorView,x:number,y:number,tween:boolean){
@@ -257,11 +432,9 @@ class Stage extends Phaser.Scene {
     }
   }
 
-  playActor(view:ActorView,cue:ActorFeedback|undefined,animate:boolean,scale:number,contact?:Point){
+  playActor(view:ActorView,cue:ActorFeedback|undefined,animate:boolean,scale:number,contacts:Contact[],contact?:Point){
     const {sprite,unit,root}=view;
     if(!animate){
-      view.deathTimer?.remove(false);
-      view.deathTimer=undefined;
       view.pose=undefined;
       clearHitFlash(sprite);
       this.tweens.killTweensOf(sprite);
@@ -271,34 +444,29 @@ class Stage extends Phaser.Scene {
     if(animate&&cue?.attack&&contact){
       const dx=contact.x-view.goal.x,dy=contact.y-view.goal.y;
       const gap=Math.hypot(dx,dy);
-      if(gap>1){
+      const contactTime=attackContactMs(unit.kind);
+      if(gap>1&&contactTime>0){
         const ratio=Math.min(.42,16*scale/gap);
         this.tweens.killTweensOf(sprite);
         sprite.setPosition(0,spriteOffset);
-        this.tweens.add({targets:sprite,x:dx*ratio,y:spriteOffset+dy*ratio,duration:ATTACK_MS*.29,yoyo:true,ease:'Sine.easeOut'});
+        this.tweens.add({targets:sprite,x:dx*ratio,y:spriteOffset+dy*ratio,duration:contactTime,
+          ease:'Sine.easeOut',onComplete:()=>{
+            if(!sprite.active||view.pose==='death')return;
+            this.tweens.add({targets:sprite,x:0,y:spriteOffset,duration:ATTACK_MS-contactTime});
+          },
+        });
       }
     }
 
-    // A unit that hit earlier in this tick can finish the swing before falling.
-    if(cue?.death&&!unit.field){
-      if(cue.attack&&animate){
-        this.playPose(view,'attack',true);
-        view.deathTimer=this.time.delayedCall(ATTACK_MS/2,()=>{
-          view.deathTimer=undefined;
-          this.playPose(view,'death',true);
-        });
-      }else this.playPose(view,'death',animate);
-    }else if(cue?.attack){
+    if(cue?.attack){
+      view.contacts=animate?contacts:undefined;
       this.playPose(view,'attack',animate);
+      if(animate&&!sprite.anims.isPlaying)this.time.delayedCall(0,()=>this.emitContacts(view,Infinity));
     }else if(!view.pose){
       this.playLocomotion(view,animate);
     }
 
     if(!cue)return;
-    if(cue.hit&&animate){
-      if(heavyAttackShake(maxHealth(unit)))flashHit(sprite,62,.42);
-      else flashHit(sprite);
-    }
     for(const effect of cue.effects)this.playEffect(effect,0,3,scale,animate,root);
     const values=cue.values.filter(value=>!/[0-9]/.test(value));
     values.forEach((value,index)=>{
@@ -313,16 +481,14 @@ class Stage extends Phaser.Scene {
     });
   }
 
-  playPose(view:ActorView,pose:Pose,animate:boolean){
-    const key=view.unit.kind+'-'+pose;
+  playPose(view:ActorView,pose:Pose,animate:boolean,airborne=false){
+    const key=airborne?this.airborneDeathKey(view.unit.kind):view.unit.kind+'-'+pose;
     const {sprite}=view;
     view.pose=pose;
     if(!this.anims.exists(key)){
       sprite.stop().setTexture(...this.idleFrame(view.unit));
-    }else if(animate){
-      const duration=pose==='attack'?ATTACK_MS:pose==='death'?DEATH_MS:EFFECT_MS;
-      sprite.play({key,duration});
-    }else sprite.stop().setTexture(key,Math.min(2,this.textures.get(key).frameTotal-2));
+    }else if(animate)sprite.play(key);
+    else sprite.stop().setTexture(key,Math.min(2,this.textures.get(key).frameTotal-2));
   }
 
   playLocomotion(view:ActorView,animate:boolean){
@@ -338,7 +504,9 @@ class Stage extends Phaser.Scene {
   }
 
   removeActor(view:ActorView){
-    view.deathTimer?.remove(false);
+    view.flight?.stop();
+    view.contacts=undefined;
+    view.afterContact=undefined;
     clearHitFlash(view.sprite);
     this.tweens.killTweensOf(view.root);
     this.views.delete(view.unit.id);
@@ -363,11 +531,19 @@ class Stage extends Phaser.Scene {
         },
       }));
     });
-    sprite.on(Phaser.Animations.Events.ANIMATION_COMPLETE,()=>{
+    sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE,(animation:Phaser.Animations.Animation,frame:Phaser.Animations.AnimationFrame)=>{
+      if(animation.key!==view.unit.kind+'-attack'||!view.contacts?.some(contact=>contact.frame<=frame.index))return;
+      // Render this contact pose once, even when Phaser catches up on skipped animation frames.
+      sprite.anims.accumulator=Math.min(sprite.anims.accumulator,sprite.anims.nextTick);
+      this.emitContacts(view,frame.index);
+    });
+    sprite.on(Phaser.Animations.Events.ANIMATION_COMPLETE,(animation:Phaser.Animations.Animation)=>{
+      if(animation.key===view.unit.kind+'-attack')this.emitContacts(view,Infinity);
+      if(view.flight||!sprite.active||sprite.anims.currentAnim?.key!==animation.key)return;
       const pose=view.pose;
+      if(pose==='death'&&!view.unit.field){this.removeActor(view);return;}
       view.pose=undefined;
-      if(pose==='death'&&!view.unit.field)this.removeActor(view);
-      else this.playLocomotion(view,true);
+      this.playLocomotion(view,true);
     });
     return view;
   }

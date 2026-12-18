@@ -2,7 +2,7 @@ import type {Battle,Moment,Unit} from '../battle/model.ts';
 import {maxHealth} from '../battle/unit-state.ts';
 import type {Kind} from '../data.ts';
 import type {PlaybackFrame} from '../playback.ts';
-import {ATTACK_MS} from '../timing.ts';
+import {attackContactMs} from '../battle/attack-presentation.ts';
 import type {EffectSound} from './effect-slices.ts';
 
 type Cue={sound:EffectSound;gain:number;delayMs?:number;repeatKey?:string};
@@ -41,9 +41,8 @@ type Contact={
   gain:number;
 };
 
-const impactDelayMs=13;
-const secondImpactDelayMs=28;
-const fallDelayMs=52;
+const spellImpactDelayMs=13;
+const fallAfterImpactMs=24;
 
 function material(unit:Unit|undefined){
   return materialSounds[unit?unitMaterials[unit.kind]:'flesh'];
@@ -64,18 +63,25 @@ function impact(contact:Contact,delayMs:number,gain=1):Cue{
   return {sound:contact.sound,gain:contact.gain*gain,delayMs,repeatKey:contact.target+':'+contact.sound};
 }
 
+function contactDelay(moment:Moment|undefined,units:Map<string,Unit>){
+  const source=moment?.source?units.get(moment.source):undefined;
+  return source?attackContactMs(source.kind,moment?.followUp):spellImpactDelayMs;
+}
+
 export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:number):Cue[]{
   const units=new Map(before.units.map(unit=>[unit.id,unit]));
   for(const unit of frame.state.units)if(!units.has(unit.id))units.set(unit.id,unit);
   const shields=new Map(before.units.map(unit=>[unit.id,unit.shield]));
   const contacts=new Map<string|Moment,Contact>();
+  const lastContact=new Map<string,Moment>();
   const casualties=new Set<string>();
-  const attackers=new Set<string>();
-  let firstAttack:Moment|undefined,brokeShield=false,summon=0;
+  const attacks=new Map<string,Moment>();
+  let firstAttack:Moment|undefined,shieldBreak:Moment|undefined,summon=0;
 
   for(const moment of frame.moments){
     const {target,source,phase,action,healthLost=0,shieldLost=0,shieldGain=0}=moment;
-    if(action==='attack'&&source)attackers.add(source);
+    if(action==='attack'&&source)attacks.set(source,moment);
+    if(target&&(action==='attack'||moment.spell==='fireball'))lastContact.set(target,moment);
     if((action==='attack'&&source)||(moment.spell==='fireball'&&target))firstAttack??=moment;
     if(action==='death')for(const casualty of moment.focus)casualties.add(casualty);
     if(phase==='召唤')summon=1;
@@ -87,7 +93,7 @@ export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:num
       const remaining=Math.max(0,shield-shieldLost);
       shields.set(target,remaining);
       shattered=shield>0&&remaining===0;
-      brokeShield||=shattered;
+      if(shattered)shieldBreak??=moment;
     }
     if(source&&shieldGain>0)shields.set(source,(shields.get(source)??0)+shieldGain);
     if(!target||(healthLost===0&&(shieldLost===0||shattered)))continue;
@@ -113,14 +119,14 @@ export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:num
 
   // Leave room for the first hit and a casualty before layering extra movements.
   const cues:Cue[]=[];
-  if(brokeShield)cues.push({sound:'shieldBreak',gain:1,delayMs:impactDelayMs});
-  if(primary)cues.push(impact(primary,impactDelayMs,brokeShield ? .78 : 1));
+  if(shieldBreak)cues.push({sound:'shieldBreak',gain:1,delayMs:contactDelay(shieldBreak,units)});
+  if(primary)cues.push(impact(primary,contactDelay(primary.moment,units),shieldBreak ? .78 : 1));
   if(fallen)cues.push({
     sound:material(units.get(fallen)).death,gain:1,
-    delayMs:attackers.has(fallen)?ATTACK_MS/2:fallDelayMs,
+    delayMs:Math.max(contactDelay(lastContact.get(fallen),units)+fallAfterImpactMs,contactDelay(attacks.get(fallen),units)),
   });
   if(summon)cues.push({sound:'summon',gain:summon});
   if(release)cues.push({sound:release,gain:1});
-  if(secondary)cues.push(impact(secondary,secondImpactDelayMs,.55));
+  if(secondary)cues.push(impact(secondary,contactDelay(secondary.moment,units),.55));
   return cues.slice(0,voiceLimit);
 }
