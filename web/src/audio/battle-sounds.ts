@@ -1,18 +1,18 @@
-import type {Battle,Moment,Unit} from '../battle/model.ts';
+import {COMBAT,type Battle,type Moment,type Unit} from '../battle/model.ts';
 import {maxHealth} from '../battle/unit-state.ts';
 import {unitRaces,type Kind} from '../data.ts';
 import type {PlaybackFrame} from '../playback.ts';
 import {attackContactMs} from '../battle/attack-presentation.ts';
 import type {EffectSound} from './effect-slices.ts';
 
-type Cue={sound:EffectSound;gain:number;delayMs?:number;repeatKey?:string};
+type Cue={pan?:number;sound:EffectSound;gain:number;delayMs?:number;repeatKey?:string};
 
 const materialSounds={
-  flesh:{hit:'hitFlesh',death:'deathFlesh'},
-  gel:{hit:'hitGel',death:'deathGel'},
-  bone:{hit:'hitBone',death:'deathBone'},
-  armor:{hit:'hitArmor',death:'deathArmor'},
-  stone:{hit:'hitStone',death:'deathStone'},
+  flesh:{death:'deathFlesh'},
+  gel:{death:'deathGel'},
+  bone:{death:'deathBone'},
+  armor:{death:'deathArmor'},
+  stone:{death:'deathStone'},
 } as const;
 type Material=keyof typeof materialSounds;
 
@@ -33,6 +33,7 @@ const releases:Partial<Record<Kind,EffectSound>>={
 };
 
 type Contact={
+  pan?:number;
   moment:Moment;
   target:string;
   sound:EffectSound;
@@ -66,7 +67,7 @@ function compareContacts(a:Contact,b:Contact){
 }
 
 function impact(contact:Contact,delayMs:number,gain=1):Cue{
-  return {sound:contact.sound,gain:contact.gain*gain,delayMs,repeatKey:contact.target+':'+contact.sound};
+  return {pan:contact.pan,sound:contact.sound,gain:contact.gain*gain,delayMs,repeatKey:contact.target+':'+contact.sound};
 }
 
 function contactDelay(moment:Moment|undefined,units:Map<string,Unit>){
@@ -109,9 +110,16 @@ export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:num
       healthLost/Math.max(1,victim?maxHealth(victim):healthLost):
       shieldLost/Math.max(1,shield));
     const contact:Contact={
-      moment,target,sound:healthLost>0?material(victim).hit:'shieldContact',
+      moment,target,sound:healthLost>0?'hit':'shieldContact',
       score:Number(healthLost>0)+fraction,loss:healthLost+shieldLost,gain:.85+.25*fraction,
     };
+    if(healthLost>0){
+      const point=frame.state.runtime?.actors[target]?.position??before.runtime?.actors[target]?.position;
+      if(point){
+        contact.pan=.72*(2*point.x/COMBAT.width-1);
+        contact.gain*=.72+.28*point.y/COMBAT.height;
+      }
+    }
     const strike=moment.attackId??moment;
     const previous=contacts.get(strike);
     if(!previous||compareContacts(previous,contact)>0)contacts.set(strike,contact);
@@ -119,7 +127,8 @@ export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:num
 
   const [primary,...others]=[...contacts.values()].sort(compareContacts);
   const secondary=primary&&(others.find(contact=>contact.sound!==primary.sound)??
-    others.find(contact=>contact.moment.followUp&&contact.moment.source===primary.moment.source&&contact.target!==primary.target));
+    others.filter(contact=>contact.target!==primary.target)
+      .sort((a,b)=>Math.abs((b.pan??0)-(primary.pan??0))-Math.abs((a.pan??0)-(primary.pan??0)))[0]);
   const fallen=primary&&casualties.has(primary.target)?primary.target:casualties.values().next().value;
   const release=releaseSound(primary?.moment,units)??releaseSound(firstAttack,units);
 

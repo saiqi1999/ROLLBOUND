@@ -1,13 +1,28 @@
 const growthHealth=100;
-export const ARENA_APPROACH_MS=1000;
+export const ARENA_APPROACH_MS=1100;
+
+// Integrate a velocity ramp, cruise and brake. Both tracks use the same
+// simulation clock so pauses, speed changes and replay preserve the lag.
+function track(ms:number,delay:number,rise:number,brake:number){
+  const duration=ARENA_APPROACH_MS-delay;
+  const t=ms-delay;
+  if(t<=0)return 0;
+  if(t>=duration)return 1;
+  const area=duration-(rise+brake)/2;
+  if(t<rise)return t*t/(2*rise*area);
+  if(t>duration-brake)return 1-(duration-t)**2/(2*brake*area);
+  return (t-rise/2)/area;
+}
 
 // World distances are measured in viewport widths. The two formations run
 // equal distances to their deployment lines, then combat movement takes over.
 export function openingProjection(width:number,homeX:number,progress:number){
   const center=1.125*width;
   const travel=.875*width-(width/2-homeX);
-  const remaining=1-Math.min(1,Math.max(0,progress));
-  const camera=center-.625*width*remaining;
+  const ms=progress*ARENA_APPROACH_MS;
+  const remaining=1-track(ms,0,60,210);
+  const cameraRemaining=1-track(ms,95,180,280);
+  const camera=center-.625*width*cameraRemaining;
   return {
     camera,
     groundOffset:center-camera,

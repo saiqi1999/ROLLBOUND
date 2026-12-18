@@ -7,7 +7,7 @@ import {createBattle} from '../src/battle/resolve.ts';
 import {battleStatistics} from '../src/battle/statistics.ts';
 import {createEffects} from '../src/battle/effects.ts';
 import {COMBAT,FIELD_LIMIT,profile} from '../src/battle/model.ts';
-import {openingProjection,battleUnitScale,heavyAttackShake} from '../src/battle/presentation.ts';
+import {ARENA_APPROACH_MS,openingProjection,battleUnitScale,heavyAttackShake} from '../src/battle/presentation.ts';
 import {currentAttack,deployed,maxHealth} from '../src/battle/unit-state.ts';
 import {distance,resolveMovement} from '../src/battle/movement.ts';
 import {actorFeedback,frameMessage,playbackFrames} from '../src/playback.ts';
@@ -79,7 +79,7 @@ test('the opening tracks both formations in world coordinates and joins combat w
   for(const t of [.25,.5,.75,1]){
     const frame=openingProjection(width,home,t);
     const left=frame.worldX(home,0),right=frame.worldX(width-home,1);
-    assert.equal(left-250,2000-right);
+    assert.ok(Math.abs((left-250)-(2000-right))<1e-9);
     assert.equal((left+right)/2,1125);
     assert.equal(frame.camera+frame.groundOffset,1125);
     assert.ok(left-frame.camera+500>250);
@@ -675,4 +675,19 @@ test('the adventure can progress seven times with one grant per shop and three e
   assert.equal(tagCount(run.tagInventory,'remove'),1);
   assert.equal(tagCount(run.tagInventory,'midasBomb'),1);
   assert.equal(tagCount(run.tagInventory,'midas'),1);
+});
+
+test('opening camera waits for the charge, follows the line and eases to rest',()=>{
+  const at=ms=>openingProjection(1000,310,ms/ARENA_APPROACH_MS);
+  const screen=ms=>at(ms).worldX(310,0)-at(ms).camera+500;
+  assert.equal(at(90).camera,500);
+  assert.ok(screen(90)>285);
+  assert.ok(at(220).camera>500);
+  assert.ok(at(300).camera-at(250).camera>at(150).camera-at(100).camera);
+  const end=ARENA_APPROACH_MS;
+  assert.ok(at(end).camera-at(end-50).camera<6);
+  for(let ms=10;ms<=end;ms+=10){
+    assert.ok(at(ms).camera>=at(ms-10).camera);
+    assert.ok(screen(ms)>=250&&screen(ms)<400);
+  }
 });
