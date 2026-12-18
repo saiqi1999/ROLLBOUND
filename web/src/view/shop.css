@@ -268,6 +268,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   pointer-events: none;
 }
 .wheel-attack, .wheel-health { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+.wheel-stats > [data-tooltip] { pointer-events: auto; }
 .wheel-attack.increased { color: var(--ally); }
 .wheel-health { color: var(--health); }
 .wheel-health.increased { color: #773247; }
@@ -442,6 +443,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   pointer-events: none;
 }
 .shop-balance {
+  pointer-events: auto;
   grid-column: 2;
   justify-self: end;
   display: flex;
@@ -638,7 +640,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   display: grid;
   grid-template: var(--hand-title-height) minmax(0, 1fr) auto / minmax(0, 1fr);
   gap: var(--hand-section-gap);
-  padding: var(--hand-inset) var(--hand-inset) clamp(2px, 2cqw, 4px);
+  padding: var(--hand-inset);
   border: 0;
   background: none;
   clip-path: var(--hand-outline);
@@ -720,10 +722,14 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .hand-effect {
   display: flex;
   align-items: center;
+  min-width: 0;
   min-height: clamp(48px, 33cqw, 70px);
+  margin-inline: clamp(2px, 1.8cqw, 4px);
   padding: clamp(3px, 2.1cqw, 6px) clamp(4px, 3cqw, 8px);
   border: 1px solid #80634f;
-  border-bottom: clamp(3px, 3cqw, 7px) solid #71574d;
+  border-bottom: clamp(2px, 2cqw, 4px) solid #71574d;
+  border-radius: clamp(5px, 4.8cqw, 10px);
+  overflow: hidden;
   background: linear-gradient(#c7a98b, #b99b7d);
   color: #291f25;
   box-shadow: inset 0 1px #e4c7a38c;

@@ -639,7 +639,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
         run.pendingRecruits.push(copy);
       }
       rewards.push((copies>1?'角落 · ':'')+name(victim)+'的 '+copies+' 个复制各永久 '+
-        statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)+'，下次摇盘或开战前入队');
+        statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)+'，下次转动轮盘或开战前入队');
     }
     const death=resolveShopDeath(spin,victim,position);
     if(death){

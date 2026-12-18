@@ -3,7 +3,8 @@ import {audioVolume,isAudioReady,isVolumeGroup,setAudioVolume,storeAudioVolumes,
 function buttonText(){return isAudioReady()?'声音':'开启声音';}
 
 export function audioSettingsButton(){
-  return '<button type="button" class="iconbtn sound-button" data-act="audio" aria-haspopup="dialog">'+buttonText()+'</button>';
+  return '<button type="button" class="iconbtn sound-button" data-act="audio" aria-haspopup="dialog"'+
+    ' data-tooltip="打开声音设置，调整音乐和音效的音量。">'+buttonText()+'</button>';
 }
 
 export function paintAudioButtons(root:HTMLElement){

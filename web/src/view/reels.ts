@@ -6,6 +6,7 @@ import type {ShopEvent,ShopFrame,ShopSlot,ShopSpinResult,WheelStats} from '../sh
 import {WHEEL_WIDTH} from '../shop/wheel.ts';
 import {afterNextPaint} from '../timing.ts';
 import {art,heart,spellArt,sword,tagArt,tagBadge} from './common.ts';
+import {tooltip} from './tooltip.ts';
 
 const stopTimes=[600,710,820,930];
 const columns=Array.from({length:WHEEL_WIDTH},(_,column)=>
@@ -29,9 +30,9 @@ function statStrip(kind:Kind,stats:WheelStats){
   const attack=displayStat(stats.attack),health=displayStat(scaledHealth(stats.health));
   const width=(attack.length+health.length)*.66+1.9;
   return '<span class="wheel-stats" aria-hidden="true" style="--stat-width:'+width+'">'+
-    '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'">'+
+    '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'"'+tooltip('攻击 '+stats.attack+'。决定普通攻击造成的基础伤害。')+'>'+
     sword+'<b>'+attack+'</b></span>'+
-    '<span class="wheel-health'+(stats.health>unit.hp?' increased':'')+'">'+
+    '<span class="wheel-health'+(stats.health>unit.hp?' increased':'')+'"'+tooltip('生命 '+scaledHealth(stats.health)+'。战斗中降至 0 时阵亡。')+'>'+
     heart+'<b>'+health+'</b></span></span>';
 }
 
@@ -40,7 +41,8 @@ function unitPortrait(kind:Kind,animate:boolean){
 }
 
 function symbol(slot:ShopSlot,stats:ShopFrame['stats'],locked=false){
-  if(!slot)return '<span class="cell empty" role="img" aria-label="'+(locked?'锁定预留格':'空格')+'">'+
+  if(!slot)return '<span class="cell empty" role="img" aria-label="'+(locked?'锁定预留格':'空格')+'"'+(locked?
+    tooltip('锁定预留格。贴有锁定标签的棋子被抽到时会回到这里。'):'')+'>'+
     (locked?tagArt('lock'):'')+'</span>';
   const unit=slot.type==='unit'?units[slot.kind]:undefined;
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
@@ -52,7 +54,8 @@ function symbol(slot:ShopSlot,stats:ShopFrame['stats'],locked=false){
   const label=slot.type==='unit'?unitLabel(slot.kind,values!):spells[slot.kind].name;
   return '<button type="button" class="cell '+slot.type+'" data-symbol="'+slot.id+'"'+detail+
     (strength===undefined?'':' data-spell-strength="'+strength+'"')+
-    ' aria-label="'+label+(strength===undefined?'':'，强度 '+strength)+'">'+content+'</button>';
+    ' aria-label="'+label+(strength===undefined?'':'，强度 '+strength)+'"'+
+    tooltip(slot.type==='unit'?label+'。点击查看详情。':spells[slot.kind].name+'。'+spells[slot.kind].text)+'>'+content+'</button>';
 }
 
 function rollingTile(slot:ShopSlot){
@@ -106,6 +109,7 @@ function updateStats(tile:HTMLElement,stats:WheelStats){
   if(!oldLabel||!kind)return;
   oldLabel.outerHTML=statStrip(kind,stats);
   tile.setAttribute('aria-label',unitLabel(kind,stats));
+  tile.dataset.tooltip=unitLabel(kind,stats)+'。点击查看详情。';
   return tile.querySelector<HTMLElement>('.wheel-stats')!;
 }
 

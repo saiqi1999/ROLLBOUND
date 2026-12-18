@@ -15,8 +15,8 @@ export const MIDAS_GOLD_GAIN=5;
 
 export const magicTags={
   remove:{name:'移除',price:2,grade:1,text:'将一个友方棋子移出队伍。'},
-  corner:{name:'角落',price:2,grade:1,text:'付费摇盘时，若棋子位于轮盘最外侧的四个角格之一，触发技能时额外激活一次。每摇最多额外激活一次。'},
-  center:{name:'中心',price:3,grade:2,text:'摇盘时，优先落在中央四格。'},
+  corner:{name:'角落',price:2,grade:1,text:'付费转动轮盘时，若棋子位于轮盘最外侧的四个角格之一，触发技能时额外激活一次。每次转动最多额外激活一次。'},
+  center:{name:'中心',price:3,grade:2,text:'转动轮盘时，优先落在中央四格。'},
   double:{name:'双重',price:5,grade:3,text:'每次普攻最多命中射程内两个不同敌人。'},
   triple:{name:'三重',price:8,grade:4,text:'每次普攻最多命中射程内三个不同敌人。'},
   clone:{name:'分身',price:7,grade:4,text:'入场时，召唤一个继承自身属性和技能的临时分身。'},
@@ -26,7 +26,7 @@ export const magicTags={
   team:{name:'团队',price:5,grade:4,text:'死亡效果按自身最大生命的 '+TEAM_TAG_HEALTH_PERCENT+'% 提供增益。每 '+scaledHealth(TEAM_TAG_HEALTH_DIVISOR)+' 点最大生命使其他友方获得 +1 攻、+'+HEALTH_MULTIPLIER+' 生命，段数向下取整。商店中同盘友方永久获得，战斗中在场友方仅本场获得。'},
   poisonBurst:{name:'毒爆',price:4,grade:2,text:'每场战斗首次攻击时，自身与攻击目标同时阵亡。'},
   midas:{name:'点金',price:1,grade:3,text:'将一个友方棋子移出队伍，获得 '+MIDAS_GOLD_GAIN+' 金币。'},
-  lock:{name:'锁定',price:3,grade:2,text:'预留贴标时所在的格子。摇中此棋子时，它落回该格。'},
+  lock:{name:'锁定',price:3,grade:2,text:'预留贴标时所在的格子。抽到此棋子时，它落回该格。'},
 } as const;
 
 export type RegionTag=keyof typeof tagRegions;

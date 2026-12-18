@@ -179,7 +179,10 @@ export function bindShopHand(
   root.addEventListener('pointerover',event=>{
     if(event.pointerType!=='mouse'||event.buttons||gesture)return;
     const tile=handTile(event.target);
-    if(!tile||handTile(event.relatedTarget)===tile)return;
+    const info=event.target instanceof Element&&event.target.closest('.hand-info');
+    if(info){hidePreview();return;}
+    const fromInfo=event.relatedTarget instanceof Element&&event.relatedTarget.closest('.hand-info');
+    if(!tile||(!fromInfo&&handTile(event.relatedTarget)===tile))return;
     const face=tile.querySelector<HTMLButtonElement>('.hand-face')!;
     schedulePreview(face,hoverDelay);
   });

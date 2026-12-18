@@ -90,7 +90,7 @@ export const units = {
   bat: { name:'蝙蝠', race:[], hp:5, atk:2, text:'购买本单位时，随机获得 1 个法术。' },
   greatswordSkeleton: { name:'大剑骷髅', race:'undead', hp:8, atk:3, text:effectLines(
     `被消灭时，复制自身。复制体 ${statGain(GREATSWORD_COPY_GAIN,GREATSWORD_COPY_GAIN)}。`,
-    '复制体在下次摇盘或开战前入队。') },
+    '复制体在下次转动轮盘或开战前入队。') },
   eliteOrc: { name:'精英兽人', race:'orc', hp:16, atk:4, text:effectLines(
     '友方兽人进化时，若自身在盘上，',
     '相邻友方兽人的攻击和生命翻倍。') },

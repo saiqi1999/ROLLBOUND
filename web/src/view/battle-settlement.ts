@@ -12,13 +12,14 @@ import {magicTags,tagCount,type AppliedTag,type TagId} from '../magic-tags.ts';
 import {afterNextPaint,yieldToBrowser} from '../timing.ts';
 import {art,heart,sword,tagBadge} from './common.ts';
 import {renderExpeditionProgress} from './expedition-progress.ts';
+import {tooltip} from './tooltip.ts';
 import './battle-settlement.css';
 
 const views=[
-  {key:'opponents',label:'对手阵容'},
-  {key:'damageDealt',label:'有效输出'},
-  {key:'damageTaken',label:'承担伤害'},
-  {key:'attacks',label:'攻击次数'},
+  {key:'opponents',label:'对手阵容',help:'查看双方开战时的棋子与候补。'},
+  {key:'damageDealt',label:'有效输出',help:'对比双方每名棋子实际造成的伤害。'},
+  {key:'damageTaken',label:'承担伤害',help:'对比双方每名棋子实际承受的伤害。'},
+  {key:'attacks',label:'攻击次数',help:'对比双方每名棋子发动攻击的次数。'},
 ] as const;
 type Metric=Exclude<typeof views[number]['key'],'opponents'>;
 const numberFormat=new Intl.NumberFormat('zh-CN');
@@ -44,11 +45,11 @@ export function lineupGrid(roster:LineupPiece[],label:string,empty:string){
   return '<ul class="battle-lineup-grid" aria-label="'+label+'">'+roster.map(({kind,attack,health,tag,personalName,note})=>{
     const {label:unitLabel}=unitNames({kind,personalName});
     const [race]=unitRaces(kind);
-    return '<li class="battle-lineup-unit"'+(race?' data-race="'+race+'"':'')+' title="'+unitLabel+(note??'')+'">'+
+    return '<li class="battle-lineup-unit"'+(race?' data-race="'+race+'"':'')+tooltip(unitLabel+(note??''))+'>'+
       '<div class="battle-lineup-portrait">'+art(kind,'',false)+(tag?tagBadge(tag):'')+'</div>'+
       '<span class="battle-lineup-name">'+unitLabel+(note??'')+'</span>'+
-      '<div class="battle-lineup-stats"><span title="攻击 '+attack+'">'+sword+
-      '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span title="生命 '+health+'">'+heart+
+      '<div class="battle-lineup-stats"><span'+tooltip('攻击 '+attack+'。决定普通攻击造成的基础伤害。')+'>'+sword+
+      '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span'+tooltip('生命 '+health+'。战斗中降至 0 时阵亡。')+'>'+heart+
       '<b aria-label="生命 '+health+'">'+shownStat(health)+'</b></span></div></li>';
   }).join('')+'</ul>';
 }
@@ -76,9 +77,9 @@ function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,r
     const {label}=unitNames(unit);
     const note=unit.cloneOf?'分身':unit.temporary?'召唤':reserves.includes(unit.id)?'未上阵':'';
     const fullNumber=numberFormat.format(value);
-    return '<li class="battle-stat-row" title="'+label+(note?' · '+note:'')+'">'+art(unit.kind,'',false)+
+    return '<li class="battle-stat-row"'+tooltip(label+(note?' · '+note:''))+'>'+art(unit.kind,'',false)+
       '<span class="battle-stat-name">'+label+(note?' <small>'+note+'</small>':'')+'</span>'+
-      '<b title="'+fullNumber+'" aria-label="'+fullNumber+'">'+shownStat(value)+'</b>'+
+      '<b'+tooltip(views.find(view=>view.key===metric)!.label+' '+fullNumber)+' aria-label="'+fullNumber+'">'+shownStat(value)+'</b>'+
       '<span class="battle-stat-track" aria-hidden="true"><i style="width:'+(value/max*100)+'%"></i></span></li>';
   }).join('');
   return '<section class="battle-stat-team '+(side===0?'battle-stat-allies':'battle-stat-enemies')+'" aria-label="'+name+'">'+
@@ -100,14 +101,17 @@ export function paintBattleSettlement(
     '<h2 class="battle-settlement-title" id="battle-settlement-title" tabindex="-1" aria-describedby="expedition-progress'+
     (ending?' expedition-outcome':'')+'">'+title+'</h2>'+renderExpeditionProgress(run.results,animateProgress)+
     (ending?'<p class="expedition-outcome" id="expedition-outcome">'+ending+'</p>':'')+
-    '<div class="battle-settlement-actions"><button type="button" data-act="replay"'+(run.history.length?'':' disabled')+'>回看对局</button>'+
-    '<button type="button" class="gold" data-act="advance">'+(finished?(cleared?'查看通关阵容':'查看总结'):'继续')+'</button></div>'+
-    '<button type="button" class="battle-stat-toggle" aria-expanded="false" aria-controls="battle-statistics">'+
+    '<div class="battle-settlement-actions"><button type="button" data-act="replay" data-tooltip="重新播放刚刚结束的战斗。"'+
+    (run.history.length?'':' disabled')+'>回看对局</button>'+
+    '<button type="button" class="gold" data-act="advance"'+tooltip(finished?'查看本次远征的结果和最终阵容。':'进入下一回合的商店。')+'>'+
+    (finished?(cleared?'查看通关阵容':'查看总结'):'继续')+'</button></div>'+
+    '<button type="button" class="battle-stat-toggle" aria-expanded="false" aria-controls="battle-statistics"'+
+    ' data-tooltip="查看双方阵容，以及每名棋子的输出、承伤和攻击次数。">'+
     '<span>战斗统计</span><i aria-hidden="true"></i></button>'+battleRewards(run)+'</div>'+
     '<section class="battle-statistics" id="battle-statistics" aria-label="战斗统计" hidden>'+
-    '<div class="battle-stat-tabs" role="tablist" aria-label="结算页签">'+views.map(({key,label},index)=>
+    '<div class="battle-stat-tabs" role="tablist" aria-label="结算页签">'+views.map(({key,label,help},index)=>
       '<button type="button" role="tab" id="battle-stat-'+key+'" aria-controls="battle-stat-panel"'+
-      ' aria-selected="'+(index===0)+'" tabindex="'+(index===0?0:-1)+'">'+label+'</button>').join('')+'</div>'+
+      ' aria-selected="'+(index===0)+'" tabindex="'+(index===0?0:-1)+'"'+tooltip(help)+'>'+label+'</button>').join('')+'</div>'+
     '<div class="battle-stat-panel" id="battle-stat-panel" role="tabpanel" aria-labelledby="battle-stat-opponents"></div></section>';
   settlement.hidden=false;
   root.querySelector<HTMLElement>('#battle-feed')!.hidden=true;

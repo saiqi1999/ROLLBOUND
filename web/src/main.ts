@@ -30,11 +30,13 @@ import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
 import {paintBattleSettlement} from './view/battle-settlement.ts';
 import {rulesGuide} from './view/rules-guide.ts';
+import {bindTooltips} from './view/tooltip.ts';
 import type * as Arena from './arena.ts';
 
 const app=document.querySelector<HTMLElement>('#app')!;
 const dialog=document.querySelector<HTMLDialogElement>('#detail')!;
 const portraitPhone=window.matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)');
+const dismissTooltip=bindTooltips();
 bindAudioSettings(dialog);
 const getSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const loaded=loadRun();
@@ -193,6 +195,7 @@ function confirmFight(button:HTMLButtonElement){
 }
 
 function modal(title:string,html:string){
+  dismissTooltip();
   if(!dialog.open){
     resumeAfterDialog=(replayIndex!==undefined||run.phase==='battle')&&!paused;
     if(resumeAfterDialog)togglePause();
@@ -223,8 +226,11 @@ async function toggleFullscreen(button:HTMLButtonElement){
 }
 
 document.addEventListener('fullscreenchange',()=>{
-  const button=app.querySelector('[data-act="fullscreen"]');
-  if(button)button.textContent=fullscreenLabel();
+  const button=app.querySelector<HTMLElement>('[data-act="fullscreen"]');
+  if(button){
+    button.textContent=fullscreenLabel();
+    button.dataset.tooltip=document.fullscreenElement?'退出全屏，返回普通网页。':'全屏显示游戏，腾出更多画面空间。';
+  }
 });
 
 dialog.querySelector('#close')!.addEventListener('click',()=>{
@@ -269,7 +275,7 @@ function cardDetails(button:HTMLButtonElement){
       return {title:spell.name,html:spellArt(kind)+'<p>强度 '+strength+'　攻击 +'+gain+'　生命 +'+
         scaledHealth(gain)+'</p><p>'+spell.text+'</p>'};
     }
-    return {title:spell.name,html:spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>在商店摇出时消耗。</p>'};
+    return {title:spell.name,html:spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>转动轮盘抽到此法术时释放并消耗。</p>'};
   }
   if(button.dataset.tagInfo){
     const tag=button.dataset.tagInfo as TagId;
@@ -280,7 +286,7 @@ function cardDetails(button:HTMLButtonElement){
 function showCardDetails(button:HTMLButtonElement){
   const details=cardDetails(button);
   if(!details)return false;
-  const back=dialog.contains(button)?'<button type="button" data-act="roster">返回阵容</button>':'';
+  const back=dialog.contains(button)?'<button type="button" data-act="roster" data-tooltip="返回完整队伍和待用法术列表。">返回阵容</button>':'';
   modal(details.title,details.html+back);
   return true;
 }
@@ -341,8 +347,12 @@ function currentFrame(){return frames[frameIndex-1];}
 function currentState(){return currentFrame()?.state??playbackStart??run.battle!;}
 function paintControls(){
   arena?.setArenaPlayback(speed,paused||portraitPhone.matches);
-  app.querySelector('#pause')!.textContent=paused?'继续':'暂停';
-  app.querySelector('#speed')!.textContent=speed+'×';
+  const pause=app.querySelector<HTMLElement>('#pause')!;
+  pause.textContent=paused?'继续':'暂停';
+  pause.dataset.tooltip=paused?'继续播放当前战斗画面。':'暂停播放，方便查看当前战况。';
+  const speedButton=app.querySelector<HTMLElement>('#speed')!;
+  speedButton.textContent=speed+'×';
+  speedButton.dataset.tooltip='调整战斗播放速度，在 1×、2× 和 4× 之间切换。';
 }
 function paint(){
   paintBattle(app,currentState(),currentFrame(),replayIndex!==undefined);
@@ -548,6 +558,7 @@ function mountBattle(){
 }
 
 function render(){
+  dismissTooltip();
   cancelFightConfirmation();
   clearShopHand();
   if(run.phase==='shop'){
@@ -602,7 +613,7 @@ function buyFromHand(index:number,slot?:number){
   const newSpells=run.spells.slice(priorSpells);
   if(offer.type==='spell'){
     const visible=run.shop.board.some(symbol=>symbol?.id===newSpells[0].id);
-    shopNotice(offer.title+(visible?'已上盘，摇中时释放。':'已加入待抽取法术，暂无可用格。'));
+    shopNotice(offer.title+(visible?'已上盘，转动轮盘抽到时释放。':'已加入待抽取法术，暂无可用格。'));
     return;
   }
   const bonusSpells=hasRace(offer.kinds[0],'human')?newSpells.filter(spell=>spell.kind==='surge').length:0;

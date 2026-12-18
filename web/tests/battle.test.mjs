@@ -948,7 +948,7 @@ test('greatsword copies keep permanent stats and join at checkout even after a r
   const {run,roster:[king,original],roll}=sampleSpin(team,[],(near,[king,skeleton])=>near(king,skeleton),
     ([,skeleton])=>Object.assign(skeleton,{gainedAttack:4,gainedHealth:7,startingArmor:3}));
   assert.equal(roll.events.length,1);
-  assert.match(roll.events[0].text,/下次摇盘或开战前入队/);
+  assert.match(roll.events[0].text,/下次转动轮盘或开战前入队/);
   assert.equal(run.roster.length,15);
   const [copy]=run.pendingRecruits;
   assert.ok(copy.personalName);

@@ -9,6 +9,7 @@ import {canRefreshShop,canSpin,frozenShopSlots,hasShopAction,spinCost} from '../
 import {shopReservations} from '../shop/wheel.ts';
 import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from './common.ts';
 import {renderReels} from './reels.ts';
+import {tooltip} from './tooltip.ts';
 import './shop.css';
 
 function rosterButton(
@@ -19,7 +20,7 @@ function rosterButton(
   const identity=ally?' data-unit-id="'+id+'"':' data-personal-name="'+name+'"';
   const shownHealth=scaledHealth(health);
   return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
-    '"'+identity+'>'+art(kind)+'<span>'+label+
+    '"'+identity+tooltip('查看 '+label+' 的属性与效果。')+'>'+art(kind)+'<span>'+label+
     '<small><span class="sr-only">攻击 </span>'+sword+attack+'　<span class="sr-only">生命 </span>'+
     heart+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
     (tag?tagBadge(tag):'')+'</button>';
@@ -56,12 +57,14 @@ function spellInventory(run:Run){
   const cards=[...groups.values()].map(({spell,count})=>{
     const {kind}=spell;
     return '<button class="roster-unit" data-spell="'+kind+'"'+
-      (kind==='demonPact'?' data-spell-strength="'+spell.strength+'"':'')+'>'+spellArt(kind)+'<span>'+spells[kind].name+
+      (kind==='demonPact'?' data-spell-strength="'+spell.strength+'"':'')+tooltip(spells[kind].name+'。'+spells[kind].text)+'>'+
+      spellArt(kind)+'<span>'+spells[kind].name+
       (kind==='demonPact'?'<small>强度 '+spell.strength+'</small>':'')+'</span><b>×'+count+'</b></button>';
   }).join('');
   const strength=run.demonPactStrength?' · 契约强度 '+run.demonPactStrength:'';
   return '<div class="spell-inventory"><h4>法术'+strength+'</h4><div class="roster">'+cards+
-    (loaded?'<span class="loaded-spell">'+spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
+    (loaded?'<span class="loaded-spell" data-tooltip="已装填的火球在开战时自动释放。">'+
+      spellArt('fireball')+'已装填 ×'+loaded+'</span>':'')+'</div></div>';
 }
 
 type HandCardState={
@@ -91,7 +94,8 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
     '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span></span></span>'+
     '<span class="hand-portrait">'+portrait+'</span>'+
     (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text)+'</span></span>':'')+
-    '</button><button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情">'+
+    '</button><button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"'+
+    tooltip('打开 '+title+' 的详情。')+'>'+
     '<span aria-hidden="true">详情</span></button></article>';
 }
 
@@ -185,7 +189,7 @@ export function shopRoster(run:Run){
   const roundEnd=run.pendingRecruits.filter(unit=>unit.atRoundEnd).length;
   const waiting=run.pendingRecruits.length-roundEnd;
   return (run.roster.length?'<div class="roster">'+alliedRoster(run)+'</div>':'<p class="muted">暂无单位</p>')+
-    (waiting?'<p class="muted">'+waiting+' 名将在下次摇盘或开战时入队。</p>':'')+
+    (waiting?'<p class="muted">'+waiting+' 名将在下次转动轮盘或开战时入队。</p>':'')+
     (roundEnd?'<p class="muted">'+roundEnd+' 名复制将在回合结束时入队。</p>':'')+spellInventory(run)+lineupExport;
 }
 
@@ -216,6 +220,7 @@ export function paintShopFight(root:HTMLElement,run:Run,spinning=false){
   fight.classList.toggle('fight-cued',!fight.disabled&&!state&&!hasShopAction(run));
   fight.querySelector('small')!.textContent=state==='matching'?'匹配中…':state==='countdown'?
     '准备中…':ready?'第'+(run.stage+1)+'战':'先招募单位';
+  fight.dataset.tooltip=state?'取消本次开战，继续备战。':'结束备战，由当前阵容自动迎战。';
   const reset=root.querySelector<HTMLButtonElement>('[data-act="reset"]')!;
   reset.hidden=!stranded;
   reset.disabled=spinning;
@@ -230,7 +235,8 @@ export function paintShopControls(root:HTMLElement,run:Run,mode:HandPaintMode|'s
   freeze.disabled=spinning||run.shop.offers.every(offer=>offer.sold);
   const frozen=frozenSlots.length>0;
   freeze.setAttribute('aria-pressed',String(frozen));
-  freeze.title=frozen?'解冻商品':'将当前商品保留到下回合首次刷新';
+  freeze.setAttribute('aria-label',frozen?'解冻商品':'冻结商品');
+  freeze.dataset.tooltip=frozen?'解除冻结，恢复正常刷新商品。':'把当前未售出的商品保留到下回合首次刷新。';
   freeze.querySelector('.shop-tool-caption')!.textContent=frozen?'已冻结':'冻结';
   if(spinning){
     for(const face of root.querySelectorAll<HTMLButtonElement>('.hand-face'))face.disabled=true;
@@ -246,11 +252,11 @@ export function paintShopControls(root:HTMLElement,run:Run,mode:HandPaintMode|'s
   const spin=root.querySelector<HTMLButtonElement>('[data-act="spin"]')!;
   spin.disabled=spinning||!canSpin(run);
   spin.hidden=spinning;
-  spin.setAttribute('aria-label','摇盘，'+cost+' 金币');
-  spin.innerHTML='<span>摇盘</span><span class="offer-cost" aria-hidden="true" style="--cost-digits:'+
+  spin.setAttribute('aria-label','转动，'+cost+' 金币');
+  spin.innerHTML='<span>转动</span><span class="offer-cost" aria-hidden="true" style="--cost-digits:'+
     String(cost).length+'">'+cost+'</span>';
   root.querySelector<HTMLButtonElement>('[data-act="skip-spin"]')!.hidden=!spinning;
-  root.querySelector('#wheel-status')!.textContent=symbols===0?'招募单位或购买法术后可摇盘。':
+  root.querySelector('#wheel-status')!.textContent=symbols===0?'招募单位或购买法术后可转动轮盘。':
     run.gold<cost?'还差 '+(cost-run.gold)+' 金。':'';
 }
 
@@ -282,24 +288,27 @@ export function renderShop(root:HTMLElement,run:Run){
   const balance=String(run.gold);
   root.innerHTML=header(run,'shop')+'<section class="shop" aria-label="备战"><div class="shop-floor">'+
     '<aside class="wall-stock"><section aria-labelledby="relic-title">'+
-    '<h2 id="relic-title">遗物</h2><div class="relic-slots" aria-label="遗物展示预留">'+
+    '<h2 id="relic-title">遗物</h2><div class="relic-slots" aria-label="遗物展示预留" data-tooltip="这里用于展示远征中获得的遗物。">'+
     '<span aria-hidden="true"></span>'.repeat(4)+'</div></section>'+
-    '<div class="shop-details"><details name="shop-report"><summary>下战对手 <small id="shop-enemy-name"></small>'+
+    '<div class="shop-details"><details name="shop-report"><summary data-tooltip="提前查看下一战对手的阵容。">下战对手 <small id="shop-enemy-name"></small>'+
     '</summary><div class="shop-detail-body"><div class="roster enemy" id="shop-enemy"></div></div></details>'+
-    '<details name="shop-report" id="spin-summary" hidden><summary>停盘记录</summary>'+
+    '<details name="shop-report" id="spin-summary" hidden><summary data-tooltip="查看上一次转动轮盘时触发的效果。">转动记录</summary>'+
     '<div class="shop-detail-body"><ol></ol></div></details></div></aside>'+
     '<section class="reel-panel" id="wheel-panel" aria-label="4×4 商店轮盘">'+
     '<div id="reels" class="wheel-board" tabindex="-1" role="group" aria-label="轮盘棋格"></div>'+
     '<p id="hand-pick-hint" role="status" aria-atomic="true"></p></section>'+
     '<div class="shop-rail">'+
     '<div class="shop-actions" role="group" aria-label="回合操作">'+
-    '<div class="spin-controls"><button class="spin-button" data-act="spin" aria-describedby="wheel-status"></button>'+
-    '<button class="spin-button" data-act="skip-spin" hidden>跳过动画</button>'+
+    '<div class="spin-controls"><button class="spin-button" data-act="spin" aria-describedby="wheel-status"'+
+    ' data-tooltip="转动轮盘，从队伍与待用法术中抽取，触发满足条件的效果。"></button>'+
+    '<button class="spin-button" data-act="skip-spin" data-tooltip="立即显示本次转动的结算结果。" hidden>跳过动画</button>'+
     '<small id="wheel-status" class="sr-only"></small></div>'+
     '<button class="fight-button" data-act="fight"><span>开战</span><small></small></button>'+
-    '<button class="fight-button" data-act="reset" hidden><span>重新开局</span><small>金币不足以招募</small></button></div>'+
+    '<button class="fight-button" data-act="reset" data-tooltip="结束本次远征，开始新一局。" hidden>'+
+    '<span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div></div>'+
-    '<aside class="shop-purse" aria-label="金币余额"><span class="shop-balance" role="status" aria-atomic="true">'+
+    '<aside class="shop-purse" aria-label="金币余额"><span class="shop-balance" role="status" aria-atomic="true" tabindex="0"'+
+    ' data-tooltip="当前持有的金币，可用于招募、购买、刷新或转动轮盘。">'+
     '<strong id="shop-gold" style="--gold-digits:'+balance.length+'">'+balance+'</strong><small>金</small></span>'+
     '<div class="shop-spend" aria-hidden="true"></div></aside>'+
     '<section class="hand-tray" aria-label="手牌">'+
@@ -308,9 +317,11 @@ export function renderShop(root:HTMLElement,run:Run){
     '<p id="tag-help" class="sr-only">拖到棋子上使用</p>'+
     '<p id="hand-help" class="sr-only">拖棋子到轮盘任意位置招募，标签拖到目标棋子上。</p></section>'+
     '<div class="hand-dock"><span id="hand-title">商店</span></div>'+
-    '<button type="button" class="hand-reopen" aria-label="展开手牌" aria-controls="shop-hand" aria-expanded="false"></button>'+
+    '<button type="button" class="hand-reopen" aria-label="展开手牌" aria-controls="shop-hand" aria-expanded="false"'+
+    ' data-tooltip="展开手牌，查看可购买的商品和已持有的标签。"></button>'+
     '<div class="shelf-actions" role="group" aria-label="商品操作">'+
-    '<button type="button" class="shop-tool refresh" data-act="refresh" aria-label="刷新商品，'+REFRESH_COST+' 金币">'+
+    '<button type="button" class="shop-tool refresh" data-act="refresh" aria-label="刷新商品，'+REFRESH_COST+' 金币"'+
+    ' data-tooltip="花费 '+REFRESH_COST+' 金币，更换一批商店商品。">'+
     '<span class="shop-tool-cost" aria-hidden="true">'+REFRESH_COST+'</span>'+
     '<span class="shop-tool-caption">刷新</span></button>'+
     '<button type="button" class="shop-tool freeze" data-act="freeze" aria-label="冻结商品" aria-pressed="false">'+

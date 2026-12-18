@@ -14,9 +14,10 @@ export function renderExpeditionProgress(results:readonly Outcome[],animate=fals
     const filled=kind==='trophy'?index<trophies:index>=firstSkull;
     const entering=animate&&latest&&filled&&index===newest;
     return '<span class="expedition-slot'+(filled?' filled':'')+'" data-icon="'+kind+'"'+
+      ' data-tooltip="'+(kind==='trophy'?'每赢一场获得一座奖杯。':'落败或平局会失去一颗心，心耗尽时远征结束。')+'"'+
       (entering?' data-enter':'')+'>'+
       (filled?'<i class="expedition-mark"></i>':'')+
-      (index===EXPEDITION_TROPHIES-1?'<i class="expedition-finish" title="七座奖杯通关"></i>':'')+
+      (index===EXPEDITION_TROPHIES-1?'<i class="expedition-finish" data-tooltip="集齐 '+EXPEDITION_TROPHIES+' 座奖杯即可通关。"></i>':'')+
       '</span>';
   }).join('');
   return '<div class="expedition-progress" id="expedition-progress" role="img" aria-label="奖杯 '+trophies+' / '+

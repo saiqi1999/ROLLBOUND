@@ -10,6 +10,7 @@ import {unitStats} from '../shop/model.ts';
 import {COMBAT_TICK_MS} from '../timing.ts';
 import {header,lineupExport} from './common.ts';
 import {battleRewards,lineupGrid} from './battle-settlement.ts';
+import {tooltip} from './tooltip.ts';
 import './battle.css';
 import './expedition-clear.css';
 
@@ -20,7 +21,8 @@ function seconds(battle:Battle){
 export function renderBattle(root:HTMLElement,run:Run,replay:boolean){
   root.innerHTML=header(run)+'<section class="battle"><div class="battle-title"><h1>'+opponentName(run)+'</h1>'+
     '<span class="round" id="battle-time"></span></div>'+
-    '<div class="commanders"><span id="team0"></span><b>VS</b><span id="team1"></span></div>'+
+    '<div class="commanders"><span id="team0" data-tooltip="我方在场棋子与尚未登场的候补。"></span><b>VS</b>'+
+    '<span id="team1" data-tooltip="敌方在场棋子与尚未登场的候补。"></span></div>'+
     '<div class="theatre"><div class="arena-wrap"><div class="arena-scene">'+
     '<div class="arena-backdrop" aria-hidden="true"><div class="arena-depth arena-far"></div>'+
     '<div class="arena-depth arena-mid"></div><div class="arena-depth arena-ground"></div></div>'+
@@ -28,9 +30,11 @@ export function renderBattle(root:HTMLElement,run:Run,replay:boolean){
     '<p id="arena-notice" role="status">正在载入战斗画面…</p></div>'+
     '<section id="battle-settlement" class="battle-settlement" aria-labelledby="battle-settlement-title" hidden></section></div>'+
     '<aside class="feed" id="battle-feed" aria-live="polite"><b id="phase"></b><span id="message"></span></aside>'+
-    '<div class="controls" id="battle-controls"><button class="primary" data-act="pause" id="pause"></button><button data-act="step">单步</button>'+
-    '<button data-act="speed" id="speed"></button><button data-act="log">战报</button>'+
-    '<button data-act="skip">'+(replay?'结束回看':'快速结算')+'</button></div></section>';
+    '<div class="controls" id="battle-controls"><button class="primary" data-act="pause" id="pause"></button>'+
+    '<button data-act="step" data-tooltip="暂停播放，并向前查看一个战斗片段。">单步</button>'+
+    '<button data-act="speed" id="speed"></button><button data-act="log" data-tooltip="查看已发生的战斗事件。">战报</button>'+
+    '<button data-act="skip"'+tooltip(replay?'结束回看，返回战斗结算。':'跳过剩下的战斗动画，直接显示结果。')+'>'+
+    (replay?'结束回看':'快速结算')+'</button></div></section>';
   return root.querySelector<HTMLElement>('#arena')!;
 }
 
@@ -58,11 +62,12 @@ function expeditionClear(run:Run,report:string){
   return '<section class="expedition-clear">'+header(run,'expedition')+'<h1 tabindex="-1">远征通关</h1>'+
     '<section class="expedition-roster" aria-labelledby="expedition-roster-title"><header class="expedition-roster-heading">'+
     '<div><h2 id="expedition-roster-title">最终阵容</h2><small>'+roster.length+' 枚</small></div>'+
-    '<small class="expedition-sort" title="攻击 × '+HEALTH_MULTIPLIER+' ＋ 生命">身材从大到小</small></header>'+
+    '<small class="expedition-sort" data-tooltip="按攻击 × '+HEALTH_MULTIPLIER+' ＋ 生命从高到低排列。">身材从大到小</small></header>'+
     '<div class="expedition-roster-list" tabindex="0" aria-labelledby="expedition-roster-title">'+
     lineupGrid(roster,'最终阵容','无棋子')+'</div></section>'+
-    '<footer class="expedition-actions"><details class="expedition-report"><summary>战报</summary><div class="expedition-report-body" tabindex="0">'+
-    report+'</div></details><button type="button" class="primary" data-act="reset">再来一局</button></footer></section>';
+    '<footer class="expedition-actions"><details class="expedition-report">'+
+    '<summary data-tooltip="查看各场战斗的结果和回放。">战报</summary><div class="expedition-report-body" tabindex="0">'+
+    report+'</div></details><button type="button" class="primary" data-act="reset" data-tooltip="开始一趟新的远征。">再来一局</button></footer></section>';
 }
 
 export function renderResult(root:HTMLElement,run:Run){
@@ -73,8 +78,10 @@ export function renderResult(root:HTMLElement,run:Run){
   const battle=run.battle;
   const review=battle&&run.history.length?
     '<p>本场阵亡 '+battle.units.filter(unit=>unit.side===0&&unit.hp<=0).length+' 名</p>'+
-    '<div class="review"><button data-act="log">查看战报</button><label>从 <select id="review-window">'+run.history.map((frame,index)=>
-      '<option value="'+index+'">'+seconds(frame)+'</option>').join('')+'</select> 回看</label><button data-act="replay">播放</button></div>':'';
+    '<div class="review"><button data-act="log" data-tooltip="查看已发生的战斗事件。">查看战报</button>'+
+    '<label>从 <select id="review-window" data-tooltip="选择战斗回放的起点。">'+run.history.map((frame,index)=>
+      '<option value="'+index+'">'+seconds(frame)+'</option>').join('')+'</select> 回看</label>'+
+    '<button data-act="replay" data-tooltip="从选中的时间开始回看战斗。">播放</button></div>':'';
   const score=run.results.map((value,index)=>'<div><small>'+opponentName(run,index)+'</small><b>'+value+'</b></div>').join('');
   const report='<div class="score">'+score+'</div>'+battleRewards(run)+review+lineupExport;
   if(end&&cleared){
@@ -89,6 +96,7 @@ export function renderResult(root:HTMLElement,run:Run){
   root.innerHTML=header(run)+'<section class="results"><div class="results-summary"><div class="kicker">第 '+(lastStage+1)+' 战 · '+opponentName(run,lastStage)+
     '</div><h1>'+title+'</h1><p>'+summary+'</p><div class="results-lineup" tabindex="0" aria-label="最终阵容">'+roster+'</div></div>'+
     '<div class="results-report">'+report+'</div>'+
-    '<button class="primary" data-act="'+(end?'reset':'advance')+'">'+
+    '<button class="primary" data-act="'+(end?'reset':'advance')+'"'+tooltip(end?'开始一趟新的远征。':nextShop?
+      '前往下一间商店，领取本回合金币。':'查看远征结果和最终阵容。')+'>'+
     (end?'再来一局':nextShop?'进入下一间商店 · +'+encounters[run.stage+1].gold+' 金币':'查看本局总结')+'</button></section>';
 }
