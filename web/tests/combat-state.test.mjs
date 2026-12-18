@@ -7,7 +7,7 @@ import {createBattle} from '../src/battle/resolve.ts';
 import {battleStatistics} from '../src/battle/statistics.ts';
 import {createEffects} from '../src/battle/effects.ts';
 import {COMBAT,FIELD_LIMIT,profile} from '../src/battle/model.ts';
-import {battleUnitScale,heavyAttackShake} from '../src/battle/presentation.ts';
+import {battleCameraX,battleUnitScale,heavyAttackShake} from '../src/battle/presentation.ts';
 import {currentAttack,deployed,maxHealth} from '../src/battle/unit-state.ts';
 import {distance,resolveMovement} from '../src/battle/movement.ts';
 import {actorFeedback,frameMessage,playbackFrames} from '../src/playback.ts';
@@ -46,6 +46,38 @@ const fireballs=count=>Array.from({length:count},(_,index)=>({id:'fire-'+index,k
 function charge(battle,attacker,target,readyAt=1){
   Object.assign(battle.runtime.actors[attacker],{phase:'windup',readyAt,targetId:target});
 }
+
+test('the battle camera starts on the left third and shows matched enemies closing at roughly twice the screen speed',()=>{
+  const {battle}=scenario([['soldier']],[['soldier']]);
+  const width=1000,inset=100;
+  const worldX=x=>inset+(width-inset*2)*x/COMBAT.width;
+  const alliedX=worldX(battle.runtime.actors['0-0'].position.x);
+  const start=battleCameraX(width,alliedX,0);
+  const onScreen=(x,camera)=>width/2+x-camera;
+  assert.ok(Math.abs(onScreen(alliedX,start)-width/3)<1e-6);
+  const enemyX=worldX(battle.runtime.actors['1-0'].position.x);
+  assert.ok(onScreen(enemyX,start)>.79*width&&onScreen(enemyX,start)<.83*width);
+
+  const {ticks}=simulateBattleWindow(battle,{tickLimit:4});
+  let previousCamera=start;
+  let previousAlly=width/3;
+  let previousEnemy=onScreen(enemyX,start);
+  for(const {state} of ticks){
+    const camera=battleCameraX(width,alliedX,state.runtime.tick);
+    assert.ok(camera>previousCamera);
+    const ally=onScreen(worldX(state.runtime.actors['0-0'].position.x),camera);
+    const enemy=onScreen(worldX(state.runtime.actors['1-0'].position.x),camera);
+    assert.ok(ally>previousAlly);
+    const approachRatio=(previousEnemy-enemy)/(ally-previousAlly);
+    assert.ok(approachRatio>1.9&&approachRatio<2.2);
+    previousCamera=camera;
+    previousAlly=ally;
+    previousEnemy=enemy;
+  }
+  assert.ok(Math.abs((previousAlly+previousEnemy)/2-width/2)<1e-6);
+  assert.equal(battleCameraX(width,alliedX,4),width/2);
+  assert.equal(battleCameraX(width,alliedX,5),width/2);
+});
 
 test('twenty recruits randomly deploy sixteen, with four queued and the same reload order',()=>{
   const run=newRun(87);

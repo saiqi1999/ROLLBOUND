@@ -67,36 +67,27 @@
 }
 .arena-scene, .arena-backdrop, #arena { position: absolute; inset: 0; }
 .arena-backdrop {
-  inset: -9px;
   pointer-events: none;
   background: #858096;
 }
 .arena-depth {
   position: absolute;
-  left: -12%;
-  width: 124%;
-  background-size: 100% 100%;
+  inset: 0 -12%;
   background-repeat: no-repeat;
   image-rendering: pixelated;
-  translate: calc(var(--arena-drift, 0px) * var(--depth-motion)) 0;
+  transform: translateX(calc(var(--arena-camera-x, 0px) * var(--depth-motion)));
 }
 .arena-far {
-  top: 0;
-  height: 61%;
-  --depth-motion: -.14;
-  background-image: url('./pixel/battle-far.png');
+  --depth-motion: .14;
+  background: url('./pixel/battle-far.png') center top / 100% 61% no-repeat;
 }
 .arena-mid {
-  top: 20%;
-  height: 35%;
-  --depth-motion: -.46;
-  background-image: url('./pixel/battle-mid.png');
+  --depth-motion: .46;
+  background: url('./pixel/battle-mid.png') center 31% / 100% 35% no-repeat;
 }
 .arena-ground {
-  top: 33%;
-  height: 67%;
-  --depth-motion: -.91;
-  background-image: url('./pixel/battle-ground.png');
+  --depth-motion: 1;
+  background: url('./pixel/battle-ground.png') center bottom / 100% 67% no-repeat;
 }
 #arena canvas {
   display: block;

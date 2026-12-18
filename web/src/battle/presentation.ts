@@ -1,5 +1,12 @@
 const growthHealth=100;
-export const OPENING_ADVANCE_TICKS=4;
+const openingTravelTicks=4;
+export const ARENA_OPENING_HOLD_MS=220;
+
+export function battleCameraX(width:number,alliedStartX:number,tick:number){
+  const initialOffset=Math.max(0,width/3-alliedStartX);
+  const progress=Math.min(1,tick/openingTravelTicks);
+  return width/2-initialOffset*(1-progress);
+}
 
 export function battleUnitScale(maxHealth:number){
   return 1+Math.min(2,.48*Math.log10(Math.max(growthHealth,maxHealth)/growthHealth));

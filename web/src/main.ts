@@ -6,6 +6,7 @@ import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import type {Battle,BattleWindow} from './battle/model.ts';
+import {ARENA_OPENING_HOLD_MS} from './battle/presentation.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
 import {computeSettlement} from './battle/settlement-client.ts';
 import {summarizeBattleStatistics,tallyBattleEvents,type BattleTotals} from './battle/statistics.ts';
@@ -539,6 +540,9 @@ function mountBattle(){
     if(message)notice.textContent=message;
     if(arenaReady)return;
     arenaReady=true;
+    if(!message&&!currentState().openingResolved&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      remaining=ARENA_OPENING_HOLD_MS;
+    }
     schedule();
   };
   arenaWait=window.setTimeout(()=>ready('画面仍在加载，战斗继续进行。'),ARENA_ART_WAIT_MS);
