@@ -716,6 +716,7 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   const pacts=run.spells.length-previousSpells;
   const strength=(run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH)-previousStrength;
   const reward=(pacts?'获得 '+pacts+' 张恶魔契约。':'')+(strength?'恶魔契约强度 +'+strength+'。':'')+
+    (result.rangerReward?(result.removed?'森林游侠额外获得 2 金。':'森林游侠获得 +3 攻击力和 2 金。'):'')+
     (result.copiedTag?'获得 1 枚'+magicTags[result.copiedTag].name+'标签。':'');
   shopNotice((offerIndex===undefined?'':'已扣 '+run.shop.offers[offerIndex].price+' 金。')+message+reward);
 }

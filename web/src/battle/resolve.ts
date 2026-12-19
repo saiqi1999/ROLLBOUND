@@ -20,8 +20,8 @@ function deployClones(battle:Battle,originals:Unit[],recorded?:boolean[]){
     const clone:Unit={...stats,id:original.id+'-clone',temporary:true,cloneOf:original.id};
     battle.units.push(clone);
     deployUnit(battle,clone);
-    // Archived opening stats already include contributions from opening clones.
-    if(!recorded?.[clone.side])empowerSummon(battle,clone);
+    // Mirrors store the shared aura, but recreate each clone from its unbuffed original.
+    empowerSummon(battle,clone,recorded?.[clone.side]);
     clones.push(clone);
   }
   return clones;

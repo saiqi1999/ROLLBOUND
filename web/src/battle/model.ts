@@ -89,6 +89,7 @@ const pace=(speed:number,interval:number,windup:number,range=112)=>({speed,range
 const profiles:Record<Kind,ReturnType<typeof pace>>={
   guard:pace(54,10,2),
   archer:pace(60,9,3,ranged),
+  woodlandArbalist:pace(55,10,3,ranged),ivoryHussar:pace(80,9,2),
   luteMinstrel:pace(53,11,3,ranged),violetWitch:pace(48,11,3,ranged),
   dirgeBanshee:pace(64,11,3,ranged),starJelly:pace(47,11,3,ranged),plumeDuelist:pace(68,8,2),fieldDrummer:pace(55,10,2),lampKeeper:pace(52,11,3,ranged),codexSister:pace(52,11,3,ranged),matchlockGunner:pace(52,12,3,ranged),twinKnives:pace(78,7,2),
   graveDigger:pace(54,10,2),soulWarden:pace(47,11,3),

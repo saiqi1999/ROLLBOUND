@@ -10,7 +10,7 @@ import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
 import {neighborSlots,shopReservations} from '../src/shop/wheel.ts';
 
 const priorities={
-  human:{plumeDuelist:114,fieldDrummer:92,lampKeeper:110,codexSister:140,matchlockGunner:108,twinKnives:83,
+  human:{woodlandArbalist:92,ivoryHussar:138,plumeDuelist:114,fieldDrummer:92,lampKeeper:110,codexSister:140,matchlockGunner:108,twinKnives:83,
   luteMinstrel:83,guard:92,soldier:74,lancer:86,archer:84,swordsman:84,axeman:104,wizard:129,templar:101,medic:64},
   orc:{orc:83,armoredOrc:103,orcRider:48,werewolf:117,werebear:83,tauren:56,eliteOrc:150,warlock:42,
     felSquire:79,felGuard:51,felKnight:30},

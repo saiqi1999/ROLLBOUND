@@ -804,7 +804,7 @@ test('soldiers record the activating piece and all on-board humans while dedupli
 
 test('wheel buffs add permanently across rolls and battles, while a single roll deduplicates the same ability',()=>{
   const {run,roster}=sampleSpin(['wizard','soldier','soldier','guard'],[],
-    (near,[wizard,,,guard])=>near(wizard,guard),([,,,guard])=>{guard.startingArmor=3;});
+    (near,[wizard,,,guard])=>near(wizard,guard),([wizard,,,guard])=>{wizard.charge=1;guard.startingArmor=3;});
   const guard=roster[3];
   assert.deepEqual(unitStats(guard),{attack:3,health:14});
   assert.equal(guard.startingArmor,3);
@@ -1303,17 +1303,17 @@ test('an Orc evolves at exactly seven attack even beside empty cells',()=>{
   assert.match(unitEffectText('orc'),/^回合结束时.*\+2\/\+6。\n攻击力达到 7/);
 });
 
-test('spells resolve before links and evolution can trigger the same wizard again',()=>{
+test('spells resolve before a charged wizard and evolution cannot reactivate it',()=>{
   const {run,roster,spells,roll}=sampleSpin(['orc','wizard',...Array(13).fill('guard')],['surge'],
     (near,[orc,wizard],[surge])=>near(wizard,surge)&&near(wizard,orc)&&!near(surge,orc),
-    ([orc])=>{orc.gainedAttack=2;});
+    ([orc,wizard])=>{wizard.charge=1;orc.gainedAttack=2;});
   assert.ok(roll.events[0].focus.includes(spells[0].id));
-  assert.equal(roster[0].gainedAttack,9);
+  assert.equal(roster[0].gainedAttack,7);
   assert.equal(roster[0].kind,'armoredOrc');
   assert.equal(run.spellCasts,1);
   assert.equal(run.spells.length,0);
   assert.equal(roll.settled.find(slot=>slot?.id===roster[0].id).kind,'armoredOrc');
-  assert.equal(roll.events.filter(event=>/法师 · [^ ·]+ · 相邻友方/.test(event.text)).length,2);
+  assert.equal(roll.events.filter(event=>/法师 · [^ ·]+ · 相邻友方/.test(event.text)).length,1);
 });
 
 test('an armored Orc grows itself and adjacent Orcs, including dual-race units',()=>{
@@ -1381,11 +1381,11 @@ test('Orcs grow once at departure and can evolve outside the wheel at seven atta
 });
 
 test('the wizard shows the current bonus in both the shop and battle',()=>{
-  assert.equal(unitEffectText('wizard'),'激活时，使相邻单位 +1/+3。\n每释放 1 个法术，提升此效果。');
-  assert.equal(unitEffectText('wizard',{spellCasts:2}),'激活时，使相邻单位 +3/+9。\n每释放 1 个法术，提升此效果。');
-  assert.equal(unitEffectText('wizard',{spellCasts:0,inBattle:true}),'激活时，使相邻单位 +1/+3。');
-  assert.equal(unitEffectText('wizard',{spellCasts:2,inBattle:true}),'激活时，使相邻单位 +3/+9。');
-  assert.equal(unitEffectText('wizard',{spellCasts:9,inBattle:true}),'激活时，使相邻单位 +10/+30。');
+  assert.equal(unitEffectText('wizard'),'充能 1，使相邻单位 +1/+3。\n每释放 1 个法术，提升此效果。');
+  assert.equal(unitEffectText('wizard',{spellCasts:2}),'充能 1，使相邻单位 +3/+9。\n每释放 1 个法术，提升此效果。');
+  assert.equal(unitEffectText('wizard',{spellCasts:0,inBattle:true}),'充能 1，使相邻单位 +1/+3。');
+  assert.equal(unitEffectText('wizard',{spellCasts:2,inBattle:true}),'充能 1，使相邻单位 +3/+9。');
+  assert.equal(unitEffectText('wizard',{spellCasts:9,inBattle:true}),'充能 1，使相邻单位 +10/+30。');
 });
 
 test('a four-star spellblade buffs all neighbors and preserves its next bonus after reload and into battle',t=>{

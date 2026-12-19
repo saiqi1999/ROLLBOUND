@@ -9,7 +9,7 @@ import {grantGrowth} from './model.ts';
 import {detachShopUnit,resolveShopEvolutions,rewardHellSlimeRemoval} from './rules.ts';
 
 type TagActionResult =
-  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;removedCount?:number;mutated?:true;goldGained?:number;copiedTag?:TagId}
+  | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;removedCount?:number;rangerReward?:true;mutated?:true;goldGained?:number;copiedTag?:TagId}
   | {ok:false;reason:'maxGrade'|'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
 
 function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag'}>):TagActionResult{
@@ -31,6 +31,11 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
 
   const removed=isRemovalTag(tag);
   const result:Extract<TagActionResult,{ok:true}>={ok:true,unitId,previous:unit.tag,removed};
+  if(unit.kind==='woodlandArbalist'){
+    grantGrowth(unit,{attack:3});
+    run.gold=capStat(run.gold+2);
+    result.rangerReward=true;
+  }
   if(unit.kind==='fleshImp'&&unit.fleshImpTagCopyStage!==run.stage){
     unit.fleshImpTagCopyStage=run.stage;
     addTag(run.tagInventory,tag);

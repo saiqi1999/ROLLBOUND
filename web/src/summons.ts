@@ -14,3 +14,10 @@ export function auraGain(target:Member,active:Iterable<Member>){
   for(const ally of active)if(ally.kind==='dirgeBanshee'&&ally.id!==target.id)gain++;
   return gain;
 }
+
+// Buff only the arriving piece. Health is in unscaled roster units.
+export function knightGain(target:Member,active:Iterable<Member>){
+  let gain=0;
+  for(const ally of active)if(ally.kind==='ivoryHussar'&&ally.id!==target.id)gain+=15;
+  return gain;
+}

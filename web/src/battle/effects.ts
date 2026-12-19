@@ -1,5 +1,5 @@
 import type {StoredSoul} from '../shop/model.ts';
-import {applyAura,auraGain} from '../summons.ts';
+import {applyAura,auraGain,knightGain} from '../summons.ts';
 import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
 import {activateDeathEffects,digGold,undeadDeathListeners} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
@@ -21,9 +21,13 @@ function applyDamage(target:Unit,damage:number){
   return {rawDamage,shieldLost,healthLost,lethal:target.hp<=0};
 }
 
-export function empowerSummon(battle:Battle,unit:Unit){
+export function empowerSummon(battle:Battle,unit:Unit,auraRecorded=false){
   const side=unit.side;
-  const gain=auraGain(unit,battle.units.filter(other=>other.side===side&&deployed(other)));
+  const active=battle.units.filter(other=>other.side===side&&deployed(other));
+  const bonus=knightGain(unit,active);
+  if(bonus)grantBattleStats(unit,bonus,bonus);
+  if(auraRecorded)return;
+  const gain=auraGain(unit,active);
   const total=battle.undeadAura[side]=capStat(battle.undeadAura[side]+gain);
   if(gain){
     for(const ally of battle.units)if(ally.side===side)applyAura(ally,total);

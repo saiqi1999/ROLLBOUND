@@ -1,5 +1,5 @@
 import type {StoredSoul} from './model.ts';
-import {applyAura,auraGain} from '../summons.ts';
+import {applyAura,auraGain,knightGain} from '../summons.ts';
 import {capStat,formatStat,scaledHealth,statGain} from '../health.ts';
 import {
   ARMORED_ORC_EVOLUTION_ATTACK,ARMORED_ORC_NEIGHBOR_GAIN,
@@ -38,13 +38,19 @@ function growAura(owner:AuraOwner,gain:number){
   owner.undeadAura=capStat((owner.undeadAura??0)+gain);
   for(const unit of owner.roster)applyAura(unit,owner.undeadAura);
 }
-function arrivingUndead(owner:AuraOwner,board:ShopSlot[],previous:ShopSlot[]){
+function shopSummon(unit:UnitInstance,team:UnitInstance[]){
+  const gain=knightGain(unit,team);
+  if(gain)grantGrowth(unit,{attack:gain,health:gain});
+  return auraGain(unit,team);
+}
+
+function arrivingUnits(owner:AuraOwner,board:ShopSlot[],previous:ShopSlot[]){
   const {roster}=owner;
-  if(!roster.some(unit=>unit.kind==='dirgeBanshee'))return;
+  if(!roster.some(unit=>unit.kind==='dirgeBanshee'||unit.kind==='ivoryHussar'))return;
   const old=new Set(previous.map(slot=>slot?.id));
   const team=onBoard({board,units:new Map(roster.map(unit=>[unit.id,unit]))});
   let gain=0;
-  for(const unit of team)if(!old.has(unit.id))gain+=auraGain(unit,team);
+  for(const unit of team)if(!old.has(unit.id))gain+=shopSummon(unit,team);
   growAura(owner,gain);
 }
 
@@ -167,7 +173,7 @@ export function createShop(
   const slots=keptOffers.flatMap((offer,index)=>offer?[index]:[]);
   const random=previewRandom(seed,stage);
   const board=drawShopBoard(roster,[],random);
-  if(owner)arrivingUndead(owner,board,[]);
+  if(owner)arrivingUnits(owner,board,[]);
   placeSpellPreviews(board,spells,random,wheelReservations(roster));
   return {
     offers:nameOffers(shopOffers(seed,stage,0,keptOffers),seed+':'+stage+':0',roster),refreshes:0,paidSpins:0,openingSpells:[],
@@ -292,7 +298,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
     for(const [index,unit] of recruits.entries()){
       if(!placePreview(board,unitSlot(unit),random,reserved,index===0?preferredSlot:undefined))break;
     }
-    arrivingUndead(run,board,previousBoard);
+    arrivingUnits(run,board,previousBoard);
     if(hasRace(kind,'human')){
       for(const unit of run.roster){
         if(unit.kind==='axeman')for(let i=0;i<3;i++)addSpell(run,'surge');
@@ -432,7 +438,7 @@ function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0,position?:number,soul
   const open=position??randomOpenSlot(spin.board,spin.random,shopReservations(spin.run));
   if(open!==undefined){
     writeSpinSlot(spin,open,unitSlot(unit));
-    growAura(spin.run,auraGain(unit,onBoard(spin)));
+    growAura(spin.run,shopSummon(unit,onBoard(spin)));
     spin.joined.add(unit.id);
   }
   return unit;
@@ -525,7 +531,7 @@ export function chooseSearch(run:Run,index:number){
   const reserved=shopReservations(run);
   const previousBoard=run.shop.board.slice();
   placePreview(run.shop.board,unitSlot(unit),random,reserved);
-  arrivingUndead(run,run.shop.board,previousBoard);
+  arrivingUnits(run,run.shop.board,previousBoard);
   placeSpellPreviews(run.shop.board,run.spells.slice(previous),random,reserved);
   return unit;
 }
@@ -950,7 +956,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       if(positions.some(slot=>!board[slot]))buff({attack:2,health:1},[source],'相邻有空格，永久 '+statGain(2,1)+'。');
       break;
     case 'wizard':{
-      if(!neighbors.length)break;
+      if(!neighbors.length){announce('释放充能，周围没有单位。',[]);break;}
       const gain=wizardEntryGain(run.spellCasts);
       for(const unit of neighbors)grantGrowth(unit,{attack:gain,health:gain});
       announce('相邻友方永久 '+statGain(gain,gain)+'。',neighbors,neighbors);
@@ -1037,7 +1043,7 @@ export function resolveSpin(run:Run){
   const seed=(run.seed^Math.imul(run.stage+1,0xb4b82e39)^Math.imul(++run.shop.paidSpins,0x7f4a7c15))>>>0;
   const reserved=shopReservations(run);
   const {board,positioned}=drawPaidShopBoard(run.roster,run.spells,{rng:seed},reserved);
-  arrivingUndead(run,board,run.shop.board);
+  arrivingUnits(run,board,run.shop.board);
   const drawn=wheelFrame(board,run.roster,[...reserved.keys()]);
   const spin:Spin={
     run,board,units:new Map(run.roster.map(unit=>[unit.id,unit])),random:{rng:(seed^0x92dbf76b)>>>0},events:[],

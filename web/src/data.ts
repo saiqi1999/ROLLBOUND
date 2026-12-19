@@ -86,9 +86,11 @@ export const units = {
   lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:`激活时，若相邻有空格，自身 ${statGain(2,1)}。` },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
     `充能 ${TEMPLAR_CHARGE}，获得相邻所有其他人类的攻击力与生命值之和（圣殿骑士除外）。` },
+  woodlandArbalist: {name:'森林游侠',race:'human',hp:5,atk:3,text:'每当你对本单位使用一个标签，本单位获得 +3 攻击力，你获得 2 金币。'},
+  ivoryHussar: {name:'贵族骑士',race:'human',hp:12,atk:5,text:'每当你召唤一个单位，使其获得 +15/+45。'},
   wizard: { name:'法师', race:'human', hp:7, atk:2, text:({spellCasts,inBattle})=>{
     const gain=wizardEntryGain(spellCasts);
-    const activation=`激活时，使相邻单位 ${statGain(gain,gain)}。`;
+    const activation=`充能 1，使相邻单位 ${statGain(gain,gain)}。`;
     return inBattle?activation:effectLines(activation,'每释放 1 个法术，提升此效果。');
   } },
   armoredOrc: { name:'重甲兽人', race:'orc', hp:24, atk:6,
@@ -162,7 +164,7 @@ export const units = {
   } },
 } as const satisfies Record<string,UnitDefinition>;
 export type Kind = keyof typeof units;
-const charges:Partial<Record<Kind,number>>={templar:TEMPLAR_CHARGE,fieldDrummer:1,plumeDuelist:2,lampKeeper:2};
+const charges:Partial<Record<Kind,number>>={wizard:1,templar:TEMPLAR_CHARGE,fieldDrummer:1,plumeDuelist:2,lampKeeper:2};
 export const chargeLimit=(kind:Kind)=>charges[kind]??0;
 export const unitKinds=Object.keys(units) as Kind[];
 export function unitRaces(kind:Kind):readonly Race[]{
@@ -204,6 +206,8 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   axeman:{price:3,grade:2},
   lancer:{price:3,grade:1},
   templar:{price:4,grade:4},
+  woodlandArbalist:{price:3,grade:2},
+  ivoryHussar:{price:5,grade:4},
   wizard:{price:3,grade:3},
   armoredOrc:{price:4,grade:2},
   tauren:{price:4,grade:2},
