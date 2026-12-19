@@ -1,5 +1,5 @@
 import {units,type Kind} from '../data.ts';
-import {scaledHealth} from '../health.ts';
+import {scaledHealth,capStat,maxBaseHealth,MAX_STAT} from '../health.ts';
 import type {Side,Unit} from './model.ts';
 import {type Actor,type CombatRuntime,profile} from './model.ts';
 import {approachMotion,distance,findDetour,followDetour} from './movement.ts';
@@ -83,11 +83,11 @@ export function recover(actor:Actor,readyAt:number){
 }
 
 export function currentAttack(unit:Unit){
-  return units[unit.kind].atk+unit.bonus+(unit.undeadAura??0)+(unit.battleAttackBonus??0);
+  return capStat(units[unit.kind].atk+unit.bonus+(unit.undeadAura??0)+(unit.battleAttackBonus??0));
 }
 
 export function unscaledMaxHealth(unit:Unit){
-  return units[unit.kind].hp+unit.healthBonus+(unit.battleHealthBonus??0);
+  return Math.min(maxBaseHealth(unit.healthScale??1),units[unit.kind].hp+unit.healthBonus+(unit.battleHealthBonus??0));
 }
 
 export function maxHealth(unit:Unit){
@@ -95,18 +95,22 @@ export function maxHealth(unit:Unit){
 }
 
 export function makeUnit(id:string,kind:Kind,side:Side,bonus=0,healthBonus=0,healthScale=1):Unit{
+  bonus=Math.min(MAX_STAT-units[kind].atk,bonus);
+  healthBonus=Math.min(maxBaseHealth(healthScale)-units[kind].hp,healthBonus);
   return {id,kind,side,hp:scaledHealth(units[kind].hp+healthBonus,healthScale),shield:0,bonus,healthBonus,field:false,
     ...(healthScale===1?{}:{healthScale})};
 }
 
 export function grantBattleStats(unit:Unit,attack:number,health:number){
-  if(attack)unit.battleAttackBonus=(unit.battleAttackBonus??0)+attack;
-  unit.battleHealthBonus=(unit.battleHealthBonus??0)+health;
-  unit.hp+=scaledHealth(health,unit.healthScale??1);
+  const before=maxHealth(unit);
+  if(attack)unit.battleAttackBonus=(unit.battleAttackBonus??0)+Math.min(attack,MAX_STAT-currentAttack(unit));
+  unit.battleHealthBonus=(unit.battleHealthBonus??0)+Math.min(health,maxBaseHealth(unit.healthScale??1)-unscaledMaxHealth(unit));
+  unit.hp+=maxHealth(unit)-before;
 }
 
 export function grantPermanentStats(unit:Unit,attack:number,health:number){
-  unit.bonus+=attack;
-  unit.healthBonus+=health;
-  unit.hp+=scaledHealth(health,unit.healthScale??1);
+  const before=maxHealth(unit);
+  unit.bonus=Math.min(MAX_STAT-units[unit.kind].atk,unit.bonus+attack);
+  unit.healthBonus=Math.min(maxBaseHealth(unit.healthScale??1)-units[unit.kind].hp,unit.healthBonus+health);
+  unit.hp+=maxHealth(unit)-before;
 }

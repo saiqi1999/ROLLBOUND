@@ -13,12 +13,12 @@ test('two minstrels still give two activations, including a release between char
     unit.tag='lock';unit.lockedSlot=index;
   }
   assert.equal(unitGrade('luteMinstrel'),3);
-  for(const levels of [[1,2],[3,0]]){
+  for(const levels of [[1,2],[3,4],[0,1]]){
     const roll=resolveSpin(run);
     assert.deepEqual(roll.events.map(e=>e.after.stats[knight.id].charge),levels);
   }
   assert.equal(knight.gainedAttack,units.luteMinstrel.atk);
-  knight.charge=3;
+  knight.charge=4;
   assert.deepEqual(resolveSpin(run).events.map(e=>e.after.stats[knight.id].charge),[0,1]);
 });
 
@@ -103,7 +103,7 @@ test('priest heals deployed friends once per attack even for multiple targets an
 
 test('adjacent templars exclude one another even when both release on the same spin',()=>{
   const run=newRun(42);
-  const knights=[0,1].map(lockedSlot=>Object.assign(recruit(run,'templar',10,20),{tag:'lock',lockedSlot,charge:3}));
+  const knights=[0,1].map(lockedSlot=>Object.assign(recruit(run,'templar',10,20),{tag:'lock',lockedSlot,charge:4}));
   Object.assign(recruit(run,'guard'),{tag:'lock',lockedSlot:4});
   resolveSpin(run);
   for(const knight of knights){

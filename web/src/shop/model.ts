@@ -1,5 +1,6 @@
+import {capStat,maxBaseHealth,MAX_STAT} from '../health.ts';
 import {chargeLimit,units,type Kind,type Race,type Offer,type ShopSpellKind} from '../data.ts';
-import type {AppliedTag} from '../magic-tags.ts';
+import type {AppliedTag,TagId} from '../magic-tags.ts';
 
 export type UnitInstance = {
   id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;
@@ -39,7 +40,7 @@ export type ShopSpinResult = {
   fallbackDraws:number;
 };
 export type ShopState = {
-  searches?:{race:Race;choices:Kind[]}[];
+  searches?:({race:Race;choices:Kind[]}|{race:"tag";choices:TagId[]})[];
   offers:Offer[];
   freeze?:{throughStage:number;slots:number[]};
   refreshes:number;
@@ -50,16 +51,17 @@ export type ShopState = {
 };
 
 export function grantGrowth(unit:UnitInstance,amount:UnitGrowth){
-  unit.gainedAttack+=amount.attack??0;
-  unit.gainedHealth+=amount.health??0;
-  unit.startingArmor+=amount.armor??0;
+  const base=units[unit.kind];
+  unit.gainedAttack=Math.min(MAX_STAT-base.atk,unit.gainedAttack+(amount.attack??0));
+  unit.gainedHealth=Math.min(maxBaseHealth()-base.hp,unit.gainedHealth+(amount.health??0));
+  unit.startingArmor=capStat(unit.startingArmor+(amount.armor??0));
 }
 
 export function unitStats(unit:UnitInstance):WheelStats{
   return {
     ...(unit.undeadAura?{undeadAura:unit.undeadAura}:{}),
-    attack:units[unit.kind].atk+unit.gainedAttack+(unit.undeadAura??0),
-    health:units[unit.kind].hp+unit.gainedHealth,
+    attack:capStat(units[unit.kind].atk+unit.gainedAttack+(unit.undeadAura??0)),
+    health:Math.min(maxBaseHealth(),units[unit.kind].hp+unit.gainedHealth),
     ...(chargeLimit(unit.kind)?{charge:unit.charge??0}:{}),
     ...(unit.tag?{tag:unit.tag}:{}),
   };

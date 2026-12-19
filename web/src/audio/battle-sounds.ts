@@ -23,12 +23,13 @@ const unitMaterials:Record<Kind,Material>={
   felSquire:'armor',felGuard:'armor',felKnight:'armor',hellbat:'flesh',hellhound:'flesh',
   demonArcher:'flesh',demonImp:'flesh',tridentGuard:'flesh',hammerPunisher:'armor',hellSlime:'gel',
   succubusReaper:'flesh',flailBearer:'flesh',twinbladeLord:'flesh',bloodMouth:'flesh',flameGolem:'stone',
-  luteMinstrel:'flesh',violetWitch:'flesh',dirgeBanshee:'bone',starJelly:'gel',graveDigger:'bone',soulWarden:'bone',cursedSkull:'bone',evilEye:'flesh',fleshImp:'flesh',spellblade:'armor',
+  luteMinstrel:'flesh',violetWitch:'flesh',dirgeBanshee:'bone',starJelly:'gel',plumeDuelist:'flesh',fieldDrummer:'flesh',lampKeeper:'flesh',codexSister:'flesh',matchlockGunner:'flesh',twinKnives:'flesh',
+  graveDigger:'bone',soulWarden:'bone',cursedSkull:'bone',evilEye:'flesh',fleshImp:'flesh',spellblade:'armor',
 };
 
 const releases:Partial<Record<Kind,EffectSound>>={
   archer:'attackBow',bone:'attackBow',demonArcher:'attackBow',
-  luteMinstrel:'attackCast',violetWitch:'attackCast',dirgeBanshee:'attackCast',starJelly:'attackCast',wizard:'attackCast',medic:'attackCast',king:'attackCast',warlock:'attackCast',
+  lampKeeper:'attackCast',codexSister:'attackCast',matchlockGunner:'attackBow',luteMinstrel:'attackCast',violetWitch:'attackCast',dirgeBanshee:'attackCast',starJelly:'attackCast',wizard:'attackCast',medic:'attackCast',king:'attackCast',warlock:'attackCast',
 };
 
 type Contact={

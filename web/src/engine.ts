@@ -1,3 +1,6 @@
+import {capStat} from './health.ts';
+import {grantGrowth} from './shop/model.ts';
+import {countHumans} from './data.ts';
 import {applyAura} from './summons.ts';
 import {DEMON_IMP_ROUND_END_GOLD,encounters} from './data.ts';
 import {expeditionProgress} from './expedition.ts';
@@ -54,8 +57,11 @@ export function startBattle(run:Run){
   if(!canStartBattle(run))return false;
   joinPendingRecruits(run,'roundEnd');
   applyShopEndTags(run);
+  for(const unit of run.roster){
+    if(unit.kind==='matchlockGunner')grantGrowth(unit,{attack:5*(1+countHumans(run.roster,unit))});
+  }
   applyShopEndOrcs(run);
-  run.gold+=run.roster.filter(unit=>unit.kind==='demonImp').length*DEMON_IMP_ROUND_END_GOLD;
+  run.gold=capStat(run.gold+(run.roster.filter(unit=>unit.kind==='demonImp').length*DEMON_IMP_ROUND_END_GOLD));
   const encounter=encounters[run.stage];
   const seed=(run.seed^Math.imul(run.stage+1,2654435761))>>>0;
   run.battle=createBattle({
@@ -74,7 +80,7 @@ export function advance(run:Run){
   if(expeditionProgress(run.results).finished||run.stage===encounters.length-1){run.phase='end';return;}
   const keptOffers=offersForNextShop(run);
   run.stage++;
-  run.gold+=encounters[run.stage].gold;
+  run.gold=capStat(run.gold+(encounters[run.stage].gold));
   run.shop=createShop(run.seed,run.stage,run.roster,keptOffers,run.spells,run);
   run.battle=null;
   run.history=[];
@@ -96,7 +102,7 @@ function finishBattle(run:Run,battle:Battle,outcome:Outcome){
   const rewards=roundRewards(run.stage);
   if(rewards.length)(battle.tagRewards??=[]).push(...rewards);
   for(const tag of battle.tagRewards??[])addTag(run.tagInventory,tag);
-  run.gold+=battle.graveGold??0;
+  run.gold=capStat(run.gold+(battle.graveGold??0));
   if(battle.pactStrengthReward)strengthenDemonPacts(run,battle.pactStrengthReward);
   run.phase='result';
 }

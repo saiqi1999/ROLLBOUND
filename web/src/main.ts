@@ -3,14 +3,14 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {LAMP_CAPACITY,chargeLimit,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,races,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
+import {countHumans,LAMP_CAPACITY,chargeLimit,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,races,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import type {Battle,BattleWindow} from './battle/model.ts';
 import {ARENA_APPROACH_MS} from './battle/presentation.ts';
 import {replayBattleWindow} from './battle/resolve.ts';
 import {computeSettlement} from './battle/settlement-client.ts';
 import {summarizeBattleStatistics,tallyBattleEvents,type BattleTotals} from './battle/statistics.ts';
-import {scaledHealth,statGain} from './health.ts';
+import {formatStat,scaledHealth,statGain} from './health.ts';
 import {magicTags,tagCount,tagIds,type AppliedTag,type TagId} from './magic-tags.ts';
 import {isMirrorRound,mirrorLineup,mirrorRounds,needsMirrorLineups,saveMissingMirrorLineups,type MirrorBundle} from './mirror-lineups.ts';
 import {unitStats,wheelFrame} from './shop/model.ts';
@@ -22,7 +22,7 @@ import {unitNames} from './unit-names.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
-import {art,fullscreenLabel,spellArt,unitTags,sword,heart} from './view/common.ts';
+import {art,tagArt,fullscreenLabel,spellArt,unitTags,sword,heart} from './view/common.ts';
 import {audioSettings,bindAudioSettings,paintAudioButtons} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
 import {paintShopBoard,paintShopControls,paintShopFight,paintShopGold,paintShopOpponent,paintSpinSummary,renderShop,shopRoster,showShopSpend} from './view/shop.ts';
@@ -249,7 +249,7 @@ function unitEffectMarkup(kind:Kind,context?:UnitEffectContext){
 }
 
 function auraDetails(total?:number){
-  return total?'<p>受尖啸幽魂光环影响　攻击力 +'+total+'</p>':'';
+  return total?'<p>受尖啸幽魂光环影响　攻击力 +'+formatStat(total)+'</p>':'';
 }
 
 function unitDetails(button:HTMLButtonElement,kind:Kind){
@@ -260,9 +260,9 @@ function unitDetails(button:HTMLButtonElement,kind:Kind){
   const stats=unit?unitStats(unit):undefined;
   const attack=stats?.attack??Number(button.dataset.attack??units[kind].atk);
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
-  return {title:unitNames({kind,personalName}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
+  return {title:unitNames({kind,personalName}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+formatStat(attack)+'　生命 '+formatStat(health)+'</p>'+
     unitEffectMarkup(kind,{
-      spellCasts:run.spellCasts,necromancerSacrifices:unit?.necromancerSacrifices,spellbladeActivations:unit?.spellbladeActivations,
+      otherHumans:countHumans(run.roster,unit),spellCasts:run.spellCasts,necromancerSacrifices:unit?.necromancerSacrifices,spellbladeActivations:unit?.spellbladeActivations,
       fleshImpTagCopied:unit?.fleshImpTagCopyStage===run.stage,
     })+
     auraDetails(unit?.undeadAura??Number(button.dataset.undeadAura))+
@@ -280,8 +280,8 @@ function cardDetails(button:HTMLButtonElement){
     if(kind==='demonPact'){
       const strength=Number(button.dataset.spellStrength??DEMON_PACT_INITIAL_STRENGTH);
       const gain=strength*DEMON_PACT_GAIN;
-      return {title:spell.name,html:spellArt(kind)+'<p>强度 '+strength+'　攻击 +'+gain+'　生命 +'+
-        scaledHealth(gain)+'</p><p>'+spell.text+'</p>'};
+      return {title:spell.name,html:spellArt(kind)+'<p>强度 '+formatStat(strength)+'　攻击 +'+formatStat(gain)+'　生命 +'+
+        formatStat(scaledHealth(gain))+'</p><p>'+spell.text+'</p>'};
     }
     return {title:spell.name,html:spellArt(kind)+'<p>'+spell.grade+' 级法术。'+spell.text+'</p><p>转动轮盘抽到此法术时释放并消耗。</p>'};
   }
@@ -311,9 +311,9 @@ document.addEventListener('unit-info',((event:CustomEvent)=>{
     temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;necromancerSacrifices?:number;undeadAura?:number;spellbladeActivations?:number;
   };
   const effectContext=unit.side===0?
-    {spellCasts:run.spellCasts,necromancerSacrifices:unit.necromancerSacrifices,spellbladeActivations:unit.spellbladeActivations,inBattle:true}:undefined;
+    {otherHumans:Math.max(0,countHumans(run.roster)-1),spellCasts:run.spellCasts,necromancerSacrifices:unit.necromancerSacrifices,spellbladeActivations:unit.spellbladeActivations,inBattle:true}:{inBattle:true,otherHumans:Math.max(0,countHumans(run.battle?.units.filter(u=>u.side===1&&!u.temporary)??[])-1)};
   modal(unitNames(unit).label+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
-    '<p>攻击 '+unit.atk+'　生命 '+unit.hp+'/'+unit.maxHp+'　护甲 '+unit.shield+'</p>'+
+    '<p>攻击 '+formatStat(unit.atk)+'　生命 '+formatStat(unit.hp)+'/'+formatStat(unit.maxHp)+'　护甲 '+formatStat(unit.shield)+'</p>'+
     unitEffectMarkup(unit.kind,effectContext)+auraDetails(unit.undeadAura)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
 }) as EventListener);
 
@@ -325,14 +325,18 @@ function showSearch(){
   const picker=document.createElement('dialog');
   picker.className='search-picker';
   picker.setAttribute('aria-labelledby','search-title');
-  picker.innerHTML='<h2 id="search-title">搜寻 · '+races[search.race]+'</h2>'+
-    '<p>选择一名棋子免费加入队伍</p><div class="search-cards">'+
-    search.choices.map((kind,index)=>{
+  picker.innerHTML='<h2 id="search-title">搜寻 · '+(search.race==='tag'?'标签':races[search.race])+'</h2>'+
+    '<p>'+(search.race==='tag'?'选择一枚标签加入手牌':'选择一名棋子免费加入队伍')+'</p><div class="search-cards">'+
+    (search.race==='tag'?search.choices.map((tag,index)=>{
+      const item=magicTags[tag];
+      return '<button type="button" data-choice="'+index+'"><span>'+item.grade+' 级</span>'+
+        tagArt(tag)+'<strong>'+item.name+'</strong><span class="unit-effect">'+item.text+'</span></button>';
+    }):search.choices.map((kind,index)=>{
       const unit=units[kind];
       return '<button type="button" data-choice="'+index+'"><span>'+unitGrade(kind)+' 级</span>'+
         art(kind)+ '<strong>'+unit.name+'</strong><b>'+sword+unit.atk+'　'+heart+scaledHealth(unit.hp)+'</b>'+
-        '<span class="unit-effect">'+unitEffectText(kind,{spellCasts:run.spellCasts})+'</span></button>';
-    }).join('')+'</div>';
+        '<span class="unit-effect">'+unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts})+'</span></button>';
+    })).join('')+'</div>';
   picker.addEventListener('cancel',event=>event.preventDefault());
   picker.addEventListener('click',event=>{
     const button=(event.target as Element).closest<HTMLButtonElement>('[data-choice]');
@@ -344,7 +348,7 @@ function showSearch(){
     picker.remove();
     paintShopBoard(app,run);
     paintShopControls(app,run);
-    shopNotice('搜寻 · '+unitNames(unit).label+'已加入队伍。');
+    shopNotice('搜寻 · '+('tagId' in unit?magicTags[unit.tagId].name+'标签已加入手牌。':unitNames(unit).label+'已加入队伍。'));
     playSound('recruit');
     showSearch();
   });

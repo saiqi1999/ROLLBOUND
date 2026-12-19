@@ -10,7 +10,8 @@ import {applyMagicTag,buyAndApplyMagicTag} from '../src/shop/tags.ts';
 import {neighborSlots,shopReservations} from '../src/shop/wheel.ts';
 
 const priorities={
-  human:{luteMinstrel:83,guard:92,soldier:74,lancer:86,archer:84,swordsman:84,axeman:104,wizard:129,templar:101,medic:64},
+  human:{plumeDuelist:114,fieldDrummer:92,lampKeeper:110,codexSister:140,matchlockGunner:108,twinKnives:83,
+  luteMinstrel:83,guard:92,soldier:74,lancer:86,archer:84,swordsman:84,axeman:104,wizard:129,templar:101,medic:64},
   orc:{orc:83,armoredOrc:103,orcRider:48,werewolf:117,werebear:83,tauren:56,eliteOrc:150,warlock:42,
     felSquire:79,felGuard:51,felKnight:30},
   undead:{graveDigger:85,soulWarden:95,starJelly:100,dirgeBanshee:115,page:63,bone:83,armoredSkeleton:86,greatswordSkeleton:119,king:145,felSquire:105,felGuard:91,felKnight:103},
@@ -280,6 +281,7 @@ export function playShop(run,opponent,plan,onAction,onShelf){
       case 'spin':
         ok=resolveSpin(run);
         while(run.shop.searches?.length){
+          if(run.shop.searches[0].race==='tag'){chooseSearch(run,0);continue;}
           const context=inspect(run,enemy,plan.race);
           const scores=run.shop.searches[0].choices.map(kind=>unitValue(kind,context,plan));
           chooseSearch(run,scores.indexOf(Math.max(...scores)));

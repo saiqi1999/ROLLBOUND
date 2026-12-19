@@ -775,20 +775,20 @@ test('archer permanently gains one attack per adjacent human',()=>{
   assert.ok(archer.gainedAttack>2);
 });
 
-test('swordsmen count ten humans on the wheel, including themselves, before earning gold',()=>{
+test('bounty hunter reaches certainty with nine other humans including reserves',()=>{
   const humans=['swordsman',...Array(9).fill('guard')];
   const exact=sampleSpin(humans,[],()=>true);
   assert.equal(exact.run.gold,encounters[0].gold);
   const effects=exact.roll.events.filter(event=>event.text.includes('金币 +1'));
   assert.equal(effects.length,1);
   assert.equal(effects[0].source,exact.roster[0].id);
-  assert.deepEqual(new Set(effects[0].focus),new Set(exact.roster.map(unit=>unit.id)));
+  assert.deepEqual(new Set(effects[0].focus),new Set([exact.roster[0].id]));
   assert.equal(effects[0].buffed,undefined);
 
   const offWheel=sampleSpin([...humans,...Array(8).fill('page')],[],(_, [swordsman],__, roll)=>
     roll.drawn.some(slot=>slot?.id===swordsman.id)&&roll.drawn.filter(slot=>slot&&hasRace(slot.kind,'human')).length<10);
-  assert.equal(offWheel.run.gold,encounters[0].gold-1);
-  assert.equal(offWheel.roll.events.some(event=>event.text.includes('金币 +1')),false);
+  assert.equal(offWheel.run.gold,encounters[0].gold);
+  assert.equal(offWheel.roll.events.some(event=>event.text.includes('金币 +1')),true);
 });
 
 test('soldiers record the activating piece and all on-board humans while deduplicating stat gains',()=>{
@@ -1010,16 +1010,16 @@ test('a jelly and the removal marker cannot create a greatsword skeleton copy',(
   assert.deepEqual(run.roster,[jelly]);
 });
 
-test('templar holds three charges then absorbs adjacent human stats on the fourth activation',()=>{
+test('templar holds four charges then absorbs adjacent human stats on the fifth activation',()=>{
   const run=newRun(20);
   const knight=recruit(run,'templar'),guard=recruit(run,'guard',4,6),other=recruit(run,'page',50,50);
   knight.tag=guard.tag=other.tag='lock';
   knight.lockedSlot=5;guard.lockedSlot=0;other.lockedSlot=6;
-  for(const level of [1,2,3,0,1]){
+  for(const level of [1,2,3,4,0,1]){
     const spin=resolveSpin(run);
     assert.equal(spin.settledStats[knight.id].charge,level);
     assert.equal(spin.events.filter(event=>event.source===knight.id).length,1);
-    if(level===3)assert.equal(knight.gainedAttack,0);
+    if(level===4)assert.equal(knight.gainedAttack,0);
   }
   assert.deepEqual([knight.gainedAttack,knight.gainedHealth],[6,18]);
 });
@@ -1388,33 +1388,33 @@ test('the wizard shows the current bonus in both the shop and battle',()=>{
   assert.equal(unitEffectText('wizard',{spellCasts:9,inBattle:true}),'激活时，使相邻单位 +10/+30。');
 });
 
-test('a four-star spellblade buffs adjacent humans and preserves its next bonus after reload and into battle',t=>{
+test('a four-star spellblade buffs all neighbors and preserves its next bonus after reload and into battle',t=>{
   assert.equal(unitGrade('spellblade'),4);
   assert.ok(shopKinds.includes('spellblade')&&hasRace('spellblade','human'));
   const {run,roster:[blade,first,second,demon,distant],roll}=sampleSpin(
     ['spellblade','guard','guard','demonImp','guard'],[],
     (near,[source,first,second,demon,distant])=>near(source,first)&&near(source,second)&&near(source,demon)&&!near(source,distant),
   );
-  assert.deepEqual([blade,first,second,demon,distant].map(unit=>unit.gainedHealth),[0,1,1,0,0]);
-  assert.deepEqual(roll.events[0].buffed.sort(),[first.id,second.id].sort());
+  assert.deepEqual([blade,first,second,demon,distant].map(unit=>unit.gainedHealth),[0,1,1,1,0]);
+  assert.deepEqual(roll.events[0].buffed.sort(),[first.id,second.id,demon.id].sort());
   assert.equal(blade.spellbladeActivations,1);
   mockStorage(t);
   assert.ok(saveRun(run));
   const loaded=loadRun();
   const source=loaded.roster[0];
-  assert.match(unitEffectText(source.kind,source),/\+2\/\+6/);
+  assert.match(unitEffectText(source.kind,source),/\+3\/\+9/);
   const next=resolveSpin(loaded);
   const positions=neighborSlots(next.drawn.findIndex(slot=>slot?.id===source.id));
-  const buffed=positions.flatMap(index=>next.drawn[index]?.kind==='guard'?[next.drawn[index].id]:[]);
+  const buffed=positions.flatMap(index=>next.drawn[index]?[next.drawn[index].id]:[]);
   for(const [index,unit] of loaded.roster.entries()){
-    const gain=buffed.includes(unit.id)?2:0;
+    const gain=buffed.includes(unit.id)?3:0;
     assert.equal(unit.gainedAttack,run.roster[index].gainedAttack+gain);
     assert.equal(unit.gainedHealth,run.roster[index].gainedHealth+gain);
   }
   assert.equal(source.spellbladeActivations,2);
   assert.ok(startBattle(loaded));
   const fighter=loaded.battle.units.find(unit=>unit.id===source.id);
-  assert.match(unitEffectText(fighter.kind,{...fighter,inBattle:true}),/\+3\/\+9/);
+  assert.match(unitEffectText(fighter.kind,{...fighter,inBattle:true}),/\+5\/\+15/);
 });
 
 test('a corner spellblade improves after both activations and skips incidental rechecks',()=>{
@@ -1425,7 +1425,7 @@ test('a corner spellblade improves after both activations and skips incidental r
   assert.ok(roll.settled.every(slot=>slot?.id!==page.id));
   assert.deepEqual(roll.events.map(event=>event.source),[blade.id,blade.id,king.id]);
   assert.match(roll.events[1].text,/^角落/);
-  assert.equal(guard.gainedHealth,3);
+  assert.equal(guard.gainedHealth,4);
   assert.equal(blade.spellbladeActivations,2);
 });
 
@@ -1440,7 +1440,7 @@ test('unit descriptions use at most four lines and distinguish spin and event tr
   for(const kind of ['felGuard','felSquire','armoredSkeleton','tauren','hammerPunisher']){
     assert.match(unitEffectText(kind),/^死亡时，[^\n]+。$/);
   }
-  assert.match(unitEffectText('templar'),/^充能 3/);
+  assert.match(unitEffectText('templar'),/^充能 4/);
   assert.match(unitEffectText('medic'),/^攻击时/);
   assert.equal(unitEffectText('starJelly'),'激活时，触发相邻单位的死亡效果。');
   for(const kind of ['king','felKnight'])assert.doesNotMatch(unitEffectText(kind),/触发.*死亡效果/);

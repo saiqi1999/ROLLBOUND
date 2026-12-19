@@ -4,15 +4,15 @@ import {scaledHealth,statGain} from './health.ts';
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', demon:'恶魔'} as const;
 export type Race = keyof typeof races;
 export type UnitEffectContext = {
-  spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
+  otherHumans?:number;spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
 };
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
 
-export const TEMPLAR_CHARGE=3;
+export const TEMPLAR_CHARGE=4;
 export const LAMP_CAPACITY=6;
-export const SWORDSMAN_HUMANS=10;
+export const humanChance=(base:number,otherHumans=0)=>Math.min(100,base*(1+otherHumans));
 export const ORC_ROUND_END_GAIN=2;
 export const ORC_EVOLUTION_ATTACK=7;
 export const ARMORED_ORC_NEIGHBOR_GAIN=3;
@@ -45,7 +45,7 @@ export const BLOOD_MOUTH_PACT_COUNT=2;
 export const DEMON_IMP_ROUND_END_GOLD=2;
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 export const necromancerKillGain=(sacrifices=0)=>NECROMANCER_GAIN+sacrifices;
-export const spellbladeGain=(activations=0)=>1+activations;
+export const spellbladeGain=(activations=0)=>1+2*activations;
 const effectLines=(...lines:[string,string?,string?,string?])=>lines.join('\n');
 
 export const units = {
@@ -73,8 +73,15 @@ export const units = {
   bone: { name:'骷髅弓箭手', race:'undead', hp:7, atk:2, text:
     `友方亡灵死亡时，若自身在场，获得 +${BONE_ATTACK_GAIN} 攻击。` },
   soldier: { name:'士兵', race:'human', hp:6, atk:2, text:`激活时，使同盘其他友方人类 +${scaledHealth(1)} 生命。` },
-  swordsman: { name:'剑士', race:'human', hp:6, atk:2, text:
-    `激活时，若盘上有至少 ${SWORDSMAN_HUMANS} 名人类（含自身），获得 1 金币。` },
+  swordsman: {name:'赏金猎人',race:'human',hp:6,atk:2,text:({otherHumans})=>
+    '激活时，有 '+humanChance(10,otherHumans)+'% 概率获得 1 金币。每有一名友方人类，概率提升。'},
+  plumeDuelist: {name:'赤羽猎人',race:'human',hp:8,atk:4,text:'充能 2，获得 1 金币和 +15/+45，每有一名相邻人类，重复一次。'},
+  fieldDrummer: {name:'军鼓手',race:'human',hp:6,atk:2,text:'充能 1，使所有友方单位获得 +2/+6。'},
+  lampKeeper: {name:'占星学家',race:'human',hp:7,atk:3,text:'充能 2，搜寻一个随机标签。'},
+  codexSister: {name:'圣女',race:'human',hp:10,atk:4,text:({otherHumans})=>
+    '激活时，有 '+humanChance(1,otherHumans)+'% 概率使所有相邻单位的攻击力和生命值翻倍。每有一名友方人类，概率提升。'},
+  matchlockGunner: {name:'火枪手',race:'human',hp:6,atk:5,text:'回合结束时，获得 5 攻击力，每有一名友方人类，重复一次。'},
+  twinKnives: {name:'刺客',race:'human',hp:4,atk:4,text:'激活时，有 50% 概率获得 +9/+18。'},
   axeman: { name:'监狱守卫', race:'human', hp:10, atk:2, text:'购买人类棋子时，获得 3 张魔力强化。' },
   lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:`激活时，若相邻有空格，自身 ${statGain(2,1)}。` },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
@@ -149,14 +156,13 @@ export const units = {
       const effect='每回合首次对其使用标签时，获得 1 枚相同标签。移除和点金也可触发。';
       return fleshImpTagCopied?effectLines(effect,'本回合已复制标签。'):effect;
     } },
-  spellblade: { name:'魔导剑士', race:'human', hp:10, atk:4, text:({spellbladeActivations,inBattle})=>{
+  spellblade: { name:'魔导剑士', race:'human', hp:10, atk:4, text:({spellbladeActivations})=>{
     const gain=spellbladeGain(spellbladeActivations);
-    const activation=`激活时，使相邻人类 ${statGain(gain,gain)}。`;
-    return inBattle?activation:effectLines(activation,'每次激活后，强化幅度 +1/+3。');
+    return '激活时，使所有相邻单位获得 '+statGain(gain,gain)+'，每次激活后提升此效果。';
   } },
 } as const satisfies Record<string,UnitDefinition>;
 export type Kind = keyof typeof units;
-const charges:Partial<Record<Kind,number>>={templar:TEMPLAR_CHARGE};
+const charges:Partial<Record<Kind,number>>={templar:TEMPLAR_CHARGE,fieldDrummer:1,plumeDuelist:2,lampKeeper:2};
 export const chargeLimit=(kind:Kind)=>charges[kind]??0;
 export const unitKinds=Object.keys(units) as Kind[];
 export function unitRaces(kind:Kind):readonly Race[]{
@@ -164,6 +170,8 @@ export function unitRaces(kind:Kind):readonly Race[]{
   return typeof race==='string'?[race]:race;
 }
 export const hasRace=(kind:Kind,race:Race)=>unitRaces(kind).includes(race);
+export const countHumans=(team:readonly {kind:Kind}[],exclude?:{kind:Kind})=>
+  team.filter(unit=>unit!==exclude&&hasRace(unit.kind,'human')).length;
 export const canEnterLamp=(kind:Kind)=>kind!=='soulWarden'&&hasRace(kind,'undead');
 export const humanKinds=unitKinds.filter(kind=>hasRace(kind,'human'));
 export const orcKinds=unitKinds.filter(kind=>hasRace(kind,'orc'));
@@ -186,6 +194,12 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   graveDigger:{price:2,grade:2},
   bone:{price:2,grade:2},
   soldier:{price:2,grade:1},
+  plumeDuelist:{price:4,grade:3},
+  fieldDrummer:{price:3,grade:2},
+  lampKeeper:{price:4,grade:3},
+  codexSister:{price:5,grade:4},
+  matchlockGunner:{price:4,grade:3},
+  twinKnives:{price:3,grade:2},
   swordsman:{price:3,grade:2},
   axeman:{price:3,grade:2},
   lancer:{price:3,grade:1},

@@ -1,6 +1,6 @@
 import {applyAura} from '../summons.ts';
 import {hasRace,units} from '../data.ts';
-import {HEALTH_MULTIPLIER} from '../health.ts';
+import {capStat,HEALTH_MULTIPLIER} from '../health.ts';
 import {normalizeAppliedTag} from '../magic-tags.ts';
 import {assignEnemyNames,unitNames} from '../unit-names.ts';
 import {advanceCombatTick,deployUnit} from './combat.ts';
@@ -42,7 +42,7 @@ export function createBattle(plan:BattlePlan):Battle{
   const allies=plan.allies.map(ally=>{
     const {id,kind,gainedAttack,gainedHealth,startingArmor,tag,personalName,necromancerSacrifices,spellbladeActivations}=ally;
     const unit=makeUnit(id,kind,0,gainedAttack,gainedHealth,healthScale);
-    unit.shield=startingArmor;
+    unit.shield=capStat(startingArmor);
     if(personalName)unit.personalName=personalName;
     if(necromancerSacrifices)unit.necromancerSacrifices=necromancerSacrifices;
     if(ally.lamp)unit.lamp=structuredClone(ally.lamp);
@@ -58,7 +58,7 @@ export function createBattle(plan:BattlePlan):Battle{
     opposition.map(({kind,attack,health},index)=>makeUnit('1-'+index,kind,1,attack,health,healthScale)):
     [...opposition.starters,...opposition.reserves].map(({kind,atk,hp,armor,tag,lamp},index)=>{
       const unit=makeUnit('1-'+index,kind,1,atk-units[kind].atk-(hasRace(kind,'undead')?hostile:0),hp-units[kind].hp,healthScale);
-      unit.shield=armor;
+      unit.shield=capStat(armor);
       if(lamp)unit.lamp=structuredClone(lamp);
       applyAura(unit,hostile);
       const equippedTag=normalizeAppliedTag(tag);

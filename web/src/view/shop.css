@@ -1024,3 +1024,4 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 .search-cards .sprite { width: 100%; height: clamp(38px, 18dvh, 130px); }
 .search-cards strong { font-size: 1.16em; }
 .search-cards .unit-effect { border-top: 1px solid #b59a77; padding-top: .45em; width: 100%; line-height: 1.4; }
+.search-cards .tag-icon{width:clamp(44px,14vh,90px);height:clamp(44px,14vh,90px);justify-self:center;object-fit:contain}

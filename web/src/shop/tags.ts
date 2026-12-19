@@ -1,3 +1,4 @@
+import {capStat} from '../health.ts';
 import {applyAura} from '../summons.ts';
 import {pick} from '../battle/random.ts';
 import {neighborSlots,unitSlot} from './wheel.ts';
@@ -78,7 +79,7 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   if(tag==='midasBomb')result.removedCount=victims.length;
   if(tag==='midas'||tag==='midasBomb'){
     result.goldGained=tag==='midas'?MIDAS_GOLD_GAIN:victims.reduce((sum,victim)=>sum+unitGrade(victim.kind),0);
-    run.gold+=result.goldGained;
+    run.gold=capStat(run.gold+result.goldGained);
   }
   return result;
 }

@@ -1,3 +1,4 @@
+import {capStat} from '../health.ts';
 import type {Battle,Moment,Unit} from './model.ts';
 import {replayBattleWindow} from './resolve.ts';
 
@@ -24,10 +25,13 @@ export function tallyBattleEvents(totals:BattleTotals,events:readonly Moment[]){
   const counted=new Set<string>();
   for(const event of events){
     const damage=(event.healthLost??0)+(event.shieldLost??0);
-    if(event.target&&damage)totalsFor(totals,event.target).damageTaken+=damage;
+    if(event.target&&damage){
+      const target=totalsFor(totals,event.target);
+      target.damageTaken=capStat(target.damageTaken+damage);
+    }
     if(event.action!=='attack'||!event.source)continue;
     const source=totalsFor(totals,event.source);
-    source.damageDealt+=damage;
+    source.damageDealt=capStat(source.damageDealt+damage);
     // Several hits can belong to one swing, but a follow-up has its own attack ID.
     if(event.attackId&&!counted.has(event.attackId)){
       source.attacks++;

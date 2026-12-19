@@ -3,7 +3,7 @@ import {applyAura,auraGain} from '../summons.ts';
 import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
 import {activateDeathEffects,digGold,undeadDeathListeners} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
-import {statGain} from '../health.ts';
+import {capStat,formatStat,MAX_STAT,statGain} from '../health.ts';
 import {magicTags,randomTagIds} from '../magic-tags.ts';
 import {deployUnit,interruptActor} from './combat.ts';
 import type {Battle,RecordMoment,Unit} from './model.ts';
@@ -24,7 +24,7 @@ function applyDamage(target:Unit,damage:number){
 export function empowerSummon(battle:Battle,unit:Unit){
   const side=unit.side;
   const gain=auraGain(unit,battle.units.filter(other=>other.side===side&&deployed(other)));
-  const total=battle.undeadAura[side]+=gain;
+  const total=battle.undeadAura[side]=capStat(battle.undeadAura[side]+gain);
   if(gain){
     for(const ally of battle.units)if(ally.side===side)applyAura(ally,total);
   }else applyAura(unit,total);
@@ -48,7 +48,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
       const id=source.side+'-'+battle.units.length+'-temporary';
       const unit=makeUnit(id,kind,source.side,soul?.gainedAttack,soul?.gainedHealth,source.healthScale);
       if(soul){
-        unit.shield=soul.startingArmor;
+        unit.shield=capStat(soul.startingArmor);
         unit.tag=soul.tag;
         unit.necromancerSacrifices=soul.necromancerSacrifices;
       }
@@ -97,7 +97,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
       strengthenPacts(amount){
         if(unit.side!==0)return;
         battle.pactStrengthReward=(battle.pactStrengthReward??0)+amount;
-        record('阵亡',label(unit)+'使恶魔契约强度 +'+amount+'，战后结算。',[unit.id],{source:unit.id});
+        record('阵亡',label(unit)+'使恶魔契约强度 +'+formatStat(amount)+'，战后结算。',[unit.id],{source:unit.id});
       },
     });
     if(hasRace(unit.kind,'undead')){
@@ -145,7 +145,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
         ally.hp=Math.min(maxHealth(ally),ally.hp+amount);
         healed.push(ally);
       }
-      if(healed.length)record('攻击',label(unit)+'为 '+healed.length+' 名友方各恢复至多 '+amount+' 点生命。',
+      if(healed.length)record('攻击',label(unit)+'为 '+healed.length+' 名友方各恢复至多 '+formatStat(amount)+' 点生命。',
         healed.map(ally=>ally.id),{source:unit.id,value:'治疗',valueTargets:healed.map(ally=>ally.id)});
     }
     if(unit.tag==='poisonBurst'){
@@ -165,14 +165,14 @@ export function createEffects(battle:Battle,record:RecordMoment){
     for(const target of targets){
       if(!deployed(target))continue;
       const {rawDamage,shieldLost,healthLost,lethal}=applyDamage(target,damage);
-      const shieldGain=unit.tag==='shield'?rawDamage:0;
+      const shieldGain=unit.tag==='shield'?Math.min(MAX_STAT-unit.shield,rawDamage):0;
       const healing=unit.tag==='lifesteal'?Math.min(rawDamage,maxHealth(unit)-unit.hp):0;
       unit.shield+=shieldGain;
       unit.hp+=healing;
-      let text=label(unit)+(followUp?'连击':'攻击')+label(target)+'，造成 '+rawDamage+' 点伤害';
-      if(healthLost!==rawDamage)text+='，扣甲 '+shieldLost+'、扣血 '+healthLost;
-      if(healing)text+='，吸血 +'+healing;
-      if(shieldGain)text+='，护盾 +'+shieldGain;
+      let text=label(unit)+(followUp?'连击':'攻击')+label(target)+'，造成 '+formatStat(rawDamage)+' 点伤害';
+      if(healthLost!==rawDamage)text+='，扣甲 '+formatStat(shieldLost)+'、扣血 '+formatStat(healthLost);
+      if(healing)text+='，吸血 +'+formatStat(healing);
+      if(shieldGain)text+='，护盾 +'+formatStat(shieldGain);
       record('攻击',text+'。',[unit.id,target.id],{
         action:'attack',source:unit.id,target:target.id,attackId,damage:rawDamage,shieldLost,healthLost,shieldGain,healing,followUp,
       });

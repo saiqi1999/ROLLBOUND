@@ -1,12 +1,12 @@
 import type {StoredSoul} from './model.ts';
 import {applyAura,auraGain} from '../summons.ts';
-import {scaledHealth,statGain} from '../health.ts';
+import {capStat,formatStat,scaledHealth,statGain} from '../health.ts';
 import {
   ARMORED_ORC_EVOLUTION_ATTACK,ARMORED_ORC_NEIGHBOR_GAIN,
   BLOOD_MOUTH_PACT_COUNT,BONE_ATTACK_GAIN,DEMON_ARCHER_SPELL_ATTACK,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,
   EVIL_EYE_GAIN,EVIL_EYE_GOLD,EVIL_EYE_RACE_COUNT,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,
   GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,HELLHOUND_PACT_COUNT,NECROMANCER_GOLD,
-  ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
+  ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,countHumans,humanChance,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,LAMP_CAPACITY,canEnterLamp,hasRace,humanKinds,orcKinds,
   SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellbladeGain,spellOffer,spells,tagOffer,
   chargeLimit,races,type Race,unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
@@ -35,7 +35,7 @@ function previewRandom(seed:number,stage:number,salt=0){
 type AuraOwner=Pick<Run,'roster'|'undeadAura'>;
 function growAura(owner:AuraOwner,gain:number){
   if(!gain)return;
-  owner.undeadAura=(owner.undeadAura??0)+gain;
+  owner.undeadAura=capStat((owner.undeadAura??0)+gain);
   for(const unit of owner.roster)applyAura(unit,owner.undeadAura);
 }
 function arrivingUndead(owner:AuraOwner,board:ShopSlot[],previous:ShopSlot[]){
@@ -216,7 +216,8 @@ function newRecruitIdentity(run:Run,kind:Kind){
 
 export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0,personalName?:string){
   const named=personalName?{id:nextUnitId(run),personalName}:newRecruitIdentity(run,kind);
-  const unit:UnitInstance={...named,kind,gainedAttack,gainedHealth,startingArmor:0};
+  const unit:UnitInstance={...named,kind,gainedAttack:0,gainedHealth:0,startingArmor:0};
+  grantGrowth(unit,{attack:gainedAttack,health:gainedHealth});
   applyAura(unit,run.undeadAura);
   run.roster.push(unit);
   return unit;
@@ -230,7 +231,7 @@ function grantRecruitRewards(run:Run,recruited:UnitInstance){
     if(demon&&unit.kind==='hellbat')addSpell(run,'demonPact');
     if(orc&&unit.kind==='werewolf'&&unit!==recruited){
       grantGrowth(unit,{attack:WEREWOLF_RECRUIT_GAIN,health:WEREWOLF_RECRUIT_GAIN});
-      run.gold+=WEREWOLF_RECRUIT_GOLD;
+      run.gold=capStat(run.gold+WEREWOLF_RECRUIT_GOLD);
     }
   }
 }
@@ -252,10 +253,10 @@ function addDemonPacts(run:Run,count:number){
 }
 
 export function strengthenDemonPacts(run:Run,amount:number,board=run.shop.board){
-  run.demonPactStrength=(run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH)+amount;
-  run.spells=run.spells.map(spell=>spell.kind==='demonPact'?{...spell,strength:spell.strength+amount}:spell);
+  run.demonPactStrength=capStat((run.demonPactStrength??DEMON_PACT_INITIAL_STRENGTH)+amount);
+  run.spells=run.spells.map(spell=>spell.kind==='demonPact'?{...spell,strength:capStat(spell.strength+amount)}:spell);
   for(const [index,slot] of board.entries()){
-    if(slot?.kind==='demonPact')board[index]={...slot,strength:slot.strength+amount};
+    if(slot?.kind==='demonPact')board[index]={...slot,strength:capStat(slot.strength+amount)};
   }
 }
 
@@ -412,9 +413,9 @@ function onBoard(wheel:WheelUnits,positions:Iterable<number>=wheel.board.keys())
 function queueSpinLinks(spin:Spin,index:number){
   spin.pending.add(index);
   for(const nearby of neighborSlots(index))spin.pending.add(nearby);
-  // Soldiers and swordsmen check every human on the wheel.
+  // Soldiers check every human on the wheel.
   for(const [position,symbol] of spin.board.entries()){
-    if(symbol?.type==='unit'&&(symbol.kind==='soldier'||symbol.kind==='swordsman'))spin.pending.add(position);
+    if(symbol?.type==='unit'&&symbol.kind==='soldier')spin.pending.add(position);
   }
 }
 
@@ -509,9 +510,15 @@ function queueSearch(run:Run,random:RandomState){
 
 export function chooseSearch(run:Run,index:number){
   const queue=run.shop.searches;
-  const kind=queue?.[0]?.choices[index];
-  if(run.phase!=='shop'||!queue||!kind||!Number.isInteger(index))return;
+  const search=queue?.[0];
+  if(run.phase!=='shop'||!queue||!search||!Number.isInteger(index)||!search.choices[index])return;
   queue.shift();
+  if(search.race==='tag'){
+    const tagId=search.choices[index];
+    addTag(run.tagInventory,tagId);
+    return {tagId};
+  }
+  const kind=search.choices[index];
   const previous=run.spells.length;
   const unit=recruitForShop(run,kind);
   const random=previewRandom(run.seed,run.stage,run.nextId);
@@ -584,11 +591,11 @@ function castSpell(spin:Spin,slot:SpellInstance,index:number,repeat?:UnitInstanc
         [neighbors.find(unit=>hasRace(unit.kind,'demon'))??neighbors[0]];
       const gain=slot.strength*DEMON_PACT_GAIN;
       for(const target of targets)grantGrowth(target,{attack:gain,health:gain});
-      description='强度 '+slot.strength+' · '+targets.map(name).join('、')+'永久获得 '+statGain(gain,gain)+'。';
+      description='强度 '+formatStat(slot.strength)+' · '+targets.map(name).join('、')+'永久获得 '+statGain(gain,gain)+'。';
       buffed.push(...targets.map(unit=>unit.id));
       const reapers=neighbors.filter(unit=>unit.kind==='succubusReaper');
       if(reapers.length){
-        run.gold+=reapers.length;
+        run.gold=capStat(run.gold+reapers.length);
         focus.push(...reapers.map(unit=>unit.id));
         description+=' 相邻的 '+reapers.length+' 名魅魔收割者共使你获得 '+reapers.length+' 金币。';
       }
@@ -699,7 +706,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
     healthGain+=health;
     if(necromancer){
       source.necromancerSacrifices=(source.necromancerSacrifices??0)+1;
-      run.gold+=NECROMANCER_GOLD;
+      run.gold=capStat(run.gold+NECROMANCER_GOLD);
     }else run.pendingRecruits.push({...victim,id:nextUnitId(run),atRoundEnd:true});
     if(victim.kind==='greatswordSkeleton'){
       const copies=takeCornerActivation(spin,victim,position)?2:1;
@@ -726,7 +733,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
       if(listener.kind==='graveDigger'){
         for(let i=0;i<activations;i++){
           if(!digGold(spin.random))continue;
-          run.gold++;
+          run.gold=capStat(run.gold+1);
           graveGold++;
           buffed.push(listener.id);
         }
@@ -795,7 +802,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       const types=new Set(neighbors.flatMap(unit=>unitRaces(unit.kind)));
       if(types.size<EVIL_EYE_RACE_COUNT||
         !grantLinkGrowth(spin,source,'evilEye',{attack:EVIL_EYE_GAIN,health:EVIL_EYE_GAIN},extra))break;
-      run.gold+=EVIL_EYE_GOLD;
+      run.gold=capStat(run.gold+EVIL_EYE_GOLD);
       announce('相邻有 '+types.size+' 个种族，永久 '+statGain(EVIL_EYE_GAIN,EVIL_EYE_GAIN)+
         '，金币 +'+EVIL_EYE_GOLD+'。',neighbors,[source]);
       break;
@@ -831,7 +838,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       const humans=neighbors.filter(human);
       const attack=humans.length;
       if(!attack||!grantLinkGrowth(spin,source,'archer',{attack},extra))break;
-      announce('永久 +'+attack+' 攻击。',humans,[source]);
+      announce('永久 +'+formatStat(attack)+' 攻击。',humans,[source]);
       break;
     }
     case 'flameGolem':{
@@ -899,11 +906,44 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
     case 'soldier':
       buff({health:1},onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit)),'同盘友方人类永久 +'+scaledHealth(1)+' 生命。');
       break;
-    case 'swordsman':{
-      const humans=onBoard(spin).filter(human);
-      if(humans.length<SWORDSMAN_HUMANS||!takeLinkActivation(spin,source,'swordsman',extra))break;
-      run.gold++;
-      announce('盘面有 '+humans.length+' 名人类，金币 +1。',humans);
+    case 'swordsman':
+    case 'codexSister':
+    case 'twinKnives':{
+      if(!takeLinkActivation(spin,source,source.kind,extra))break;
+      const chance=source.kind==='twinKnives'?50:humanChance(source.kind==='swordsman'?10:1,countHumans(run.roster,source));
+      if(rng(spin.random)>=chance/100){
+        if(source.tag==='corner')announce('未触发。',[]);
+        break;
+      }
+      if(source.kind==='swordsman'){
+        run.gold=capStat(run.gold+1);
+        announce('金币 +1。',[]);
+      }else if(source.kind==='twinKnives'){
+        grantGrowth(source,{attack:9,health:6});
+        announce('永久 +9/+18。',[],[source]);
+      }else{
+        for(const ally of neighbors)grantGrowth(ally,unitStats(ally));
+        announce('相邻单位攻血翻倍。',neighbors,neighbors);
+      }
+      break;
+    }
+    case 'plumeDuelist':{
+      const times=1+neighbors.filter(human).length;
+      run.gold=capStat(run.gold+times);
+      grantGrowth(source,{attack:15*times,health:15*times});
+      announce('金币 +'+times+'，永久 '+statGain(15*times,15*times)+'。',[],[source]);
+      break;
+    }
+    case 'fieldDrummer':{
+      for(const ally of run.roster)grantGrowth(ally,{attack:2,health:2});
+      const team=onBoard(spin);
+      announce('所有友方单位永久 +2/+6。',team,team);
+      break;
+    }
+    case 'lampKeeper':{
+      const choices=shuffle([...randomTagIds],spin.random).slice(0,3);
+      (run.shop.searches??=[]).push({race:'tag',choices});
+      announce('搜寻一个标签。',[]);
       break;
     }
     case 'lancer':
@@ -918,12 +958,11 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
     }
     case 'spellblade':{
       if(!takeLinkActivation(spin,source,'spellblade',extra))break;
-      const humans=neighbors.filter(human);
       const gain=spellbladeGain(source.spellbladeActivations);
-      for(const unit of humans)grantGrowth(unit,{attack:gain,health:gain});
+      for(const unit of neighbors)grantGrowth(unit,{attack:gain,health:gain});
       source.spellbladeActivations=(source.spellbladeActivations??0)+1;
-      const applied=humans.length?'相邻人类永久 '+statGain(gain,gain)+'。':'没有相邻人类。';
-      announce(applied+'下次强化 '+statGain(gain+1,gain+1)+'。',humans,humans);
+      const applied=neighbors.length?'相邻单位永久 '+statGain(gain,gain)+'。':'没有相邻单位。';
+      announce(applied+'下次强化 '+statGain(gain+2,gain+2)+'。',neighbors,neighbors);
       break;
     }
   }

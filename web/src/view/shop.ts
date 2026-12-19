@@ -1,7 +1,7 @@
-import {hasRace,encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
+import {countHumans,hasRace,encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
 import {assignEnemyNames,unitNames} from '../unit-names.ts';
-import {scaledHealth} from '../health.ts';
+import {scaledHealth,formatStat} from '../health.ts';
 import {magicTags,normalizeAppliedTag,tagCount,tagIds,type AppliedTag} from '../magic-tags.ts';
 import {mirrorLineup,opponentName} from '../mirror-lineups.ts';
 import {unitStats,wheelFrame,type SpellInstance} from '../shop/model.ts';
@@ -22,8 +22,8 @@ function rosterButton(
   const shownHealth=scaledHealth(health);
   return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
     '"'+identity+auraData+tooltip('查看 '+label+' 的属性与效果。')+'>'+art(kind)+'<span>'+label+
-    '<small><span class="sr-only">攻击 </span>'+sword+attack+'　<span class="sr-only">生命 </span>'+
-    heart+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
+    '<small><span class="sr-only">攻击 </span>'+sword+formatStat(attack)+'　<span class="sr-only">生命 </span>'+
+    heart+formatStat(shownHealth)+(armor?' · 护甲 '+formatStat(armor):'')+'</small></span>'+
     (tag?tagBadge(tag):'')+'</button>';
 }
 
@@ -164,7 +164,7 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     const {name,label}=unitNames({kind,personalName:offer.identity?.personalName});
     return handCard(label,'unit',offer.price,art(kind),
       attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'" data-detail-offer="'+index+'"',{
-        ...state,unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{spellCasts:run.spellCasts})||'无额外效果'},
+        ...state,unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts})||'无额外效果'},
       });
   });
   const refreshing=mode==='refresh';
@@ -196,7 +196,7 @@ export function shopRoster(run:Run){
 
 export function paintShopGold(root:HTMLElement,amount:number){
   const value=root.querySelector<HTMLElement>('#shop-gold')!;
-  const balance=String(amount);
+  const balance=formatStat(amount);
   if(value.textContent===balance)return;
   value.textContent=balance;
   value.style.setProperty('--gold-digits',String(balance.length));
@@ -286,7 +286,7 @@ export function paintShopOpponent(root:HTMLElement,run:Run){
 }
 
 export function renderShop(root:HTMLElement,run:Run){
-  const balance=String(run.gold);
+  const balance=formatStat(run.gold);
   root.innerHTML=header(run,'shop')+'<section class="shop" aria-label="备战"><div class="shop-floor">'+
     '<aside class="wall-stock"><section aria-labelledby="relic-title">'+
     '<h2 id="relic-title">遗物</h2><div class="relic-slots" aria-label="遗物展示预留" data-tooltip="这里用于展示远征中获得的遗物。">'+

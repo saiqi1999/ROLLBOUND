@@ -1,3 +1,4 @@
+import {formatStat as shownStat} from '../health.ts';
 import {unitRaces,type Kind} from '../data.ts';
 import {unitNames} from '../unit-names.ts';
 import {playSound} from '../audio/mixer.ts';
@@ -22,9 +23,7 @@ const views=[
   {key:'attacks',label:'攻击次数',help:'对比双方每名棋子发动攻击的次数。'},
 ] as const;
 type Metric=Exclude<typeof views[number]['key'],'opponents'>;
-const numberFormat=new Intl.NumberFormat('zh-CN');
-const compactFormat=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumSignificantDigits:2});
-const shownStat=(value:number)=>value>=10000?compactFormat.format(value):numberFormat.format(value);
+
 
 export function battleRewards(run:Run){
   const rewards=new Map<TagId,number>();
@@ -47,9 +46,9 @@ export function lineupGrid(roster:LineupPiece[],label:string,empty:string){
     return '<li class="battle-lineup-unit"'+(race?' data-race="'+race+'"':'')+tooltip(unitLabel+(note??''))+'>'+
       '<div class="battle-lineup-portrait">'+art(kind,'',false)+(tag?tagBadge(tag):'')+'</div>'+
       '<span class="battle-lineup-name">'+unitLabel+(note??'')+'</span>'+
-      '<div class="battle-lineup-stats"><span'+tooltip('攻击 '+attack+'。决定普通攻击造成的基础伤害。')+'>'+sword+
-      '<b aria-label="攻击 '+attack+'">'+shownStat(attack)+'</b></span><span'+tooltip('生命 '+health+'。战斗中降至 0 时阵亡。')+'>'+heart+
-      '<b aria-label="生命 '+health+'">'+shownStat(health)+'</b></span></div></li>';
+      '<div class="battle-lineup-stats"><span'+tooltip('攻击 '+shownStat(attack)+'。决定普通攻击造成的基础伤害。')+'>'+sword+
+      '<b aria-label="攻击 '+shownStat(attack)+'">'+shownStat(attack)+'</b></span><span'+tooltip('生命 '+shownStat(health)+'。战斗中降至 0 时阵亡。')+'>'+heart+
+      '<b aria-label="生命 '+shownStat(health)+'">'+shownStat(health)+'</b></span></div></li>';
   }).join('')+'</ul>';
 }
 
@@ -75,10 +74,10 @@ function teamChart(rows:UnitBattleStats[],side:number,metric:Metric,max:number,r
     const value=row[metric];
     const {label}=unitNames(unit);
     const note=unit.cloneOf?'分身':unit.temporary?'召唤':reserves.includes(unit.id)?'未上阵':'';
-    const fullNumber=numberFormat.format(value);
+    const formatted=shownStat(value);
     return '<li class="battle-stat-row"'+tooltip(label+(note?' · '+note:''))+'>'+art(unit.kind,'',false)+
       '<span class="battle-stat-name">'+label+(note?' <small>'+note+'</small>':'')+'</span>'+
-      '<b'+tooltip(views.find(view=>view.key===metric)!.label+' '+fullNumber)+' aria-label="'+fullNumber+'">'+shownStat(value)+'</b>'+
+      '<b'+tooltip(views.find(view=>view.key===metric)!.label+' '+formatted)+' aria-label="'+formatted+'">'+formatted+'</b>'+
       '<span class="battle-stat-track" aria-hidden="true"><i style="width:'+(value/max*100)+'%"></i></span></li>';
   }).join('');
   return '<section class="battle-stat-team '+(side===0?'battle-stat-allies':'battle-stat-enemies')+'" aria-label="'+name+'">'+
