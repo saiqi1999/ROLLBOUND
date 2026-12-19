@@ -561,8 +561,8 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 }
 #shop-hand {
   --fan-gaps: calc(var(--fan-slots, 4) - 1);
-  --card-width: min(210px, 39dvh,
-    max(92px, calc((100% + var(--fan-gaps) * var(--fan-overlap)) / var(--fan-slots, 4))));
+  /* Only spacing depends on the number of cards. */
+  --card-width: min(210px, 39dvh, 24vw);
   --card-overlap: max(var(--fan-overlap),
     calc((var(--fan-slots, 4) * var(--card-width) - 100%) / var(--fan-gaps)));
   display: flex;
@@ -819,7 +819,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   font-size: .8rem;
   line-height: 1.3;
 }
-.hand-preview[data-compact] > .sprite { display: none; }
+.hand-preview[data-compact] > .sprite { float:left; width:clamp(42px,16dvh,80px); height:clamp(42px,16dvh,80px); margin-right:8px; }
 .hand-preview[data-compact] > :is(h3:first-child, .unit-tags + p) { display: inline; }
 .hand-preview[data-compact] > :is(.unit-tags, .unit-tags + p) { margin-inline-start: .55em; }
 .hand-preview[data-compact] > p { margin-top: .24em; }

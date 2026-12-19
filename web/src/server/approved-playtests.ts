@@ -26,15 +26,15 @@ function seedFor(...values:number[]){
 }
 
 function opponentRoster({starters,reserves}:Lineup){
-  return [...starters,...reserves].map(({id,kind,atk,hp,armor,tag})=>({
-    id,kind,gainedAttack:atk-units[kind].atk,gainedHealth:hp-units[kind].hp,startingArmor:armor,
+  return [...starters,...reserves].map(({id,kind,atk,hp,armor,tag,lamp,dirgeSummons})=>({
+    id,kind,lamp,dirgeSummons,gainedAttack:atk-units[kind].atk,gainedHealth:hp-units[kind].hp,startingArmor:armor,
     tag:normalizeAppliedTag(tag),
   }));
 }
 
 function identity(lineup:Lineup){
   return JSON.stringify([lineup.starters,lineup.reserves].map(group=>group.map(
-    ({kind,atk,hp,armor,tag})=>JSON.stringify([kind,atk,hp,armor,normalizeAppliedTag(tag)??'']),
+    ({kind,atk,hp,armor,tag,lamp,dirgeSummons})=>JSON.stringify([kind,atk,hp,armor,normalizeAppliedTag(tag)??'',lamp,dirgeSummons]),
   ).sort()));
 }
 

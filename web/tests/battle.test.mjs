@@ -356,8 +356,8 @@ test('tags leave pact strength alone, while hell slime removal strengthens held 
 });
 
 test('the hammer punisher gives permanent pact strength from death effects and battle settlement',()=>{
-  const {run:shop}=sampleSpin(['soulWarden','hammerPunisher'],[],
-    (near,[warden,hammer])=>near(warden,hammer));
+  const {run:shop}=sampleSpin(['starJelly','hammerPunisher'],[],
+    (near,[jelly,hammer])=>near(jelly,hammer));
   assert.equal(shop.demonPactStrength,2);
 
   const run=newRun(33);
@@ -407,13 +407,13 @@ test('the corner tag repeats an activation exactly once at each absolute corner'
   }
 });
 
-test('a corner warden repeats the death effect once despite rechecks from new recruits',()=>{
-  const {run,roster:[warden],roll}=sampleSpin(['soulWarden','armoredSkeleton'],[],
-    (near,[warden,armor],_spells,result)=>near(warden,armor)&&
-      [0,3,12,15].some(index=>result.drawn[index]?.id===warden.id),
+test('a corner jelly repeats the death effect once despite rechecks from new recruits',()=>{
+  const {run,roster:[jelly],roll}=sampleSpin(['starJelly','armoredSkeleton'],[],
+    (near,[jelly,armor],_spells,result)=>near(jelly,armor)&&
+      [0,3,12,15].some(index=>result.drawn[index]?.id===jelly.id),
     ([unit])=>{unit.tag='corner';});
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,6);
-  assert.equal(roll.events.filter(event=>event.focus.includes(warden.id)&&event.text.includes('触发死亡效果')).length,2);
+  assert.equal(roll.events.filter(event=>event.focus.includes(jelly.id)&&event.text.includes('触发死亡效果')).length,2);
 });
 
 test('a greatsword skeleton destroyed in a corner repeats its copying effect',()=>{
@@ -436,7 +436,7 @@ test('a corner Orc can take a second promotion when its armored attack also meet
   assert.ok(roll.events.some(event=>event.text.startsWith('角落')&&event.focus.includes(orc.id)));
 });
 
-test('a Flame Golem gains 20 percent of the strongest adjacent unit’s stats, rounded up',()=>{
+test('a Flame Golem gains 10 percent of the strongest adjacent unit’s stats, rounded up',()=>{
   const {run,roster:[golem,guard,bear,wolf],roll}=sampleSpin(['flameGolem','guard','werebear','werewolf'],[],
     (near,[source,highest,attacker,distant],_,result)=>{
       const slot=unit=>result.drawn.findIndex(entry=>entry?.id===unit.id);
@@ -454,20 +454,20 @@ test('a Flame Golem gains 20 percent of the strongest adjacent unit’s stats, r
   assert.equal(unitOffer(golem.kind).price,3);
   assert.equal(unitOffer(golem.kind).title,'熔岩傀儡');
   assert.deepEqual(roll.events.map(event=>event.focus),[[golem.id,guard.id]]);
-  assert.deepEqual(unitStats(golem),{attack:7,health:14});
+  assert.deepEqual(unitStats(golem),{attack:5,health:11});
   assert.equal(golem.startingArmor,0);
   assert.deepEqual(unitStats(guard),{attack:17,health:32,tag:'shield'});
   assert.equal(unitStats(bear).attack,30);
   assert.equal(unitStats(wolf).attack,93);
   assert.ok(startBattle(run));
-  assert.equal(run.battle.units.find(unit=>unit.id===golem.id).hp,42);
+  assert.equal(run.battle.units.find(unit=>unit.id===golem.id).hp,33);
 });
 
 test('adjacent Flame Golems cannot use each other as a source of stats',()=>{
   const {roster:[first,second,guard],roll}=sampleSpin(['flameGolem','flameGolem','guard'],[],
     (near,[first,second,guard])=>near(first,second)&&near(first,guard)&&!near(second,guard),
     ([,second])=>Object.assign(second,{gainedAttack:90,gainedHealth:90}));
-  assert.deepEqual(unitStats(first),{attack:4,health:10});
+  assert.deepEqual(unitStats(first),{attack:4,health:9});
   assert.deepEqual(unitStats(second),{attack:93,health:97});
   assert.deepEqual(roll.events.map(event=>event.focus),[[first.id,guard.id]]);
 });
@@ -481,7 +481,7 @@ test('a wheel change can recheck a Flame Golem without granting stats twice in t
   assert.equal(roll.events.filter(event=>event.buffed?.includes(golem.id)).length,1);
   assert.deepEqual(roll.events[0].focus,[golem.id,guard.id]);
   assert.ok(roll.events.some(event=>event.focus.includes(king.id)));
-  assert.deepEqual(unitStats(golem),{attack:4,health:10});
+  assert.deepEqual(unitStats(golem),{attack:4,health:9});
 });
 
 test('paid spins cost 1, 1, 2, 2, 3, 3 with no counter change on refresh or rejection',()=>{
@@ -999,15 +999,15 @@ test('a necromancer earns increasing stats and two gold per sacrifice, including
   assert.equal(loaded.battle.units.find(unit=>unit.id===king.id).necromancerSacrifices,8);
 });
 
-test('a warden and the removal marker cannot create a greatsword skeleton copy',()=>{
-  const {run,roster:[warden,skeleton],roll}=sampleSpin(['soulWarden','greatswordSkeleton'],[],
-    (near,[warden,skeleton])=>near(warden,skeleton));
+test('a jelly and the removal marker cannot create a greatsword skeleton copy',()=>{
+  const {run,roster:[jelly,skeleton],roll}=sampleSpin(['starJelly','greatswordSkeleton'],[],
+    (near,[jelly,skeleton])=>near(jelly,skeleton));
   assert.deepEqual(roll.events,[]);
-  assert.deepEqual(run.roster,[warden,skeleton]);
+  assert.deepEqual(run.roster,[jelly,skeleton]);
   run.results=['胜利','胜利'];
   addTag(run.tagInventory,'remove');
   assert.ok(applyMagicTag(run,skeleton.id,'remove').ok);
-  assert.deepEqual(run.roster,[warden]);
+  assert.deepEqual(run.roster,[jelly]);
 });
 
 test('templar holds three charges then absorbs adjacent human stats on the fourth activation',()=>{
@@ -1024,37 +1024,37 @@ test('templar holds three charges then absorbs adjacent human stats on the fourt
   assert.deepEqual([knight.gainedAttack,knight.gainedHealth],[6,18]);
 });
 
-test('a warden summons from an armored skeleton once even when those recruits requeue the warden',()=>{
-  const {run,roster,roll}=sampleSpin(['soulWarden','armoredSkeleton','werebear'],[],(near,[warden,armor])=>near(warden,armor));
-  const [warden,armor]=roster;
+test('a jelly summons from an armored skeleton once even when those recruits requeue the jelly',()=>{
+  const {run,roster,roll}=sampleSpin(['starJelly','armoredSkeleton','werebear'],[],(near,[jelly,armor])=>near(jelly,armor));
+  const [jelly,armor]=roster;
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,3);
   assert.equal(tagCount(run.tagInventory),0);
   assert.ok(run.roster.includes(armor));
-  assert.ok(roll.settled.some(slot=>slot?.id===warden.id));
+  assert.ok(roll.settled.some(slot=>slot?.id===jelly.id));
   assert.ok(roll.settled.some(slot=>slot?.id===armor.id));
   assert.equal(roll.events.filter(event=>event.text.includes('触发死亡效果')).length,1);
 });
 
-test('the warden can trigger a Tauren to recruit an Orc even when the wheel is full',()=>{
-  const team=['soulWarden','tauren',...Array(14).fill('guard')];
-  const {run,roster,roll}=sampleSpin(team,[],(near,[warden,tauren])=>near(warden,tauren));
+test('the jelly can trigger a Tauren to recruit an Orc even when the wheel is full',()=>{
+  const team=['starJelly','tauren',...Array(14).fill('guard')];
+  const {run,roster,roll}=sampleSpin(team,[],(near,[jelly,tauren])=>near(jelly,tauren));
   const tauren=roster[1],recruit=run.roster.at(-1);
   assert.equal(run.roster.length,team.length+1);
   assert.ok(run.roster.includes(tauren));
   assert.ok(hasRace(recruit.kind,'orc'));
   assert.notEqual(recruit.id,tauren.id);
   assert.ok(roll.settled.every(slot=>slot?.id!==recruit.id));
-  assert.match(roll.events[0].text,/引魂人.*牛头人.*入队/);
+  assert.match(roll.events[0].text,/星灯水母.*牛头人.*入队/);
 });
 
-test('the warden activates the team tag without destroying its wearer',()=>{
-  const {run,roster}=sampleSpin(['soulWarden','greatswordSkeleton','guard'],[],
-    (near,[warden,skeleton])=>near(warden,skeleton),
+test('the jelly activates the team tag without destroying its wearer',()=>{
+  const {run,roster}=sampleSpin(['starJelly','greatswordSkeleton','guard'],[],
+    (near,[jelly,skeleton])=>near(jelly,skeleton),
     ([,skeleton])=>Object.assign(skeleton,{tag:'team',gainedHealth:12}));
-  const [warden,skeleton,guard]=roster;
+  const [jelly,skeleton,guard]=roster;
   assert.deepEqual(run.roster,roster);
   assert.deepEqual(run.pendingRecruits,[]);
-  assert.deepEqual([warden.gainedAttack,warden.gainedHealth],[1,1]);
+  assert.deepEqual([jelly.gainedAttack,jelly.gainedHealth],[1,1]);
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[1,1]);
   assert.equal(skeleton.gainedHealth,12);
 });
@@ -1442,9 +1442,9 @@ test('unit descriptions use at most four lines and distinguish spin and event tr
   }
   assert.match(unitEffectText('templar'),/^充能 3/);
   assert.match(unitEffectText('medic'),/^攻击时/);
-  assert.equal(unitEffectText('soulWarden'),'激活时，触发相邻单位的死亡效果。');
+  assert.equal(unitEffectText('starJelly'),'激活时，触发相邻单位的死亡效果。');
   for(const kind of ['king','felKnight'])assert.doesNotMatch(unitEffectText(kind),/触发.*死亡效果/);
-  assert.equal(unitEffectText('flameGolem'),'激活时，获得相邻最强友方 20% 的攻血。');
+  assert.equal(unitEffectText('flameGolem'),'激活时，获得相邻最强友方 10% 的攻血。');
 });
 
 test('summoning circle places a boosted human who can trigger links in the same roll',()=>{

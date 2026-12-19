@@ -1,3 +1,4 @@
+import type {StoredSoul} from './model.ts';
 import {dirgeAttack} from '../summons.ts';
 import {scaledHealth,statGain} from '../health.ts';
 import {
@@ -379,7 +380,7 @@ type Spin = EvolutionWheel & {
   examined:Set<string>;
   joined:Set<string>;
   granted:Set<string>;
-  wardenTriggers:Set<string>;
+  jellyTriggers:Set<string>;
   cornerActivations:Set<string>;
 };
 const name=(unit:UnitInstance)=>unitNames(unit).label;
@@ -413,8 +414,10 @@ function writeSpinSlot(spin:Spin,index:number,slot:ShopSlot){
   queueSpinLinks(spin,index);
 }
 
-function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0,position?:number){
-  const unit=recruitForShop(spin.run,kind,attack,health);
+function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0,position?:number,soul?:StoredSoul){
+  const unit=recruit(spin.run,kind,attack,health,soul?.personalName);
+  if(soul)Object.assign(unit,structuredClone(soul),{id:unit.id});
+  grantRecruitRewards(spin.run,unit);
   spin.units.set(unit.id,unit);
   const open=position??randomOpenSlot(spin.board,spin.random,shopReservations(spin.run));
   if(open!==undefined){
@@ -629,6 +632,13 @@ function triggerShopDeath(spin:Spin,source:UnitInstance){
       descriptions.push('恶魔契约强度 +'+amount);
     },
   });
+  if(source.kind==='soulWarden'&&source.lamp?.length){
+    const returned=source.lamp.map(soul=>addSpinUnit(spin,soul.kind,0,0,undefined,soul));
+    // A nested warden may release its lamp, but cannot swallow its summoner in this spin.
+    for(const unit of returned)if(unit.kind==='soulWarden')spin.granted.add('soulWarden:'+unit.id);
+    descriptions.push('灯中召唤 '+returned.map(name).join('、'));
+    buffed.push(...returned.map(unit=>unit.id));
+  }
   if(descriptions.length)return {buffed,text:descriptions.join(' · ')};
 }
 
@@ -639,14 +649,14 @@ function resolveShopDeath(spin:Spin,source:UnitInstance,position?:number){
   return {buffed:[...first.buffed,...repeat.buffed],text:first.text+' · 角落 · '+repeat.text};
 }
 
-function resolveWarden(spin:Spin,source:UnitInstance,neighbors:UnitInstance[],prefix:string,extra:boolean){
+function resolveJelly(spin:Spin,source:UnitInstance,neighbors:UnitInstance[],prefix:string,extra:boolean){
   const focus=[source.id],buffed:string[]=[],effects:string[]=[];
   for(const target of neighbors){
     const key=source.id+':'+target.id;
-    if(!extra&&spin.wardenTriggers.has(key))continue;
+    if(!extra&&spin.jellyTriggers.has(key))continue;
     const death=resolveShopDeath(spin,target);
     if(!death)continue;
-    if(!extra)spin.wardenTriggers.add(key);
+    if(!extra)spin.jellyTriggers.add(key);
     focus.push(target.id);
     buffed.push(...death.buffed);
     effects.push(name(target)+' · '+death.text);
@@ -851,8 +861,24 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       announce(humans.length?'释放充能，永久 '+statGain(attack,health)+'。':'释放充能，周围没有人类。',humans,humans.length?[source]:[]);
       break;
     }
-    case 'soulWarden':
-      resolveWarden(spin,source,neighbors,prefix,extra);
+    case 'soulWarden':{
+      const room=3-(source.lamp?.length??0);
+      const victims=neighbors.filter(other=>other.id!==source.id&&hasRace(other.kind,'undead')).slice(0,room);
+      if(!victims.length||!takeLinkActivation(spin,source,source.kind,extra))break;
+      for(const victim of victims){
+        const slot=board.findIndex(piece=>piece?.id===victim.id);
+        const {id,lockedSlot,...soul}=victim;
+        if(soul.tag==='lock')delete soul.tag;
+        (source.lamp??=[]).push(structuredClone(soul));
+        detachShopUnit(run,id);
+        spin.units.delete(id);
+        writeSpinSlot(spin,slot,null);
+      }
+      announce('将 '+victims.map(name).join('、')+' 存入灯中。',victims);
+      break;
+    }
+    case 'starJelly':
+      resolveJelly(spin,source,neighbors,prefix,extra);
       break;
     case 'soldier':
       buff({health:1},onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit)),'同盘友方人类永久 +'+scaledHealth(1)+' 生命。');
@@ -961,7 +987,7 @@ export function resolveSpin(run:Run){
   const spin:Spin={
     run,board,units:new Map(run.roster.map(unit=>[unit.id,unit])),random:{rng:(seed^0x92dbf76b)>>>0},events:[],
     pending:new Set(board.keys()),examined:new Set(),joined:new Set(),
-    granted:new Set(),wardenTriggers:new Set(),evolved:new Set(),cornerActivations:new Set(),
+    granted:new Set(),jellyTriggers:new Set(),evolved:new Set(),cornerActivations:new Set(),
   };
   if(waiting.length){
     const visible=waiting.filter(unit=>Object.hasOwn(drawn.stats,unit.id)).map(unit=>unit.id);

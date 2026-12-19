@@ -32,7 +32,7 @@ export const GREATSWORD_COPY_GAIN=8;
 export const WEREWOLF_RECRUIT_GAIN=2;
 export const WEREWOLF_RECRUIT_GOLD=1;
 export const WEREBEAR_PURCHASE_MAX_GRADE=2;
-export const FLAME_GOLEM_STAT_PERCENT=20;
+export const FLAME_GOLEM_STAT_PERCENT=10;
 export const DEMON_PACT_INITIAL_STRENGTH=1;
 export const DEMON_PACT_GAIN=2;
 export const DEMON_ARCHER_SPELL_ATTACK=2;
@@ -53,7 +53,8 @@ export const units = {
   medic: { name:'牧师', race:'human', hp:8, atk:1, text:'攻击时，为所有友方恢复等于自身攻击力 10% 的生命（向上取整）。' },
   luteMinstrel: { name:'吟游诗人', race:'human', hp:7, atk:2, text:'友方充能单位会激活两次。' },
   violetWitch: { name:'恶魔公主', race:'demon', hp:9, atk:4, text:'法术会释放两次。' },
-  soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
+  starJelly: { name:'星灯水母', race:[], hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
+  soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:'激活时，将相邻最多 3 名其他亡灵存入灯中。死亡时，召唤灯中的亡灵。' },
   dirgeBanshee: { name:'丧歌女妖', race:'undead', hp:7, atk:3, text:({dirgeSummons})=>
     `每当你召唤一个亡灵，使其获得 +${dirgeGain(dirgeSummons)} 攻击力，并永久提升此效果。` },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:({necromancerSacrifices,inBattle})=>{
@@ -174,6 +175,7 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   luteMinstrel:{price:4,grade:3},
   violetWitch:{price:6,grade:4},
   dirgeBanshee:{price:4,grade:3},
+  starJelly:{price:3,grade:3},
   soulWarden:{price:3,grade:3},
   king:{price:5,grade:3},
   page:{price:1,grade:1},

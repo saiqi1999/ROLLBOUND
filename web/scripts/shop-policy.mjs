@@ -13,10 +13,10 @@ const priorities={
   human:{luteMinstrel:83,guard:92,soldier:74,lancer:86,archer:84,swordsman:84,axeman:104,wizard:129,templar:101,medic:64},
   orc:{orc:83,armoredOrc:103,orcRider:48,werewolf:117,werebear:83,tauren:56,eliteOrc:150,warlock:42,
     felSquire:79,felGuard:51,felKnight:30},
-  undead:{soulWarden:100,dirgeBanshee:115,page:63,bone:83,armoredSkeleton:86,greatswordSkeleton:119,king:145,felSquire:105,felGuard:91,felKnight:103},
+  undead:{soulWarden:95,starJelly:100,dirgeBanshee:115,page:63,bone:83,armoredSkeleton:86,greatswordSkeleton:119,king:145,felSquire:105,felGuard:91,felKnight:103},
   demon:{violetWitch:115,demonImp:113,hellbat:98,hellhound:97,demonArcher:63,tridentGuard:110,hellSlime:43,
     hammerPunisher:45,succubusReaper:83,flailBearer:128,twinbladeLord:146,flameGolem:100,bloodMouth:112},
-  neutral:{slime:80,bat:98},
+  neutral:{starJelly:100,slime:80,bat:98},
 };
 export const factions=Object.keys(races);
 export function priorityGroups(kind){
@@ -34,8 +34,8 @@ export function estimatePriority({atk,hp},price,grade){
 export const basePriority=(kind,race)=>priorities[race]?.[kind]??
   estimatePriority(units[kind],unitOffer(kind).price,unitGrade(kind));
 const preferred=[5,6,9,10,1,2,4,7,8,11,13,14,0,3,12,15];
-const centers=new Set(['king','felKnight','wizard','spellblade','templar','soulWarden','eliteOrc','warlock','flailBearer','succubusReaper','flameGolem','evilEye']);
-const death=new Set(['tauren','armoredSkeleton','felSquire','felGuard','hammerPunisher']);
+const centers=new Set(['king','felKnight','wizard','spellblade','templar','starJelly','eliteOrc','warlock','flailBearer','succubusReaper','flameGolem','evilEye']);
+const death=new Set(['soulWarden','tauren','armoredSkeleton','felSquire','felGuard','hammerPunisher']);
 const power=({attack,health})=>Math.sqrt(attack*health);
 
 function inspect(run,enemy,race){
@@ -77,8 +77,8 @@ function unitValue(kind,c,{race,style,neutrals,probe,priority}){
     }
     // Limited splash cards for the open strategy. Do not pivot out of the assigned race.
     if(kind==='demonImp'&&stage<=2&&copies<2)return 94;
-    if(kind==='soulWarden'&&race==='undead'&&copies<2)return 124;
-    if(kind==='soulWarden'&&(k.felSquire||k.felGuard||k.hammerPunisher)&&!copies)return 89;
+    if(kind==='starJelly'&&race==='undead'&&copies<2)return 124;
+    if(kind==='starJelly'&&(k.felSquire||k.felGuard||k.hammerPunisher)&&!copies)return 89;
     if(kind==='wizard'&&race==='demon'&&!copies)return 114;
     if(kind==='flameGolem'&&n<16&&copies<2)return 101;
     if(kind==='hellhound'&&race==='human'&&n<11&&k.wizard&&!copies)return 107;
@@ -93,7 +93,7 @@ function unitValue(kind,c,{race,style,neutrals,probe,priority}){
   if(kind==='axeman'&&stage>=2&&copies<2)v=116;
   if(kind==='felSquire'&&race==='undead')v=126;
   if(kind==='page'&&!k.king&&n>=3)v=45;
-  if(kind==='armoredSkeleton'&&k.soulWarden&&!k.king&&n>=9)v=35;
+  if(kind==='armoredSkeleton'&&k.starJelly&&!k.king&&n>=9)v=35;
   if(kind==='swordsman'&&affinity>=5)v=affinity>=8?135:103;
   if(kind==='orc'&&stage>=3)v=102;
   if(kind==='armoredOrc'&&stage>=4&&!k.eliteOrc)v=55;
@@ -121,7 +121,7 @@ function unitValue(kind,c,{race,style,neutrals,probe,priority}){
   if(kind==='wizard'&&copies>=4)v=46;
   if(kind==='flailBearer'&&copies>=2)v=43;
   if(kind==='bloodMouth'&&copies>=2)v=43;
-  if(kind==='soulWarden'&&!k.armoredSkeleton&&!k.felSquire&&!k.hammerPunisher)v=copies?48:74;
+  if(kind==='starJelly'&&!k.armoredSkeleton&&!k.felSquire&&!k.hammerPunisher)v=copies?48:74;
   if(kind==='lancer'&&n>=11)v=32;
   if(k.werebear&&unitGrade(kind)<=2)v+=7;
   if(early&&danger&&n<6)v+=9;
@@ -173,7 +173,7 @@ function tagValue(tag,u,c,plan,free){
     case 'corner':return centers.has(kind)||['armoredOrc','bloodMouth','hellhound','swordsman'].includes(kind)?76+add:0;
     case 'center':return centers.has(kind)?103+add:0;
     case 'lock':return centers.has(kind)&&preferred.slice(0,4).includes(c.positions.get(u.id))?69+add:0;
-    case 'team':return unitStats(u).health>=20&&(k.soulWarden||k.king||stage>=5)?(k.soulWarden?102:66)+relative*29+add:0;
+    case 'team':return unitStats(u).health>=20&&(k.starJelly||k.king||stage>=5)?(k.starJelly?102:66)+relative*29+add:0;
     case 'poisonBurst':return stage>=3&&relative<.4&&danger?82-relative*24+add:0;
     case 'clone':case 'lifesteal':case 'shield':case 'double':case 'triple':
       return (stage>=2||free)&&relative>.55?33+relative*43+(danger?12:0)+(tag==='clone'?8:0)+add:0;
@@ -188,7 +188,7 @@ function spinValue(run,c){
   const casts=run.spells.length>0;
   const engine=k.wizard||k.spellblade||k.flailBearer||k.bloodMouth||k.flameGolem||k.hellhound&&n<15||
     k.armoredOrc||k.eliteOrc&&k.warlock||k.king&&affinity>k.king||k.felKnight&&affinity>1||
-    k.swordsman&&affinity>=10||k.soulWarden&&run.roster.some(u=>death.has(u.kind)||u.tag==='team');
+    k.swordsman&&affinity>=10||k.starJelly&&run.roster.some(u=>death.has(u.kind)||u.tag==='team');
   const minor=unscored.some(kind=>k[kind])||k.archer||k.soldier||k.lancer&&n<16||run.pendingRecruits.some(u=>!u.atRoundEnd);
   if(!casts&&!engine&&!minor)return 0;
   if(!casts&&!engine&&(price>2||price>1&&stage>=2))return 0;

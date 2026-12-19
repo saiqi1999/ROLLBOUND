@@ -84,19 +84,19 @@ export function bindShopHand(
     const tray=face.closest('.hand-tray')!.getBoundingClientRect();
     const cardTop=landscape?Math.max(card.top,tray.top):card.top;
     const roomAbove=Math.floor(cardTop-gap-margin);
-    if(landscape&&roomAbove<1){hidePreview();return false;}
 
     preview.style.maxHeight='';
     preview.removeAttribute('data-compact');
     preview.hidden=false;
-    if(landscape){
-      preview.toggleAttribute('data-compact',preview.offsetHeight>roomAbove);
-      preview.style.maxHeight=roomAbove+'px';
+    const beside=Math.max(card.left,width-card.right)>=preview.offsetWidth+gap+margin;
+    if(preview.offsetHeight>height-2*margin||(!beside&&preview.offsetHeight>roomAbove)){
+      preview.setAttribute('data-compact','');
     }
+    preview.style.maxHeight=(height-2*margin)+'px';
     const {width:w,height:h}=preview.getBoundingClientRect();
     let left=(card.left+card.right-w)/2;
     let top=cardTop-h-gap;
-    if(!landscape&&top<margin){
+    if(top<margin){
       top=(card.top+card.bottom-h)/2;
       if(card.right+gap+w<=width-margin)left=card.right+gap;
       else if(card.left-gap-w>=margin)left=card.left-gap-w;

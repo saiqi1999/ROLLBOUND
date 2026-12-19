@@ -44,6 +44,7 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
     delete unit.spellbladeActivations;
     delete unit.charge;
     delete unit.dirgeSummons;
+    delete unit.lamp;
     run.shop.board[slot]=unitSlot(unit);
     return {...result,mutated:true};
   }

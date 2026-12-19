@@ -261,6 +261,7 @@ function unitDetails(button:HTMLButtonElement,kind:Kind){
       spellCasts:run.spellCasts,necromancerSacrifices:unit?.necromancerSacrifices,dirgeSummons:unit?.dirgeSummons,spellbladeActivations:unit?.spellbladeActivations,
       fleshImpTagCopied:unit?.fleshImpTagCopyStage===run.stage,
     })+
+    (kind==='soulWarden'&&unit?'<p>灯中 '+(unit.lamp?.length??0)+'/3　'+(unit.lamp??[]).map(s=>unitNames(s).label).join('、')+'</p>':'')+
     (chargeLimit(kind)?'<p>当前充能 '+(unit?.charge??0)+'/'+chargeLimit(kind)+'，充满后的下一次激活释放并归零。</p>':'')+
     (unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
     (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};

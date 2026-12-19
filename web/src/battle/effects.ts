@@ -1,3 +1,4 @@
+import type {StoredSoul} from '../shop/model.ts';
 import {dirgeAttack} from '../summons.ts';
 import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
@@ -36,14 +37,21 @@ export function createEffects(battle:Battle,record:RecordMoment){
     });
   }
 
-  function spawnSummonedUnits(source:Unit,kind:Kind,quantity:number){
+  function spawnSummonedUnits(source:Unit,kind:Kind,quantity:number,soul?:StoredSoul){
     const summoned:Unit[]=[];
     const occupied=new Set(battle.units.filter(unit=>unit.side===source.side).map(unit=>unit.personalName??''));
     for(let count=0;count<quantity;count++){
       const id=source.side+'-'+battle.units.length+'-temporary';
-      const unit=makeUnit(id,kind,source.side,0,0,source.healthScale);
+      const unit=makeUnit(id,kind,source.side,soul?.gainedAttack,soul?.gainedHealth,source.healthScale);
+      if(soul){
+        unit.shield=soul.startingArmor;
+        unit.tag=soul.tag;
+        unit.lamp=soul.lamp;
+        unit.dirgeSummons=soul.dirgeSummons;
+        unit.necromancerSacrifices=soul.necromancerSacrifices;
+      }
       unit.temporary=true;
-      unit.personalName=allocateUnitName(id,kind,occupied);
+      unit.personalName=soul?.personalName??allocateUnitName(id,kind,occupied);
       occupied.add(unit.personalName);
       battle.units.push(unit);
       deployUnit(battle,unit);
@@ -94,6 +102,9 @@ export function createEffects(battle:Battle,record:RecordMoment){
       const archers=battle.units.filter(other=>other.side===unit.side&&other.kind==='bone'&&deployed(other));
       for(const archer of archers)grantBattleStats(archer,BONE_ATTACK_GAIN,0);
       buff('阵亡',unit,archers,'使在场友方骷髅弓箭手各自获得 +'+BONE_ATTACK_GAIN+' 攻击。','+'+BONE_ATTACK_GAIN+' 攻','empower');
+    }
+    if(unit.kind==='soulWarden'){
+      for(const soul of unit.lamp??[])spawnSummonedUnits(unit,soul.kind,1,soul);
     }
     for(const {kind,count} of summons)spawnSummonedUnits(unit,kind,count);
   }

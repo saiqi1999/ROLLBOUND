@@ -42,6 +42,7 @@ export function createBattle(plan:BattlePlan):Battle{
     unit.shield=startingArmor;
     if(personalName)unit.personalName=personalName;
     if(necromancerSacrifices)unit.necromancerSacrifices=necromancerSacrifices;
+    if(ally.lamp)unit.lamp=structuredClone(ally.lamp);
     if(ally.dirgeSummons)unit.dirgeSummons=ally.dirgeSummons;
     if(spellbladeActivations)unit.spellbladeActivations=spellbladeActivations;
     if(tag)unit.tag=tag;
@@ -51,9 +52,11 @@ export function createBattle(plan:BattlePlan):Battle{
   const mirror=Array.isArray(opposition)?undefined:opposition;
   const enemies=Array.isArray(opposition)?
     opposition.map(({kind,attack,health},index)=>makeUnit('1-'+index,kind,1,attack,health,healthScale)):
-    [...opposition.starters,...opposition.reserves].map(({kind,atk,hp,armor,tag},index)=>{
+    [...opposition.starters,...opposition.reserves].map(({kind,atk,hp,armor,tag,lamp,dirgeSummons},index)=>{
       const unit=makeUnit('1-'+index,kind,1,atk-units[kind].atk,hp-units[kind].hp,healthScale);
       unit.shield=armor;
+      if(lamp)unit.lamp=structuredClone(lamp);
+      if(dirgeSummons)unit.dirgeSummons=dirgeSummons;
       const equippedTag=normalizeAppliedTag(tag);
       if(equippedTag)unit.tag=equippedTag;
       return unit;

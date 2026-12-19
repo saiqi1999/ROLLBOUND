@@ -4,8 +4,10 @@ import type {AppliedTag} from '../magic-tags.ts';
 export type UnitInstance = {
   id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;
   necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopyStage?:number;
-  charge?:number;dirgeSummons?:number;lockedSlot?:number;
+  lamp?:StoredSoul[];charge?:number;dirgeSummons?:number;lockedSlot?:number;
 };
+// Stored units have no live identity or claim on a locked wheel slot.
+export type StoredSoul=Omit<UnitInstance,'id'|'lockedSlot'>;
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
 export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});
 export type OpeningSpell = SpellInstance&{kind:'fireball'};
