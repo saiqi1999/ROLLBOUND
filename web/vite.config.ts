@@ -4,6 +4,7 @@ export default defineConfig({
   build:{
     chunkSizeWarningLimit:1500,
     rollupOptions:{
+      input:['index.html','expedition.html','camp.html'],
       output:{
         manualChunks(id){
           if(id.endsWith('/.generated/arena-sprites.ts'))return 'arena-sprites';

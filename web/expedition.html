@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>远征布景台 · ROLLBOUND</title><link rel="icon" href="./src/view/pixel/finish-flag.png"></head>
+<body>
+<header><div class="brand"><img src="./src/view/pixel/finish-flag.png" alt=""><div><small>ROLLBOUND</small><h1>远征布景台</h1></div></div>
+<div class="actions"><span id="saved">仅保存到本机</span><button id="undo">撤销</button><button id="import">导入</button><button class="gold" id="share">复制九场方案</button></div></header>
+<main>
+<nav id="route" aria-label="选择场次"></nav>
+<div class="layout">
+<section class="workspace">
+<div class="toolbar"><div id="switch"><button id="battle">战斗</button><button id="shop">商店</button></div><b id="name"></b><button id="full">放大</button></div>
+<div id="stage">
+<canvas id="land" width="960" height="504"></canvas>
+<iframe hidden id="ui" title="商店布景预览" tabindex="-1" src="./camp.html"></iframe>
+<div id="objects"></div><button id="exit">退出放大</button>
+</div>
+<div class="transport"><button id="play">暂停</button><button id="rush">冲锋预览</button><input aria-label="镜头位置" id="scrub" type="range" min="-100" max="100" value="0"><button id="fold" hidden>展开手牌</button><button id="toggle">隐藏棋子</button></div>
+<div class="catalog"><div class="head"><h2 id="catalogTitle"></h2><button id="credits">素材出处 ↗</button></div><div id="tabs"></div><p id="tip"></p><div id="gallery"></div></div>
+</section>
+<aside><div class="head"><h2 id="inspector"></h2><button id="reset">重置本场</button></div><div id="panel"></div></aside>
+</div>
+</main>
+<dialog><div class="head"><h2 id="dialogTitle"></h2><button id="close">关闭</button></div><div id="content"></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="./atelier/editor.js"></script></body></html>
