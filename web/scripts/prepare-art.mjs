@@ -21,7 +21,8 @@ const names={
   succubusReaper:'Demoness_A',flailBearer:'Demoness_B',twinbladeLord:'Demon_E',bloodMouth:'Blood Monster_B',
   tauren:'Minotaur',cursedSkull:'Ghostfire',evilEye:'Eyeball Monster',fleshImp:'Blood Monster_A',
 };
-const customUnits={spellblade:'tideguard'};
+const pending={luteMinstrel:'luteMinstrel',violetWitch:'violetWitch',dirgeBanshee:'dirgeBanshee',soulWarden:'soulWarden'};
+const customUnits={spellblade:'tideguard',...pending};
 const felUnits=new Set(['warlock','felSquire','felGuard','felKnight']);
 const warlockRobe=new Map([
   [0x321717,0x2f193c],[0x52122f,0x492060],[0x6e1d33,0x662984],
@@ -116,7 +117,7 @@ function headRow(sheet,frameWidth){
 for(const [order,[id,name]] of Object.entries({...names,...customUnits}).entries()){
   manifest[id]={};
   const custom=Object.hasOwn(customUnits,id);
-  const source=custom?path.join(customRoot,name):path.join(root,name,id==='bloodMouth'?name:name+' with shadows');
+  const source=custom?path.join(customRoot,Object.hasOwn(pending,id)?'../pending-units':'.',name):path.join(root,name,id==='bloodMouth'?name:name+' with shadows');
   if(custom){
     for(const suffix of ['.png','-portrait.png']){
       await copyFile(path.join(source,name+suffix),path.join(dest,id+suffix));

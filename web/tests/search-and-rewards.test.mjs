@@ -51,10 +51,10 @@ test('the bomb removes a frozen snapshot of the eight neighbors and center, pres
 
 test('corner bombs include diagonals without wrapping across rows',()=>{
   const run=newRun(11);
-  const target=put(run,3,'guard');
+  const target=put(run,3,'templar');
   for(const slot of [2,4,6,7])put(run,slot,'guard');
   run.tagInventory.midasBomb=1;
-  assert.equal(applyMagicTag(run,target.id,'midasBomb').goldGained,4);
+  assert.equal(applyMagicTag(run,target.id,'midasBomb').goldGained,7);
   assert.equal(run.roster[0].id,run.shop.board[4].id);
 });
 

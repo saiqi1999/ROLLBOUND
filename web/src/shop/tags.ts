@@ -42,6 +42,8 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
     delete unit.lockedSlot;
     delete unit.necromancerSacrifices;
     delete unit.spellbladeActivations;
+    delete unit.charge;
+    delete unit.dirgeSummons;
     run.shop.board[slot]=unitSlot(unit);
     return {...result,mutated:true};
   }
@@ -73,7 +75,7 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   if(grow)resolveShopEvolutions(run);
   if(tag==='midasBomb')result.removedCount=victims.length;
   if(tag==='midas'||tag==='midasBomb'){
-    result.goldGained=tag==='midas'?MIDAS_GOLD_GAIN:victims.length;
+    result.goldGained=tag==='midas'?MIDAS_GOLD_GAIN:victims.reduce((sum,victim)=>sum+unitGrade(victim.kind),0);
     run.gold+=result.goldGained;
   }
   return result;

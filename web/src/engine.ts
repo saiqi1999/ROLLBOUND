@@ -14,7 +14,7 @@ export type {Battle,Moment,Outcome,Unit} from './battle/model.ts';
 export {currentAttack,maxHealth} from './battle/unit-state.ts';
 export {simulateBattleWindow} from './battle/resolve.ts';
 
-export const RUN_SAVE_VERSION=7;
+export const RUN_SAVE_VERSION=8;
 
 export type Run = {
   version:typeof RUN_SAVE_VERSION;seed:number;stage:number;gold:number;nextId:number;
@@ -87,6 +87,7 @@ function finishBattle(run:Run,battle:Battle,outcome:Outcome){
     if(!result)continue;
     unit.gainedAttack=result.bonus;
     unit.gainedHealth=result.healthBonus;
+    if(result.dirgeSummons)unit.dirgeSummons=result.dirgeSummons;
   }
   run.results.push(outcome);
   const rewards=roundRewards(run.stage);

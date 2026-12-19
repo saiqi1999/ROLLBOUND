@@ -1,3 +1,4 @@
+import {dirgeAttack} from '../summons.ts';
 import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
@@ -19,10 +20,12 @@ function applyDamage(target:Unit,damage:number){
   return {rawDamage,shieldLost,healthLost,lethal:target.hp<=0};
 }
 
-export function createEffects(battle:Battle,record:RecordMoment){
-  const humanAllies=(source:Unit)=>battle.units.filter(other=>
-    other.side===source.side&&hasRace(other.kind,'human')&&deployed(other));
+export function empowerSummon(battle:Battle,unit:Unit){
+  const gain=dirgeAttack(unit,battle.units.filter(other=>other.side===unit.side&&deployed(other)));
+  if(gain)grantBattleStats(unit,gain,0);
+}
 
+export function createEffects(battle:Battle,record:RecordMoment){
   function buff(
     phase:'阵亡'|'攻击',source:Unit,targets:Unit[],description:string,value:string,action?:'empower',
   ){
@@ -44,6 +47,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
       occupied.add(unit.personalName);
       battle.units.push(unit);
       deployUnit(battle,unit);
+      empowerSummon(battle,unit);
       summoned.push(unit);
     }
     record('召唤',label(source)+'召唤 '+summoned.map(unit=>unitNames(unit).label).join('、')+'。',summoned.map(unit=>unit.id),{source:source.id});
@@ -64,11 +68,11 @@ export function createEffects(battle:Battle,record:RecordMoment){
     const summons:{kind:Kind;count:number}[]=[];
     activateDeathEffects(unit,unscaledMaxHealth(unit),battle.runtime.effectRandom,{
       growAllies(amount,scope){
-        const allies=scope==='humans'?humanAllies(unit):battle.units.filter(other=>
+        const allies=battle.units.filter(other=>
           other.side===unit.side&&(scope==='roster'?other.hp>0:deployed(other)));
         for(const ally of allies)grantBattleStats(ally,amount,amount);
         const gain=statGain(amount,amount,unit.healthScale??1);
-        const description=scope==='humans'?'使其他在场友方人类':scope==='roster'?'使存活友方':'的团队标签使其他在场友方';
+        const description=scope==='roster'?'使存活友方':'的团队标签使其他在场友方';
         buff('阵亡',unit,allies,description+'本场 '+gain+'。',gain,'empower');
       },
       summon(kind,count){
@@ -112,6 +116,17 @@ export function createEffects(battle:Battle,record:RecordMoment){
 
   function attack(unit:Unit,targets:Unit[],followUp?:true){
     const attackId=unit.id+':'+battle.runtime.tick+(followUp?':follow-up':'');
+    if(unit.kind==='medic'&&targets.some(deployed)){
+      const amount=Math.ceil(currentAttack(unit)/10);
+      const healed:Unit[]=[];
+      for(const ally of battle.units){
+        if(ally.side!==unit.side||!deployed(ally)||ally.hp>=maxHealth(ally))continue;
+        ally.hp=Math.min(maxHealth(ally),ally.hp+amount);
+        healed.push(ally);
+      }
+      if(healed.length)record('攻击',label(unit)+'为 '+healed.length+' 名友方各恢复至多 '+amount+' 点生命。',
+        healed.map(ally=>ally.id),{source:unit.id,value:'治疗',valueTargets:healed.map(ally=>ally.id)});
+    }
     if(unit.tag==='poisonBurst'){
       const target=targets.find(deployed);
       if(!target)return;

@@ -1,11 +1,10 @@
-import {COMBAT,type Battle,type Moment,type Unit} from '../battle/model.ts';
-import {maxHealth} from '../battle/unit-state.ts';
+import type {Battle,Moment,Unit} from '../battle/model.ts';
 import {unitRaces,type Kind} from '../data.ts';
 import type {PlaybackFrame} from '../playback.ts';
 import {attackContactMs} from '../battle/attack-presentation.ts';
 import type {EffectSound} from './effect-slices.ts';
 
-type Cue={pan?:number;sound:EffectSound;gain:number;delayMs?:number;repeatKey?:string};
+type Cue={sound:EffectSound;gain:number;delayMs?:number;repeatKey?:string};
 
 const materialSounds={
   flesh:{death:'deathFlesh'},
@@ -24,19 +23,17 @@ const unitMaterials:Record<Kind,Material>={
   felSquire:'armor',felGuard:'armor',felKnight:'armor',hellbat:'flesh',hellhound:'flesh',
   demonArcher:'flesh',demonImp:'flesh',tridentGuard:'flesh',hammerPunisher:'armor',hellSlime:'gel',
   succubusReaper:'flesh',flailBearer:'flesh',twinbladeLord:'flesh',bloodMouth:'flesh',flameGolem:'stone',
-  cursedSkull:'bone',evilEye:'flesh',fleshImp:'flesh',spellblade:'armor',
+  luteMinstrel:'flesh',violetWitch:'flesh',dirgeBanshee:'bone',soulWarden:'bone',cursedSkull:'bone',evilEye:'flesh',fleshImp:'flesh',spellblade:'armor',
 };
 
 const releases:Partial<Record<Kind,EffectSound>>={
   archer:'attackBow',bone:'attackBow',demonArcher:'attackBow',
-  wizard:'attackCast',medic:'attackCast',king:'attackCast',warlock:'attackCast',
+  luteMinstrel:'attackCast',violetWitch:'attackCast',dirgeBanshee:'attackCast',soulWarden:'attackCast',wizard:'attackCast',medic:'attackCast',king:'attackCast',warlock:'attackCast',
 };
 
 type Contact={
-  pan?:number;
   moment:Moment;
   target:string;
-  sound:EffectSound;
   score:number;
   loss:number;
   gain:number;
@@ -67,7 +64,7 @@ function compareContacts(a:Contact,b:Contact){
 }
 
 function impact(contact:Contact,delayMs:number,gain=1):Cue{
-  return {pan:contact.pan,sound:contact.sound,gain:contact.gain*gain,delayMs,repeatKey:contact.target+':'+contact.sound};
+  return {sound:'shieldContact',gain:contact.gain*gain,delayMs,repeatKey:contact.target+':shieldContact'};
 }
 
 function contactDelay(moment:Moment|undefined,units:Map<string,Unit>){
@@ -86,7 +83,7 @@ export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:num
   let firstAttack:Moment|undefined,shieldBreak:Moment|undefined,summon=0;
 
   for(const moment of frame.moments){
-    const {target,source,phase,action,healthLost=0,shieldLost=0,shieldGain=0}=moment;
+    const {target,source,phase,action,shieldLost=0,shieldGain=0}=moment;
     if(action==='attack'&&source)attacks.set(source,moment);
     if(target&&(action==='attack'||moment.spell==='fireball'))lastContact.set(target,moment);
     if((action==='attack'&&source)||(moment.spell==='fireball'&&target))firstAttack??=moment;
@@ -103,36 +100,20 @@ export function battleSoundCues(before:Battle,frame:PlaybackFrame,voiceLimit:num
       if(shattered)shieldBreak??=moment;
     }
     if(source&&shieldGain>0)shields.set(source,(shields.get(source)??0)+shieldGain);
-    if(!target||(healthLost===0&&(shieldLost===0||shattered)))continue;
-
-    const victim=units.get(target);
-    const fraction=Math.min(1,healthLost>0?
-      healthLost/Math.max(1,victim?maxHealth(victim):healthLost):
-      shieldLost/Math.max(1,shield));
-    const contact:Contact={
-      moment,target,sound:healthLost>0?'hit':'shieldContact',
-      score:Number(healthLost>0)+fraction,loss:healthLost+shieldLost,gain:.85+.25*fraction,
-    };
-    if(healthLost>0){
-      const point=frame.state.runtime?.actors[target]?.position??before.runtime?.actors[target]?.position;
-      if(point){
-        contact.pan=.72*(2*point.x/COMBAT.width-1);
-        contact.gain*=.72+.28*point.y/COMBAT.height;
-      }
-    }
+    if(!target||!shieldLost||shattered)continue;
+    const fraction=Math.min(1,shieldLost/Math.max(1,shield));
+    const contact:Contact={moment,target,score:fraction,loss:shieldLost,gain:.85+.25*fraction};
     const strike=moment.attackId??moment;
     const previous=contacts.get(strike);
     if(!previous||compareContacts(previous,contact)>0)contacts.set(strike,contact);
   }
 
   const [primary,...others]=[...contacts.values()].sort(compareContacts);
-  const secondary=primary&&(others.find(contact=>contact.sound!==primary.sound)??
-    others.filter(contact=>contact.target!==primary.target)
-      .sort((a,b)=>Math.abs((b.pan??0)-(primary.pan??0))-Math.abs((a.pan??0)-(primary.pan??0)))[0]);
+  const secondary=primary&&others.find(contact=>contact.target!==primary.target);
   const fallen=primary&&casualties.has(primary.target)?primary.target:casualties.values().next().value;
   const release=releaseSound(primary?.moment,units)??releaseSound(firstAttack,units);
 
-  // Leave room for the first hit and a casualty before layering extra movements.
+  // Only shield contacts produce impact sounds.
   const cues:Cue[]=[];
   if(shieldBreak)cues.push({sound:'shieldBreak',gain:1,delayMs:contactDelay(shieldBreak,units)});
   if(primary)cues.push(impact(primary,contactDelay(primary.moment,units),shieldBreak ? .78 : 1));

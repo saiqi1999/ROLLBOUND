@@ -1,9 +1,9 @@
-import {ARMORED_SKELETON_SPAWNS,FEL_SQUIRE_GAIN,TEMPLAR_DEATH_GAIN,orcKinds,type Kind} from './data.ts';
+import {ARMORED_SKELETON_SPAWNS,FEL_SQUIRE_GAIN,orcKinds,type Kind} from './data.ts';
 import {pick,type RandomState} from './battle/random.ts';
 import {teamTagGain,type AppliedTag} from './magic-tags.ts';
 
 type DeathEffectActions = {
-  growAllies(amount:number,scope:'field'|'humans'|'roster'):void;
+  growAllies(amount:number,scope:'field'|'roster'):void;
   summon(kind:Kind,count:number):void;
   rewardTag():void;
   strengthenPacts(amount:number):void;
@@ -11,7 +11,6 @@ type DeathEffectActions = {
 
 type UnitDeathEffect=(actions:DeathEffectActions,random:RandomState)=>void;
 const unitDeathEffects:Partial<Record<Kind,UnitDeathEffect>>={
-  templar:actions=>actions.growAllies(TEMPLAR_DEATH_GAIN,'humans'),
   armoredSkeleton:actions=>actions.summon('page',ARMORED_SKELETON_SPAWNS),
   tauren:(actions,random)=>actions.summon(pick(orcKinds,random),1),
   felSquire:actions=>actions.growAllies(FEL_SQUIRE_GAIN,'roster'),

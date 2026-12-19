@@ -1,8 +1,7 @@
 # Battle samples (CC0)
 
-Audition excerpts converted to 24 kHz mono. The common hit includes early reflections and a short room tail.
+Audition excerpts converted to 24 kHz mono.
 
-- 01C hit — [Impact: Smack Body](https://freesound.org/people/Sheyvan/sounds/540752/) by Sheyvan (0.005–0.208 s)
 - 08D deathHuman — [Grunts_Various Male.mp3](https://freesound.org/people/SnowFightStudios/sounds/643670/) by SnowFightStudios (3.187–3.786 s)
 - 09D deathOrc — [Monster Grunt 1](https://freesound.org/people/jackieAZ/sounds/262430/) by jackieAZ (0.087–0.544 s)
 - 10D deathUndead — [shade12.wav](https://opengameart.org/content/rpg-sound-pack) by artisticdude (0.071–1.052 s)

@@ -30,7 +30,6 @@ export const effectSlices={
   deathOrc:[[247539,10968]],
   deathDemon:[[258747,21864]],
   deathUndead:[[280851,23544]],
-  hit:[[304635,11591]],
 } as const;
 
 export type EffectSound=keyof typeof effectSlices;

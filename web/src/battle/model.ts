@@ -10,7 +10,7 @@ export type Unit = {
   id:string;kind:Kind;side:Side;hp:number;shield:number;bonus:number;healthBonus:number;field:boolean;
   battleAttackBonus?:number;battleHealthBonus?:number;healthScale?:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;
   necromancerSacrifices?:number;
-  spellbladeActivations?:number;
+  dirgeSummons?:number;spellbladeActivations?:number;
 };
 
 export type Actor = {
@@ -86,6 +86,8 @@ const pace=(speed:number,interval:number,windup:number,range=112)=>({speed,range
 const profiles:Record<Kind,ReturnType<typeof pace>>={
   guard:pace(54,10,2),
   archer:pace(60,9,3,ranged),
+  luteMinstrel:pace(53,11,3,ranged),violetWitch:pace(48,11,3,ranged),
+  dirgeBanshee:pace(64,11,3,ranged),soulWarden:pace(47,11,3,ranged),
   medic:pace(47,11,3,ranged),
   soldier:pace(64,9,2),
   swordsman:pace(72,8,2),

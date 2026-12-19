@@ -1,5 +1,5 @@
 import {playSound} from '../audio/mixer.ts';
-import {spells,units,type Kind} from '../data.ts';
+import {chargeLimit,spells,units,type Kind} from '../data.ts';
 import {scaledHealth} from '../health.ts';
 import {magicTags} from '../magic-tags.ts';
 import type {ShopEvent,ShopFrame,ShopSlot,ShopSpinResult,WheelStats} from '../shop/model.ts';
@@ -16,7 +16,7 @@ empowerSheet.src=import.meta.env.BASE_URL+'art/fx-empower.png';
 void empowerSheet.decode?.().catch(()=>{});
 
 const unitLabel=(kind:Kind,stats:WheelStats)=>units[kind].name+'，攻击 '+stats.attack+'，生命 '+scaledHealth(stats.health)+
-  (stats.tag?'，'+magicTags[stats.tag].name+'标签':'');
+  (stats.charge===undefined?'':'，充能 '+stats.charge+'/'+chargeLimit(kind))+(stats.tag?'，'+magicTags[stats.tag].name+'标签':'');
 
 const compactStat=new Intl.NumberFormat('en',{notation:'compact',maximumSignificantDigits:2});
 function displayStat(value:number){
@@ -40,6 +40,13 @@ function unitPortrait(kind:Kind,animate:boolean){
   return '<span class="wheel-portrait">'+art(kind,'',animate)+'</span>';
 }
 
+function hourglass(charge:number,limit:number){
+  const full=charge===limit;
+  return '<span class="wheel-charge'+(full?' full':'')+'"'+tooltip('充能 '+charge+'/'+limit+'。充满后的下一次激活释放，随后归零。')+'>'+
+    '<svg viewBox="0 0 10 14" aria-hidden="true"><path fill="currentColor" d="M0 0h10v2H9v2L6 7l3 3v2h1v2H0v-2h1v-2l3-3-3-3V2H0z"/>'+
+    '<path fill="#492d32" d="M2 2h6L5 6zM2 12h6L5 8z"/></svg>'+charge+'</span>';
+}
+
 function symbol(slot:ShopSlot,stats:ShopFrame['stats'],locked=false){
   if(!slot)return '<span class="cell empty" role="img" aria-label="'+(locked?'锁定预留格':'空格')+'"'+(locked?
     tooltip('锁定预留格。贴有锁定标签的棋子被抽到时会回到这里。'):'')+'>'+
@@ -48,7 +55,7 @@ function symbol(slot:ShopSlot,stats:ShopFrame['stats'],locked=false){
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
   const strength=slot.kind==='demonPact'?slot.strength:undefined;
   const content=slot.type==='unit'?unitPortrait(slot.kind,true)+
-    (values?.tag?tagBadge(values.tag):'')+statStrip(slot.kind,values!):spellArt(slot.kind)+
+    (values?.tag?tagBadge(values.tag):'')+(values?.charge!==undefined?hourglass(values.charge,chargeLimit(slot.kind)):'')+statStrip(slot.kind,values!):spellArt(slot.kind)+
     (strength===undefined?'':'<span class="wheel-spell-strength" aria-hidden="true">'+strength+'</span>');
   const detail=slot.type==='unit'?' data-kind="'+slot.kind+'" data-unit-id="'+slot.id+'"':' data-spell="'+slot.kind+'"';
   const label=slot.type==='unit'?unitLabel(slot.kind,values!):spells[slot.kind].name;
@@ -158,7 +165,7 @@ function paintLinkChanges(host:HTMLElement,before:ShopFrame,after:ShopFrame,buff
     const lockChanged=locked!==container.hasAttribute('data-locked-slot');
     container.toggleAttribute('data-locked-slot',locked);
     const strengthChanged=previous?.kind==='demonPact'&&next?.kind==='demonPact'&&previous.strength!==next.strength;
-    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag||strengthChanged||lockChanged){
+    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag||oldStats?.charge!==stats?.charge||strengthChanged||lockChanged){
       container.innerHTML=symbol(next,after.stats,locked);
     }else if(next&&stats&&!buffed?.has(next.id)&&(oldStats?.attack!==stats.attack||oldStats?.health!==stats.health)){
       updateStats(container.firstElementChild as HTMLElement,stats);

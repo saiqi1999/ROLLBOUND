@@ -3,7 +3,7 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,races,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
+import {chargeLimit,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,races,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import type {Battle,BattleWindow} from './battle/model.ts';
 import {ARENA_APPROACH_MS} from './battle/presentation.ts';
@@ -258,9 +258,10 @@ function unitDetails(button:HTMLButtonElement,kind:Kind){
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
   return {title:unitNames({kind,personalName}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+attack+'　生命 '+health+'</p>'+
     unitEffectMarkup(kind,{
-      spellCasts:run.spellCasts,necromancerSacrifices:unit?.necromancerSacrifices,spellbladeActivations:unit?.spellbladeActivations,
+      spellCasts:run.spellCasts,necromancerSacrifices:unit?.necromancerSacrifices,dirgeSummons:unit?.dirgeSummons,spellbladeActivations:unit?.spellbladeActivations,
       fleshImpTagCopied:unit?.fleshImpTagCopyStage===run.stage,
     })+
+    (chargeLimit(kind)?'<p>当前充能 '+(unit?.charge??0)+'/'+chargeLimit(kind)+'，充满后的下一次激活释放并归零。</p>':'')+
     (unit?.startingArmor?'<p>初始护甲 '+unit.startingArmor+'</p>':'')+
     (unit?.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):'')};
 }
@@ -301,10 +302,10 @@ dialog.addEventListener('click',event=>{
 document.addEventListener('unit-info',((event:CustomEvent)=>{
   const unit=event.detail as {
     kind:Kind;side:0|1;hp:number;maxHp:number;atk:number;shield:number;
-    temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;necromancerSacrifices?:number;spellbladeActivations?:number;
+    temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;necromancerSacrifices?:number;dirgeSummons?:number;spellbladeActivations?:number;
   };
   const effectContext=unit.side===0?
-    {spellCasts:run.spellCasts,necromancerSacrifices:unit.necromancerSacrifices,spellbladeActivations:unit.spellbladeActivations,inBattle:true}:undefined;
+    {spellCasts:run.spellCasts,necromancerSacrifices:unit.necromancerSacrifices,dirgeSummons:unit.dirgeSummons,spellbladeActivations:unit.spellbladeActivations,inBattle:true}:undefined;
   modal(unitNames(unit).label+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
     '<p>攻击 '+unit.atk+'　生命 '+unit.hp+'/'+unit.maxHp+'　护甲 '+unit.shield+'</p>'+
     unitEffectMarkup(unit.kind,effectContext)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));

@@ -43,7 +43,7 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(units.armoredOrc.atk,6);
   assert.equal(units.orcRider.atk,9);
   assert.equal(spellOffer('recruit').price,2);
-  assert.equal(spellOffer('surge').price,3);
+  assert.equal(spellOffer('surge').price,1);
   assert.equal(spellOffer('summonSkeletons').price,2);
   assert.equal(spellOffer('summonOrc').price,5);
   assert.equal(unitGrade('tauren'),2);
@@ -157,7 +157,7 @@ test('low-grade demons use the new prices even in a previously frozen shop',t=>{
   const demons=shopKinds.filter(kind=>hasRace(kind,'demon'));
   const prices=Object.fromEntries(demons.map(kind=>[kind,unitOffer(kind).price]));
   assert.deepEqual(prices,{
-    hellbat:2,hellhound:3,demonArcher:3,demonImp:2,tridentGuard:3,hammerPunisher:4,
+    violetWitch:6,hellbat:2,hellhound:3,demonArcher:3,demonImp:2,tridentGuard:3,hammerPunisher:4,
     hellSlime:3,succubusReaper:4,flailBearer:4,twinbladeLord:8,bloodMouth:3,flameGolem:3,fleshImp:2,
   });
   assert.equal(unitOffer('werewolf').price,4);
@@ -356,8 +356,8 @@ test('tags leave pact strength alone, while hell slime removal strengthens held 
 });
 
 test('the hammer punisher gives permanent pact strength from death effects and battle settlement',()=>{
-  const {run:shop}=sampleSpin(['medic','hammerPunisher'],[],
-    (near,[priest,hammer])=>near(priest,hammer));
+  const {run:shop}=sampleSpin(['soulWarden','hammerPunisher'],[],
+    (near,[warden,hammer])=>near(warden,hammer));
   assert.equal(shop.demonPactStrength,2);
 
   const run=newRun(33);
@@ -407,13 +407,13 @@ test('the corner tag repeats an activation exactly once at each absolute corner'
   }
 });
 
-test('a corner priest repeats the death effect once despite rechecks from new recruits',()=>{
-  const {run,roster:[priest],roll}=sampleSpin(['medic','armoredSkeleton'],[],
-    (near,[priest,armor],_spells,result)=>near(priest,armor)&&
-      [0,3,12,15].some(index=>result.drawn[index]?.id===priest.id),
+test('a corner warden repeats the death effect once despite rechecks from new recruits',()=>{
+  const {run,roster:[warden],roll}=sampleSpin(['soulWarden','armoredSkeleton'],[],
+    (near,[warden,armor],_spells,result)=>near(warden,armor)&&
+      [0,3,12,15].some(index=>result.drawn[index]?.id===warden.id),
     ([unit])=>{unit.tag='corner';});
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,6);
-  assert.equal(roll.events.filter(event=>event.focus.includes(priest.id)&&event.text.includes('触发死亡效果')).length,2);
+  assert.equal(roll.events.filter(event=>event.focus.includes(warden.id)&&event.text.includes('触发死亡效果')).length,2);
 });
 
 test('a greatsword skeleton destroyed in a corner repeats its copying effect',()=>{
@@ -647,21 +647,23 @@ test('dropping a unit on a wheel slot places it there when the slot is empty',()
   assert.ok(run.shop.board.some(piece=>piece?.id===run.roster[2].id));
 });
 
-test('each axeman grants one magic surge per paid human purchase, including its own',()=>{
+test('each axeman grants three magic surges per paid human purchase, including its own',()=>{
   const run=newRun(77);
   run.shop.offers=[unitOffer('axeman'),unitOffer('axeman'),unitOffer('guard'),unitOffer('orc'),spellOffer('recruit')];
   assert.ok(buy(run,0));
-  assert.deepEqual(run.spells.map(spell=>spell.kind),['surge']);
+  assert.deepEqual(run.spells.map(spell=>spell.kind),Array(3).fill('surge'));
   assert.equal(buy(run,0),false);
   assert.ok(buy(run,1));
-  assert.equal(run.spells.length,3);
+  assert.equal(run.spells.length,9);
   assert.ok(buy(run,2));
   assert.equal(run.roster.filter(unit=>unit.kind==='guard').length,2);
-  assert.deepEqual(run.spells.map(spell=>spell.kind),Array(5).fill('surge'));
+  assert.deepEqual(run.spells.map(spell=>spell.kind),Array(15).fill('surge'));
   assert.ok(buy(run,3));
-  assert.equal(run.spells.length,5);
+  assert.equal(run.spells.length,15);
   assert.ok(buy(run,4));
 
+  assert.equal(run.spells.length,16);
+  run.spells.splice(0,12); // Keep all remaining spells in the next draw.
   const before=run.roster.length;
   assert.ok(resolveSpin(run));
   assert.equal(run.roster.length,before+1);
@@ -751,7 +753,7 @@ test('a shop save restores the current preview and the prior stop without rollin
   run.shop.offers[1].title='见习弓手';
   const store=mockStorage(t);
   assert.ok(saveRun(run));
-  assert.ok(store.has('rollbound.shop-wheel.v7'));
+  assert.ok(store.has('rollbound.shop-wheel.v8'));
   const saved=loadRun();
   assert.equal(saved.shop.offers[1].title,'弓箭手');
   assert.equal(saved.shop.paidSpins,1);
@@ -997,61 +999,62 @@ test('a necromancer earns increasing stats and two gold per sacrifice, including
   assert.equal(loaded.battle.units.find(unit=>unit.id===king.id).necromancerSacrifices,8);
 });
 
-test('a priest and the removal marker cannot create a greatsword skeleton copy',()=>{
-  const {run,roster:[priest,skeleton],roll}=sampleSpin(['medic','greatswordSkeleton'],[],
-    (near,[priest,skeleton])=>near(priest,skeleton));
+test('a warden and the removal marker cannot create a greatsword skeleton copy',()=>{
+  const {run,roster:[warden,skeleton],roll}=sampleSpin(['soulWarden','greatswordSkeleton'],[],
+    (near,[warden,skeleton])=>near(warden,skeleton));
   assert.deepEqual(roll.events,[]);
-  assert.deepEqual(run.roster,[priest,skeleton]);
+  assert.deepEqual(run.roster,[warden,skeleton]);
   run.results=['胜利','胜利'];
   addTag(run.tagInventory,'remove');
   assert.ok(applyMagicTag(run,skeleton.id,'remove').ok);
-  assert.deepEqual(run.roster,[priest]);
+  assert.deepEqual(run.roster,[warden]);
 });
 
-test('a priest triggers adjacent templar death effects without killing it',()=>{
-  const {run,roster,roll}=sampleSpin(['medic','templar','page','guard'],[],(near,[priest,templar,page])=>
-    near(priest,templar)&&near(priest,page));
-  const [priest,templar,page,guard]=roster;
-  assert.deepEqual(run.roster,roster);
-  assert.equal(run.gold,19);
-  assert.deepEqual(unitStats(priest),{attack:9,health:16});
-  assert.deepEqual(unitStats(guard),{attack:10,health:20});
-  assert.equal(templar.gainedAttack,0);
-  assert.equal(page.gainedAttack,0);
-  assert.match(roll.events[0].text,/牧师.*圣殿骑士/);
+test('templar holds three charges then absorbs adjacent human stats on the fourth activation',()=>{
+  const run=newRun(20);
+  const knight=recruit(run,'templar'),guard=recruit(run,'guard',4,6),other=recruit(run,'page',50,50);
+  knight.tag=guard.tag=other.tag='lock';
+  knight.lockedSlot=5;guard.lockedSlot=0;other.lockedSlot=6;
+  for(const level of [1,2,3,0,1]){
+    const spin=resolveSpin(run);
+    assert.equal(spin.settledStats[knight.id].charge,level);
+    assert.equal(spin.events.filter(event=>event.source===knight.id).length,1);
+    if(level===3)assert.equal(knight.gainedAttack,0);
+  }
+  assert.deepEqual([knight.gainedAttack,knight.gainedHealth],[6,18]);
 });
 
-test('a priest summons from an armored skeleton once even when those recruits requeue the priest',()=>{
-  const {run,roster,roll}=sampleSpin(['medic','armoredSkeleton','werebear'],[],(near,[priest,armor])=>near(priest,armor));
-  const [priest,armor]=roster;
+test('a warden summons from an armored skeleton once even when those recruits requeue the warden',()=>{
+  const {run,roster,roll}=sampleSpin(['soulWarden','armoredSkeleton','werebear'],[],(near,[warden,armor])=>near(warden,armor));
+  const [warden,armor]=roster;
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,3);
   assert.equal(tagCount(run.tagInventory),0);
   assert.ok(run.roster.includes(armor));
-  assert.ok(roll.settled.some(slot=>slot?.id===priest.id));
+  assert.ok(roll.settled.some(slot=>slot?.id===warden.id));
   assert.ok(roll.settled.some(slot=>slot?.id===armor.id));
   assert.equal(roll.events.filter(event=>event.text.includes('触发死亡效果')).length,1);
 });
 
-test('the priest can trigger a Tauren to recruit an Orc even when the wheel is full',()=>{
-  const team=['medic','tauren',...Array(14).fill('guard')];
-  const {run,roster,roll}=sampleSpin(team,[],(near,[priest,tauren])=>near(priest,tauren));
+test('the warden can trigger a Tauren to recruit an Orc even when the wheel is full',()=>{
+  const team=['soulWarden','tauren',...Array(14).fill('guard')];
+  const {run,roster,roll}=sampleSpin(team,[],(near,[warden,tauren])=>near(warden,tauren));
   const tauren=roster[1],recruit=run.roster.at(-1);
   assert.equal(run.roster.length,team.length+1);
   assert.ok(run.roster.includes(tauren));
   assert.ok(hasRace(recruit.kind,'orc'));
   assert.notEqual(recruit.id,tauren.id);
   assert.ok(roll.settled.every(slot=>slot?.id!==recruit.id));
-  assert.match(roll.events[0].text,/牧师.*牛头人.*入队/);
+  assert.match(roll.events[0].text,/引魂人.*牛头人.*入队/);
 });
 
-test('the priest activates the team tag without destroying its wearer',()=>{
-  const {run,roster}=sampleSpin(['medic','greatswordSkeleton','guard'],[],
-    (near,[priest,skeleton])=>near(priest,skeleton),
+test('the warden activates the team tag without destroying its wearer',()=>{
+  const {run,roster}=sampleSpin(['soulWarden','greatswordSkeleton','guard'],[],
+    (near,[warden,skeleton])=>near(warden,skeleton),
     ([,skeleton])=>Object.assign(skeleton,{tag:'team',gainedHealth:12}));
-  const [priest,skeleton,guard]=roster;
+  const [warden,skeleton,guard]=roster;
   assert.deepEqual(run.roster,roster);
   assert.deepEqual(run.pendingRecruits,[]);
-  assert.deepEqual([priest.gainedAttack,priest.gainedHealth],[1,1]);
+  assert.deepEqual([warden.gainedAttack,warden.gainedHealth],[1,1]);
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[1,1]);
   assert.equal(skeleton.gainedHealth,12);
 });
@@ -1431,14 +1434,15 @@ test('unit descriptions use at most four lines and distinguish spin and event tr
     const text=unitEffectText(kind);
     assert.ok(text.split('\n').length<=4,kind);
     assert.doesNotMatch(text,/【激活|商店死亡效果|阵亡时/,kind);
-    if(kind!=='orcRider')assert.doesNotMatch(text,/永久/,kind);
+    if(kind!=='orcRider'&&kind!=='dirgeBanshee')assert.doesNotMatch(text,/永久/,kind);
   }
   for(const kind of ['guard','bat'])assert.match(unitEffectText(kind),/^购买本单位时/);
-  for(const kind of ['templar','felGuard','felSquire','armoredSkeleton','tauren','hammerPunisher']){
+  for(const kind of ['felGuard','felSquire','armoredSkeleton','tauren','hammerPunisher']){
     assert.match(unitEffectText(kind),/^死亡时，[^\n]+。$/);
   }
-  assert.equal(unitEffectText('templar'),'死亡时，使其他人类获得 +8/+24。');
-  assert.equal(unitEffectText('medic'),'激活时，触发相邻单位的死亡效果。');
+  assert.match(unitEffectText('templar'),/^充能 3/);
+  assert.match(unitEffectText('medic'),/^攻击时/);
+  assert.equal(unitEffectText('soulWarden'),'激活时，触发相邻单位的死亡效果。');
   for(const kind of ['king','felKnight'])assert.doesNotMatch(unitEffectText(kind),/触发.*死亡效果/);
   assert.equal(unitEffectText('flameGolem'),'激活时，获得相邻最强友方 20% 的攻血。');
 });

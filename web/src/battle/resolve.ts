@@ -3,7 +3,7 @@ import {HEALTH_MULTIPLIER} from '../health.ts';
 import {normalizeAppliedTag} from '../magic-tags.ts';
 import {assignEnemyNames,unitNames} from '../unit-names.ts';
 import {advanceCombatTick,deployUnit} from './combat.ts';
-import {createEffects} from './effects.ts';
+import {createEffects,empowerSummon} from './effects.ts';
 import {
   BATTLE_RULESET,COMBAT,createCombat,DEATHS_PER_REINFORCEMENT,FIELD_LIMIT,
   type Battle,type BattlePlan,type BattleWindow,type Outcome,type RecordMoment,type Unit,
@@ -19,6 +19,7 @@ function deployClones(battle:Battle,originals:Unit[]){
     const clone:Unit={...stats,id:original.id+'-clone',temporary:true,cloneOf:original.id};
     battle.units.push(clone);
     deployUnit(battle,clone);
+    empowerSummon(battle,clone);
     clones.push(clone);
   }
   return clones;
@@ -41,6 +42,7 @@ export function createBattle(plan:BattlePlan):Battle{
     unit.shield=startingArmor;
     if(personalName)unit.personalName=personalName;
     if(necromancerSacrifices)unit.necromancerSacrifices=necromancerSacrifices;
+    if(ally.dirgeSummons)unit.dirgeSummons=ally.dirgeSummons;
     if(spellbladeActivations)unit.spellbladeActivations=spellbladeActivations;
     if(tag)unit.tag=tag;
     return unit;

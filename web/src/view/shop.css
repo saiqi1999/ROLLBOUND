@@ -232,6 +232,15 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 }
 .cell.spell > .sprite { width: var(--spell-size); height: var(--spell-size); }
 .cell.spell::before { width: calc(var(--spell-size) * .68); }
+.wheel-charge {
+  position:absolute; top:clamp(2px,.8dvh,8px); right:clamp(3px,.65vw,9px); z-index:3;
+  display:flex; align-items:center; gap:2px; padding:1px 3px; border-radius:3px;
+  background:#34232b; color:#ffe4a0; font:bold clamp(10px,1.9dvh,17px)/1.1 monospace;
+}
+.wheel-charge svg { width:.7em; height:1em; }
+.tag-badge + .wheel-charge { margin-right:calc(var(--tag-icon-size) + 2px); }
+.wheel-charge.full { background:#ffe27a; color:#402637; box-shadow:0 0 5px #ffca43; }
+.wheel-charge.full svg path + path { fill:#ffe27a; }
 .cell.unit > .tag-badge { top: clamp(2px,.8dvh,8px); right: clamp(3px,.65vw,9px); }
 .wheel-spell-strength {
   position: absolute;

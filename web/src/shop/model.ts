@@ -1,10 +1,10 @@
-import {units,type Kind,type Race,type Offer,type ShopSpellKind} from '../data.ts';
+import {chargeLimit,units,type Kind,type Race,type Offer,type ShopSpellKind} from '../data.ts';
 import type {AppliedTag} from '../magic-tags.ts';
 
 export type UnitInstance = {
   id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;
   necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopyStage?:number;
-  lockedSlot?:number;
+  charge?:number;dirgeSummons?:number;lockedSlot?:number;
 };
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
 export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});
@@ -23,7 +23,7 @@ export type ShopEvent = {
   buffed?:string[];
   after:ShopFrame;
 };
-export type WheelStats = {attack:number;health:number;tag?:AppliedTag};
+export type WheelStats = {charge?:number;attack:number;health:number;tag?:AppliedTag};
 export type ShopFrame = {board:ShopSlot[];stats:Record<string,WheelStats>;lockedSlots?:number[]};
 export type ShopSpinResult = {
   drawn:ShopSlot[];
@@ -57,6 +57,7 @@ export function unitStats(unit:UnitInstance):WheelStats{
   return {
     attack:units[unit.kind].atk+unit.gainedAttack,
     health:units[unit.kind].hp+unit.gainedHealth,
+    ...(chargeLimit(unit.kind)?{charge:unit.charge??0}:{}),
     ...(unit.tag?{tag:unit.tag}:{}),
   };
 }

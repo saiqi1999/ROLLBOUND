@@ -11,7 +11,7 @@ export const volumeGroups={
 
 type VolumeGroup=keyof typeof volumeGroups;
 type EffectGroup=Exclude<VolumeGroup,'music'>;
-type SoundOptions={pan?:number;gain?:number;rate?:number;signal?:AbortSignal;delayMs?:number;repeatKey?:string};
+type SoundOptions={gain?:number;rate?:number;signal?:AbortSignal;delayMs?:number;repeatKey?:string};
 type Voice={
   source:AudioBufferSourceNode;gain:GainNode;group:EffectGroup;priority:number;
   startAt:number;availableAt:number;repeatKey?:string;fading?:Voice;
@@ -36,7 +36,6 @@ const soundMix:Record<EffectSound,SoundMix>={
   attackSwing:{group:'battle',level:.34,pitchCents:50},
   attackBow:{group:'battle',level:.37,pitchCents:45},
   attackCast:{group:'battle',level:.36,pitchCents:50},
-  hit:{group:'battle',level:.60,priority:2},
   shieldContact:{group:'battle',level:.48,priority:2,pitchCents:40},
   shieldBreak:{group:'battle',level:.60,priority:2,pitchCents:35},
   deathOrc:{group:'battle',level:.42,priority:2},
@@ -243,18 +242,12 @@ export function playSound(sound:EffectSound,options:SoundOptions={}){
   }
   const source=context.createBufferSource();
   const gain=context.createGain();
-  // Keep variation out of the deterministic battle simulation.
-  const variation=sound==='hit'?10**((Math.random()*6-3)/20):1;
-  gain.gain.value=level*(options.gain??1)*variation;
+  gain.gain.value=level*(options.gain??1);
   source.buffer=effectBuffer;
   const cents=pitchCents?(2*Math.random()-1)*pitchCents:0;
   source.playbackRate.value=(options.rate??1)*2**(cents/1200);
   source.connect(gain);
-  const panner=options.pan!==undefined?context.createStereoPanner?.():undefined;
-  if(panner){
-    panner.pan.value=Math.max(-1,Math.min(1,options.pan??0));
-    gain.connect(panner).connect(buses[group]);
-  }else gain.connect(buses[group]);
+  gain.connect(buses[group]);
   const startAt=Math.max(slot.availableAt,now+(options.delayMs??0)/1000);
   const voice:Voice={source,gain,group,priority,startAt,repeatKey:options.repeatKey,...slot};
   source.onended=()=>{
@@ -262,7 +255,6 @@ export function playSound(sound:EffectSound,options:SoundOptions={}){
     fadingVoices.delete(voice);
     source.disconnect();
     gain.disconnect();
-    panner?.disconnect();
   };
   const [offset,length]=effectSlice(sound);
   source.start(startAt,offset/effectSampleRate,length/effectSampleRate);

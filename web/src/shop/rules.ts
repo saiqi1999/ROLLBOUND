@@ -1,3 +1,4 @@
+import {dirgeAttack} from '../summons.ts';
 import {scaledHealth,statGain} from '../health.ts';
 import {
   ARMORED_ORC_EVOLUTION_ATTACK,ARMORED_ORC_NEIGHBOR_GAIN,
@@ -7,7 +8,7 @@ import {
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
   TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
   SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellbladeGain,spellOffer,spells,tagOffer,
-  races,type Race,unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
+  chargeLimit,races,type Race,unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
@@ -27,6 +28,16 @@ function shelfRandom(seed:number,stage:number,refreshes:number){
 
 function previewRandom(seed:number,stage:number,salt=0){
   return {rng:(seed^Math.imul(stage+1,0x343fd)^Math.imul(salt+1,0x65941))>>>0};
+}
+
+// Only newly occupied unit identities count. Moving around the wheel is not a summon.
+function arrivingUndead(roster:UnitInstance[],board:ShopSlot[],previous:ShopSlot[]){
+  if(!roster.some(unit=>unit.kind==='dirgeBanshee'))return;
+  const old=new Set(previous.map(slot=>slot?.id));
+  const team=onBoard({board,units:new Map(roster.map(unit=>[unit.id,unit]))});
+  for(const unit of team){
+    if(!old.has(unit.id))unit.gainedAttack+=dirgeAttack(unit,team);
+  }
 }
 
 function placePreview(
@@ -148,6 +159,7 @@ export function createShop(
   const slots=keptOffers.flatMap((offer,index)=>offer?[index]:[]);
   const random=previewRandom(seed,stage);
   const board=drawShopBoard(roster,[],random);
+  arrivingUndead(roster,board,[]);
   placeSpellPreviews(board,spells,random,wheelReservations(roster));
   return {
     offers:nameOffers(shopOffers(seed,stage,0,keptOffers),seed+':'+stage+':0',roster),refreshes:0,paidSpins:0,openingSpells:[],
@@ -263,15 +275,17 @@ export function buy(run:Run,index:number,preferredSlot?:number){
         if(unit.kind==='werebear')addTag(run.tagInventory,pick(randomTagIds,rewardRandom));
       }
     }
+    const previousBoard=board.slice();
     const recruits=offer.kinds.map((kind,slot)=>recruitForShop(run,kind,0,0,slot===0?offer.identity?.personalName:undefined));
     if(kind==='guard')recruits.push(recruitForShop(run,kind));
     const random=previewRandom(run.seed,run.stage,run.nextId);
     for(const [index,unit] of recruits.entries()){
       if(!placePreview(board,unitSlot(unit),random,reserved,index===0?preferredSlot:undefined))break;
     }
+    arrivingUndead(run.roster,board,previousBoard);
     if(hasRace(kind,'human')){
       for(const unit of run.roster){
-        if(unit.kind==='axeman')addSpell(run,'surge');
+        if(unit.kind==='axeman')for(let i=0;i<3;i++)addSpell(run,'surge');
       }
     }
     if(kind==='bat'){
@@ -365,7 +379,7 @@ type Spin = EvolutionWheel & {
   examined:Set<string>;
   joined:Set<string>;
   granted:Set<string>;
-  priestTriggers:Set<string>;
+  wardenTriggers:Set<string>;
   cornerActivations:Set<string>;
 };
 const name=(unit:UnitInstance)=>unitNames(unit).label;
@@ -405,6 +419,7 @@ function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0,position?:number){
   const open=position??randomOpenSlot(spin.board,spin.random,shopReservations(spin.run));
   if(open!==undefined){
     writeSpinSlot(spin,open,unitSlot(unit));
+    unit.gainedAttack+=dirgeAttack(unit,onBoard(spin));
     spin.joined.add(unit.id);
   }
   return unit;
@@ -489,16 +504,26 @@ export function chooseSearch(run:Run,index:number){
   const unit=recruitForShop(run,kind);
   const random=previewRandom(run.seed,run.stage,run.nextId);
   const reserved=shopReservations(run);
+  const previousBoard=run.shop.board.slice();
   placePreview(run.shop.board,unitSlot(unit),random,reserved);
+  arrivingUndead(run.roster,run.shop.board,previousBoard);
   placeSpellPreviews(run.shop.board,run.spells.slice(previous),random,reserved);
   return unit;
 }
 
 function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
-  const {run,random}=spin;
-  const focus=[slot.id];
-  const buffed:string[]=[];
+  // Vacate once: the first cast may fill its own cell with a summon.
   writeSpinSlot(spin,index,null);
+  const princess=spin.run.roster.find(unit=>unit.kind==='violetWitch');
+  if(!castSpell(spin,slot,index))return;
+  spin.run.spells=spin.run.spells.filter(spell=>spell.id!==slot.id);
+  if(princess)castSpell(spin,slot,index,princess);
+}
+
+function castSpell(spin:Spin,slot:SpellInstance,index:number,repeat?:UnitInstance){
+  const {run,random}=spin;
+  const focus=[repeat?.id??slot.id];
+  const buffed:string[]=[];
   let description:string;
   switch(slot.kind){
     case 'search':{
@@ -516,7 +541,7 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
       break;
     }
     case 'fireball':
-      run.shop.openingSpells.push({id:slot.id,kind:slot.kind});
+      run.shop.openingSpells.push({id:repeat?slot.id+'-repeat':slot.id,kind:slot.kind});
       description='已装填。';
       break;
     case 'recruit':{
@@ -573,8 +598,9 @@ function resolveSpell(spin:Spin,slot:SpellInstance,index:number){
   }
   if(tridentGuards)description+=' '+tridentGuards+' 名持叉侍卫各永久获得 '+statGain(TRIDENT_GUARD_SPELL_GAIN,TRIDENT_GUARD_SPELL_GAIN)+'。';
   if(archers)description+=' '+archers+' 名弓箭小鬼各永久获得 +'+DEMON_ARCHER_SPELL_ATTACK+' 攻击。';
-  run.spells=run.spells.filter(spell=>spell.id!==slot.id);
-  recordEffect(spin,spells[slot.kind].name+' · '+description,[...focus,...buffed],buffed,slot.id);
+  const prefix=repeat?'恶魔公主 · 再次释放':'';
+  recordEffect(spin,prefix+spells[slot.kind].name+' · '+description,[...focus,...buffed],buffed,repeat?.id??slot.id);
+  return true;
 }
 
 function triggerShopDeath(spin:Spin,source:UnitInstance){
@@ -582,10 +608,10 @@ function triggerShopDeath(spin:Spin,source:UnitInstance){
   activateDeathEffects(source,unitStats(source).health,spin.random,{
     growAllies(amount,scope){
       const candidates=scope==='roster'?spin.run.roster:onBoard(spin);
-      const allies=candidates.filter(unit=>unit.id!==source.id&&(scope!=='humans'||human(unit)));
+      const allies=candidates.filter(unit=>unit.id!==source.id);
       for(const ally of allies)grantGrowth(ally,{attack:amount,health:amount});
       buffed.push(...allies.map(unit=>unit.id));
-      const recipients=scope==='humans'?'其他人类':scope==='roster'?'友方全队':'其他同盘友方';
+      const recipients=scope==='roster'?'友方全队':'其他同盘友方';
       descriptions.push(allies.length?recipients+'永久 '+statGain(amount,amount):'没有其他棋子受益');
     },
     summon(kind,count){
@@ -613,14 +639,14 @@ function resolveShopDeath(spin:Spin,source:UnitInstance,position?:number){
   return {buffed:[...first.buffed,...repeat.buffed],text:first.text+' · 角落 · '+repeat.text};
 }
 
-function resolvePriest(spin:Spin,source:UnitInstance,neighbors:UnitInstance[],prefix:string,extra:boolean){
+function resolveWarden(spin:Spin,source:UnitInstance,neighbors:UnitInstance[],prefix:string,extra:boolean){
   const focus=[source.id],buffed:string[]=[],effects:string[]=[];
   for(const target of neighbors){
     const key=source.id+':'+target.id;
-    if(!extra&&spin.priestTriggers.has(key))continue;
+    if(!extra&&spin.wardenTriggers.has(key))continue;
     const death=resolveShopDeath(spin,target);
     if(!death)continue;
-    if(!extra)spin.priestTriggers.add(key);
+    if(!extra)spin.wardenTriggers.add(key);
     focus.push(target.id);
     buffed.push(...death.buffed);
     effects.push(name(target)+' · '+death.text);
@@ -712,6 +738,16 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
     const changed=targets.filter(unit=>grantLinkGrowth(spin,unit,source.kind,amount,extra));
     if(changed.length)announce(text,targets,changed);
   };
+  const limit=chargeLimit(source.kind);
+  if(limit){
+    if(!takeLinkActivation(spin,source,source.kind,extra))return;
+    if((source.charge??0)<limit){
+      source.charge=(source.charge??0)+1;
+      announce('充能 '+source.charge+'/'+limit+'。',[]);
+      return;
+    }
+    source.charge=0;
+  }
   switch(source.kind){
     case 'cursedSkull':{
       const reserved=shopReservations(run);
@@ -803,8 +839,20 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       announce('相邻有恶魔，获得 '+BLOOD_MOUTH_PACT_COUNT+' 张恶魔契约。',demons);
       break;
     }
-    case 'medic':
-      resolvePriest(spin,source,neighbors,prefix,extra);
+    case 'templar':{
+      const humans=neighbors.filter(human);
+      let attack=0,health=0;
+      for(const ally of humans){
+        const stats=unitStats(ally);
+        attack+=stats.attack;
+        health+=stats.health;
+      }
+      grantGrowth(source,{attack,health});
+      announce(humans.length?'释放充能，永久 '+statGain(attack,health)+'。':'释放充能，周围没有人类。',humans,humans.length?[source]:[]);
+      break;
+    }
+    case 'soulWarden':
+      resolveWarden(spin,source,neighbors,prefix,extra);
       break;
     case 'soldier':
       buff({health:1},onBoard(spin).filter(unit=>unit.id!==source.id&&human(unit)),'同盘友方人类永久 +'+scaledHealth(1)+' 生命。');
@@ -851,7 +899,11 @@ function resolvePendingLinks(spin:Spin){
     spin.examined.add(unit.id);
     const previousEvents=spin.events.length;
     resolveLink(spin,unit,index,chain?'连锁 · ':'');
-    if(spin.events.length>previousEvents&&takeCornerActivation(spin,unit,index)){
+    if(spin.events.length===previousEvents)continue;
+    if(chargeLimit(unit.kind)&&spin.run.roster.some(ally=>ally.kind==='luteMinstrel')){
+      resolveLink(spin,unit,index,'吟游诗人 · ',true);
+    }
+    if(takeCornerActivation(spin,unit,index)){
       resolveLink(spin,unit,index,'角落 · ',true);
     }
   }
@@ -904,11 +956,12 @@ export function resolveSpin(run:Run){
   const seed=(run.seed^Math.imul(run.stage+1,0xb4b82e39)^Math.imul(++run.shop.paidSpins,0x7f4a7c15))>>>0;
   const reserved=shopReservations(run);
   const {board,positioned}=drawPaidShopBoard(run.roster,run.spells,{rng:seed},reserved);
+  arrivingUndead(run.roster,board,run.shop.board);
   const drawn=wheelFrame(board,run.roster,[...reserved.keys()]);
   const spin:Spin={
     run,board,units:new Map(run.roster.map(unit=>[unit.id,unit])),random:{rng:(seed^0x92dbf76b)>>>0},events:[],
     pending:new Set(board.keys()),examined:new Set(),joined:new Set(),
-    granted:new Set(),priestTriggers:new Set(),evolved:new Set(),cornerActivations:new Set(),
+    granted:new Set(),wardenTriggers:new Set(),evolved:new Set(),cornerActivations:new Set(),
   };
   if(waiting.length){
     const visible=waiting.filter(unit=>Object.hasOwn(drawn.stats,unit.id)).map(unit=>unit.id);

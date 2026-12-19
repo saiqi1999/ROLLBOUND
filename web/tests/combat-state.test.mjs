@@ -143,18 +143,18 @@ test('a temporary skeleton dying does not pay for a reserve or enter the permane
   assert.equal(run.roster.length,18);
 });
 
-test('opening lethal damage removes the templar and grants other deployed humans eight attack and health',()=>{
+test('opening lethal damage removes the templar without buffing other humans',()=>{
   const {battle}=scenario([['guard']],Array.from({length:18},()=>['templar']));
   battle.openingSpells=fireballs(1);
   const {next,events}=simulateBattleWindow(battle,{tickLimit:0});
   const survivors=live(next,1);
   assert.equal(survivors.length,15);
-  assert.ok(survivors.every(unit=>currentAttack(unit)===10&&unit.hp===17&&maxHealth(unit)===17));
+  assert.ok(survivors.every(unit=>currentAttack(unit)===2&&unit.hp===9&&maxHealth(unit)===9));
   assert.equal(next.recruitedDeaths[1],1);
   assert.equal(next.reserves[1].length,2);
   const fallen=next.units.find(unit=>unit.hp===0);
   assert.equal(fallen.field,false);
-  assert.ok(events.some(event=>event.phase==='阵亡'&&event.action==='empower'));
+  assert.ok(!events.some(event=>event.phase==='阵亡'&&event.action==='empower'));
 });
 
 test('an armored skeleton on the last tile summons before the loss check',()=>{

@@ -4,13 +4,14 @@ import {scaledHealth,statGain} from './health.ts';
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', demon:'恶魔'} as const;
 export type Race = keyof typeof races;
 export type UnitEffectContext = {
-  spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
+  dirgeSummons?:number;spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
 };
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
 
-export const TEMPLAR_DEATH_GAIN=8;
+export const TEMPLAR_CHARGE=3;
+export const dirgeGain=(summons=0)=>2+summons;
 export const SWORDSMAN_HUMANS=10;
 export const ORC_ROUND_END_GAIN=2;
 export const ORC_EVOLUTION_ATTACK=7;
@@ -49,7 +50,12 @@ const effectLines=(...lines:[string,string?,string?,string?])=>lines.join('\n');
 export const units = {
   guard: { name:'木盾卫士', race:'human', hp:12, atk:2, text:'购买本单位时，额外招募 1 名木盾卫士。' },
   archer: { name:'弓箭手', race:'human', hp:7, atk:3, text:'激活时，每相邻 1 名友方人类，自身 +1 攻击。' },
-  medic: { name:'牧师', race:'human', hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
+  medic: { name:'牧师', race:'human', hp:8, atk:1, text:'攻击时，为所有友方恢复等于自身攻击力 10% 的生命（向上取整）。' },
+  luteMinstrel: { name:'吟游诗人', race:'human', hp:7, atk:2, text:'友方充能单位会激活两次。' },
+  violetWitch: { name:'恶魔公主', race:'demon', hp:9, atk:4, text:'法术会释放两次。' },
+  soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
+  dirgeBanshee: { name:'丧歌女妖', race:'undead', hp:7, atk:3, text:({dirgeSummons})=>
+    `每当你召唤一个亡灵，使其获得 +${dirgeGain(dirgeSummons)} 攻击力，并永久提升此效果。` },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:({necromancerSacrifices,inBattle})=>{
     const gain=necromancerKillGain(necromancerSacrifices);
     const activation=effectLines('激活时，消灭相邻友方亡灵。',
@@ -66,10 +72,10 @@ export const units = {
   soldier: { name:'士兵', race:'human', hp:6, atk:2, text:`激活时，使同盘其他友方人类 +${scaledHealth(1)} 生命。` },
   swordsman: { name:'剑士', race:'human', hp:6, atk:2, text:
     `激活时，若盘上有至少 ${SWORDSMAN_HUMANS} 名人类（含自身），获得 1 金币。` },
-  axeman: { name:'监狱守卫', race:'human', hp:10, atk:2, text:'购买人类棋子时，获得 1 张魔力强化。' },
+  axeman: { name:'监狱守卫', race:'human', hp:10, atk:2, text:'购买人类棋子时，获得 3 张魔力强化。' },
   lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:`激活时，若相邻有空格，自身 ${statGain(2,1)}。` },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
-    `死亡时，使其他人类获得 ${statGain(TEMPLAR_DEATH_GAIN,TEMPLAR_DEATH_GAIN)}。` },
+    `充能 ${TEMPLAR_CHARGE}，获得相邻所有人类的攻击力与生命值之和。` },
   wizard: { name:'法师', race:'human', hp:7, atk:2, text:({spellCasts,inBattle})=>{
     const gain=wizardEntryGain(spellCasts);
     const activation=`激活时，使相邻单位 ${statGain(gain,gain)}。`;
@@ -147,6 +153,8 @@ export const units = {
   } },
 } as const satisfies Record<string,UnitDefinition>;
 export type Kind = keyof typeof units;
+const charges:Partial<Record<Kind,number>>={templar:TEMPLAR_CHARGE};
+export const chargeLimit=(kind:Kind)=>charges[kind]??0;
 export const unitKinds=Object.keys(units) as Kind[];
 export function unitRaces(kind:Kind):readonly Race[]{
   const {race}=units[kind];
@@ -163,6 +171,10 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   guard:{price:2,grade:1},
   archer:{price:3,grade:2},
   medic:{price:3,grade:3},
+  luteMinstrel:{price:4,grade:3},
+  violetWitch:{price:6,grade:4},
+  dirgeBanshee:{price:4,grade:3},
+  soulWarden:{price:3,grade:3},
   king:{price:5,grade:3},
   page:{price:1,grade:1},
   orc:{price:3,grade:1},
@@ -211,7 +223,7 @@ export const SKELETON_SUMMON_COUNT=2;
 export const ORC_SUMMON_MIN_GRADE=3;
 const shopSpells = {
   'search': {name:'搜索', price:2, grade:3, text:'激活时，从队伍中数量最多的种族搜寻 1 名棋子。三选一，免费招募。'},
-  'surge': {name:'魔力强化', price:3, grade:2, text:'使相邻友方单位永久获得 '+statGain(2,2)+'。'},
+  'surge': {name:'魔力强化', price:1, grade:2, text:'使相邻友方单位永久获得 '+statGain(2,2)+'。'},
   'fireball': {name:'火球术', price:4, grade:2, text:'装填。开场消灭一个随机在场敌人，并触发其死亡效果。'},
   'recruit': {name:'召唤法阵', price:2, grade:2, text:'随机招募一名人类，永久获得 '+statGain(RECRUIT_GAIN,RECRUIT_GAIN)+'，并放入一个随机空格。'},
   'summonSkeletons': {name:'灰骨法阵', price:2, grade:1, text:'将 '+SKELETON_SUMMON_COUNT+' 名骷髅兵加入队伍。'},
