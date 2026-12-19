@@ -1268,12 +1268,12 @@ test('a shared target is destroyed by the first necromancer in display order exa
   assert.equal(roll.events.length,1);
 });
 
-test('one necromancer can sacrifice another adjacent necromancer',()=>{
+test('adjacent necromancers grant no sacrifice growth or gold from one another',()=>{
   const {run,roll}=sampleSpin(['king','king'],[],(near,[left,right])=>near(left,right));
-  assert.equal(run.roster.length,1);
-  assert.equal(run.roster[0].necromancerSacrifices,1);
-  assert.equal(run.gold,21);
-  assert.equal(roll.events.length,1);
+  assert.equal(run.roster.length,2);
+  assert.ok(run.roster.every(unit=>!unit.necromancerSacrifices&&!unit.gainedAttack&&!unit.gainedHealth));
+  assert.equal(run.gold,19);
+  assert.equal(roll.events.length,0);
 });
 
 test('an Orc that reaches six attack stays in its first form',()=>{

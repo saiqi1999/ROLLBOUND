@@ -100,3 +100,28 @@ test('priest heals deployed friends once per attack even for multiple targets an
   assert.equal(guard.hp,maxHealth(guard));
   assert.equal(reserve.hp,1);
 });
+
+test('adjacent templars exclude one another even when both release on the same spin',()=>{
+  const run=newRun(42);
+  const knights=[0,1].map(lockedSlot=>Object.assign(recruit(run,'templar',10,20),{tag:'lock',lockedSlot,charge:3}));
+  Object.assign(recruit(run,'guard'),{tag:'lock',lockedSlot:4});
+  resolveSpin(run);
+  for(const knight of knights){
+    assert.equal(knight.charge,0);
+    assert.equal(knight.gainedAttack,10+units.guard.atk);
+    assert.equal(knight.gainedHealth,20+units.guard.hp);
+  }
+  assert.match(unitEffectText('templar'),/其他人类/);
+});
+
+test('adjacent necromancers survive and only gain rewards from other undead kinds',()=>{
+  const run=newRun(12);
+  const pair=[0,1].map(lockedSlot=>Object.assign(recruit(run,'king'),{tag:'lock',lockedSlot}));
+  Object.assign(recruit(run,'page'),{tag:'lock',lockedSlot:2});
+  const gold=run.gold;
+  resolveSpin(run);
+  assert.deepEqual(run.roster,pair);
+  assert.deepEqual(pair.map(unit=>unit.necromancerSacrifices??0),[0,1]);
+  assert.equal(run.gold,gold-1+2);
+  assert.match(unitEffectText('king'),/其他友方亡灵/);
+});

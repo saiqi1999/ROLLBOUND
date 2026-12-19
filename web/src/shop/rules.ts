@@ -677,7 +677,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
   const targets=positions.flatMap(position=>{
     const slot=board[position];
     const victim=slot?.type==='unit'?spin.units.get(slot.id):undefined;
-    if(!victim||!hasRace(victim.kind,'undead'))return [];
+    if(!victim||(necromancer&&victim.kind===source.kind)||!hasRace(victim.kind,'undead'))return [];
     // Death effects can raise other targets' stats or place recruits during the sweep.
     return [{position,id:victim.id,stats:unitStats(victim)}];
   });
@@ -866,7 +866,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       break;
     }
     case 'templar':{
-      const humans=neighbors.filter(human);
+      const humans=neighbors.filter(ally=>ally.kind!==source.kind&&human(ally));
       let attack=0,health=0;
       for(const ally of humans){
         const stats=unitStats(ally);
@@ -874,7 +874,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
         health+=stats.health;
       }
       grantGrowth(source,{attack,health});
-      announce(humans.length?'释放充能，永久 '+statGain(attack,health)+'。':'释放充能，周围没有人类。',humans,humans.length?[source]:[]);
+      announce(humans.length?'释放充能，永久 '+statGain(attack,health)+'。':'释放充能，周围没有其他人类。',humans,humans.length?[source]:[]);
       break;
     }
     case 'soulWarden':{

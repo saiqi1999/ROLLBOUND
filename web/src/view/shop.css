@@ -548,13 +548,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   color: #ffe5ab;
 }
 
-@property --hand-art-shift {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
 .hand-tray {
-  container-type: inline-size;
   position: absolute;
   z-index: 4;
   inset: auto var(--fan-end) var(--dock-height) 0;
@@ -568,12 +562,10 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 }
 #shop-hand {
   --fan-gaps: calc(var(--fan-slots, 4) - 1);
-  /* Resolve the overlap against the tray before entering each card container. */
+  /* Only spacing depends on the number of cards. */
   --card-width: min(210px, 39dvh, 24vw);
-  --hand-width: calc(100cqw - 2 * var(--fan-padding));
   --card-overlap: max(var(--fan-overlap),
-    calc((var(--fan-slots, 4) * var(--card-width) - var(--hand-width)) / var(--fan-gaps)));
-  --hand-art-shift: min(0px, calc((var(--fan-overlap) - var(--card-overlap)) / 2));
+    calc((var(--fan-slots, 4) * var(--card-width) - 100%) / var(--fan-gaps)));
   display: flex;
   justify-content: center;
   align-items: end;
@@ -721,10 +713,6 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   overflow: hidden;
   border: 1px solid var(--hand-trim);
   background: linear-gradient(#2922325e, #36293238), url('./pixel/cavern.png') center / cover;
-}
-/* Keep the identifying part of the art on the exposed edge of the fan. */
-#shop-hand .hand-card:not(:last-child, :hover, :focus-within, :has([aria-pressed='true'])) .hand-portrait > * {
-  translate: max(-25cqw, var(--hand-art-shift)) 0;
 }
 .hand-card .hand-portrait .sprite {
   scale: 1.5;

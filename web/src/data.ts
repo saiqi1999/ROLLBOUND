@@ -59,7 +59,7 @@ export const units = {
   dirgeBanshee: { name:'尖啸幽魂', race:'undead', hp:7, atk:3, text:'每当你召唤一个亡灵，在本场对战中，你的所有亡灵获得 +1 攻击力。' },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:({necromancerSacrifices,inBattle})=>{
     const gain=necromancerKillGain(necromancerSacrifices);
-    const activation=effectLines('激活时，消灭相邻友方亡灵。',
+    const activation=effectLines('激活时，消灭相邻的其他友方亡灵（亡灵法师除外）。',
       `每消灭 1 名，自身 ${statGain(gain,gain)}，获得 ${NECROMANCER_GOLD} 金币。`);
     return inBattle?activation:effectLines(activation,'每消灭 1 名，后续每次攻血收益 +1/+3。');
   } },
@@ -78,7 +78,7 @@ export const units = {
   axeman: { name:'监狱守卫', race:'human', hp:10, atk:2, text:'购买人类棋子时，获得 3 张魔力强化。' },
   lancer: { name:'长枪兵', race:'human', hp:6, atk:2, text:`激活时，若相邻有空格，自身 ${statGain(2,1)}。` },
   templar: { name:'圣殿骑士', race:'human', hp:9, atk:2, text:
-    `充能 ${TEMPLAR_CHARGE}，获得相邻所有人类的攻击力与生命值之和。` },
+    `充能 ${TEMPLAR_CHARGE}，获得相邻所有其他人类的攻击力与生命值之和（圣殿骑士除外）。` },
   wizard: { name:'法师', race:'human', hp:7, atk:2, text:({spellCasts,inBattle})=>{
     const gain=wizardEntryGain(spellCasts);
     const activation=`激活时，使相邻单位 ${statGain(gain,gain)}。`;
