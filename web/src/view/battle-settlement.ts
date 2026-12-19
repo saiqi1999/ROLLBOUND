@@ -32,6 +32,7 @@ export function battleRewards(run:Run){
   if(run.battle?.roundRemovalReward)rewards.set('remove',(rewards.get('remove')??0)+1);
   const prizes=[...rewards].map(([tag,count])=>
     '获得 '+magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）');
+  if(run.battle?.graveGold)prizes.push('掘墓骷髅 · 金币 +'+run.battle.graveGold);
   if(run.battle?.pactStrengthReward)prizes.push('恶魔契约强度 +'+run.battle.pactStrengthReward);
   return prizes.length?'<p class="tag-reward">'+prizes.join(' · ')+'</p>':'';
 }

@@ -48,6 +48,7 @@ export type Battle = {
   recruitedDeaths:[number,number];
   tagRewards?:TagId[];
   roundRemovalReward?:true;
+  graveGold?:number;
   pactStrengthReward?:number;
   openingResolved:boolean;
   openingSpells:OpeningSpell[];
@@ -89,7 +90,7 @@ const profiles:Record<Kind,ReturnType<typeof pace>>={
   guard:pace(54,10,2),
   archer:pace(60,9,3,ranged),
   luteMinstrel:pace(53,11,3,ranged),violetWitch:pace(48,11,3,ranged),
-  dirgeBanshee:pace(64,11,3,ranged),starJelly:pace(47,11,3,ranged),soulWarden:pace(47,11,3),
+  dirgeBanshee:pace(64,11,3,ranged),starJelly:pace(47,11,3,ranged),graveDigger:pace(54,10,2),soulWarden:pace(47,11,3),
   medic:pace(47,11,3,ranged),
   soldier:pace(64,9,2),
   swordsman:pace(72,8,2),

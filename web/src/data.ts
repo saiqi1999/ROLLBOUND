@@ -25,6 +25,7 @@ export const SKELETON_NEIGHBOR_GAIN=1;
 export const EVIL_EYE_RACE_COUNT=3;
 export const EVIL_EYE_GAIN=10;
 export const EVIL_EYE_GOLD=3;
+export const GRAVE_GOLD_PERCENT=30;
 export const BONE_ATTACK_GAIN=4;
 export const FEL_SQUIRE_GAIN=3;
 export const FEL_KNIGHT_RETURN_LIMIT=3;
@@ -67,6 +68,8 @@ export const units = {
   orc: { name:'兽人', race:'orc', hp:10, atk:3, text:effectLines(
     `回合结束时，自身 ${statGain(ORC_ROUND_END_GAIN,ORC_ROUND_END_GAIN)}。`,
     `攻击力达到 ${ORC_EVOLUTION_ATTACK} 时，进化为重甲兽人。`) },
+  graveDigger: { name:'掘墓骷髅', race:'undead', hp:7, atk:2, text:
+    `每当其他友方亡灵死亡时，若自身在场，有 ${GRAVE_GOLD_PERCENT}% 的概率获得 1 金币。` },
   bone: { name:'骷髅弓箭手', race:'undead', hp:7, atk:2, text:
     `友方亡灵死亡时，若自身在场，获得 +${BONE_ATTACK_GAIN} 攻击。` },
   soldier: { name:'士兵', race:'human', hp:6, atk:2, text:`激活时，使同盘其他友方人类 +${scaledHealth(1)} 生命。` },
@@ -180,6 +183,7 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   king:{price:5,grade:3},
   page:{price:1,grade:1},
   orc:{price:3,grade:1},
+  graveDigger:{price:2,grade:2},
   bone:{price:2,grade:2},
   soldier:{price:2,grade:1},
   swordsman:{price:3,grade:2},

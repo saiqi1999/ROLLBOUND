@@ -12,7 +12,7 @@ import {
   chargeLimit,races,type Race,unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
 } from '../data.ts';
-import {activateDeathEffects} from '../death-effects.ts';
+import {activateDeathEffects,digGold,undeadDeathListeners} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
 import type {Run} from '../engine.ts';
 import {pick,shuffle,rng,type RandomState} from '../battle/random.ts';
@@ -684,7 +684,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
   if(!targets.length)return;
   const removed:string[]=[],names:string[]=[],rewards:string[]=[];
   const buffed=[source.id];
-  let archerTriggers=0,cornerArchers=0,attackGain=0,healthGain=0;
+  let graveGold=0,archerTriggers=0,cornerArchers=0,attackGain=0,healthGain=0;
   for(const {position,id,stats} of targets){
     const victim=detachShopUnit(run,id);
     if(!victim)continue;
@@ -720,14 +720,22 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
       rewards.push(death.text);
       buffed.push(...death.buffed);
     }
-    const archers=onBoard(spin).filter(unit=>unit.kind==='bone');
-    for(const archer of archers){
-      const extra=takeCornerActivation(spin,archer);
+    for(const listener of undeadDeathListeners(onBoard(spin))){
+      const extra=takeCornerActivation(spin,listener);
       const activations=extra?2:1;
+      if(listener.kind==='graveDigger'){
+        for(let i=0;i<activations;i++){
+          if(!digGold(spin.random))continue;
+          run.gold++;
+          graveGold++;
+          buffed.push(listener.id);
+        }
+        continue;
+      }
       archerTriggers+=activations;
       if(extra)cornerArchers++;
-      grantGrowth(archer,{attack:BONE_ATTACK_GAIN*activations});
-      buffed.push(archer.id);
+      grantGrowth(listener,{attack:BONE_ATTACK_GAIN*activations});
+      buffed.push(listener.id);
     }
   }
   if(!removed.length)return;
@@ -738,6 +746,7 @@ function resolveUndeadDestruction(spin:Spin,source:UnitInstance,positions:number
     necromancer?'金币 +'+removed.length*NECROMANCER_GOLD:'回合结束时召回 '+limitFelKnightReturns(run)+' 名亡灵',
     ...(necromancer?['下次每名 '+statGain(nextGain,nextGain)]:[]),
     ...rewards,
+    ...(graveGold?['掘墓骷髅 · 金币 +'+graveGold]:[]),
     ...(archerTriggers?['骷髅弓箭手触发 '+archerTriggers+' 次，各次自身永久 +'+BONE_ATTACK_GAIN+' 攻击']:[]),
     ...(cornerArchers?['角落额外触发 '+cornerArchers+' 次']:[]),
   ];

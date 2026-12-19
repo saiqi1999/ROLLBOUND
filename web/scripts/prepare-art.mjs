@@ -21,7 +21,7 @@ const names={
   succubusReaper:'Demoness_A',flailBearer:'Demoness_B',twinbladeLord:'Demon_E',bloodMouth:'Blood Monster_B',
   tauren:'Minotaur',cursedSkull:'Ghostfire',evilEye:'Eyeball Monster',fleshImp:'Blood Monster_A',
 };
-const pending={starJelly:'starJelly',luteMinstrel:'luteMinstrel',violetWitch:'violetWitch',dirgeBanshee:'dirgeBanshee',soulWarden:'soulWarden'};
+const pending={graveDigger:'graveDigger',starJelly:'starJelly',luteMinstrel:'luteMinstrel',violetWitch:'violetWitch',dirgeBanshee:'dirgeBanshee',soulWarden:'soulWarden'};
 const customUnits={spellblade:'tideguard',...pending};
 const felUnits=new Set(['warlock','felSquire','felGuard','felKnight']);
 const warlockRobe=new Map([

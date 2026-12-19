@@ -1,6 +1,13 @@
-import {ARMORED_SKELETON_SPAWNS,FEL_SQUIRE_GAIN,orcKinds,type Kind} from './data.ts';
-import {pick,type RandomState} from './battle/random.ts';
+import {GRAVE_GOLD_PERCENT,ARMORED_SKELETON_SPAWNS,FEL_SQUIRE_GAIN,orcKinds,type Kind} from './data.ts';
+import {rng,pick,type RandomState} from './battle/random.ts';
 import {teamTagGain,type AppliedTag} from './magic-tags.ts';
+
+// Feed only surviving, active allies after a real undead death, never a copied death effect.
+export function undeadDeathListeners<T extends {kind:Kind}>(allies:T[]){
+  return allies.filter(unit=>unit.kind==='bone'||unit.kind==='graveDigger');
+}
+
+export const digGold=(random:RandomState)=>rng(random)<GRAVE_GOLD_PERCENT/100;
 
 type DeathEffectActions = {
   growAllies(amount:number,scope:'field'|'roster'):void;

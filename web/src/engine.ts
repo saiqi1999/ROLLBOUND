@@ -96,6 +96,7 @@ function finishBattle(run:Run,battle:Battle,outcome:Outcome){
   const rewards=roundRewards(run.stage);
   if(rewards.length)(battle.tagRewards??=[]).push(...rewards);
   for(const tag of battle.tagRewards??[])addTag(run.tagInventory,tag);
+  run.gold+=battle.graveGold??0;
   if(battle.pactStrengthReward)strengthenDemonPacts(run,battle.pactStrengthReward);
   run.phase='result';
 }

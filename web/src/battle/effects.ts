@@ -1,7 +1,7 @@
 import type {StoredSoul} from '../shop/model.ts';
 import {applyAura,auraGain} from '../summons.ts';
 import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
-import {activateDeathEffects} from '../death-effects.ts';
+import {activateDeathEffects,digGold,undeadDeathListeners} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
 import {statGain} from '../health.ts';
 import {magicTags,randomTagIds} from '../magic-tags.ts';
@@ -101,7 +101,15 @@ export function createEffects(battle:Battle,record:RecordMoment){
       },
     });
     if(hasRace(unit.kind,'undead')){
-      const archers=battle.units.filter(other=>other.side===unit.side&&other.kind==='bone'&&deployed(other));
+      const listeners=undeadDeathListeners(battle.units.filter(other=>other.side===unit.side&&deployed(other)));
+      const archers=listeners.filter(other=>other.kind==='bone');
+      if(unit.side===0){
+        const winners=listeners.filter(other=>other.kind==='graveDigger'&&digGold(battle.runtime.effectRandom));
+        if(winners.length){
+          battle.graveGold=(battle.graveGold??0)+winners.length;
+          buff('阵亡',unit,winners,'使掘墓骷髅获得 '+winners.length+' 金币，战后结算。','+1 金');
+        }
+      }
       for(const archer of archers)grantBattleStats(archer,BONE_ATTACK_GAIN,0);
       buff('阵亡',unit,archers,'使在场友方骷髅弓箭手各自获得 +'+BONE_ATTACK_GAIN+' 攻击。','+'+BONE_ATTACK_GAIN+' 攻','empower');
     }

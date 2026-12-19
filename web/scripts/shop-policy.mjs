@@ -13,7 +13,7 @@ const priorities={
   human:{luteMinstrel:83,guard:92,soldier:74,lancer:86,archer:84,swordsman:84,axeman:104,wizard:129,templar:101,medic:64},
   orc:{orc:83,armoredOrc:103,orcRider:48,werewolf:117,werebear:83,tauren:56,eliteOrc:150,warlock:42,
     felSquire:79,felGuard:51,felKnight:30},
-  undead:{soulWarden:95,starJelly:100,dirgeBanshee:115,page:63,bone:83,armoredSkeleton:86,greatswordSkeleton:119,king:145,felSquire:105,felGuard:91,felKnight:103},
+  undead:{graveDigger:85,soulWarden:95,starJelly:100,dirgeBanshee:115,page:63,bone:83,armoredSkeleton:86,greatswordSkeleton:119,king:145,felSquire:105,felGuard:91,felKnight:103},
   demon:{violetWitch:115,demonImp:113,hellbat:98,hellhound:97,demonArcher:63,tridentGuard:110,hellSlime:43,
     hammerPunisher:45,succubusReaper:83,flailBearer:128,twinbladeLord:146,flameGolem:100,bloodMouth:112},
   neutral:{starJelly:100,slime:80,bat:98},
