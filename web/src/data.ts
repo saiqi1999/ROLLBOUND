@@ -54,7 +54,7 @@ export const units = {
   luteMinstrel: { name:'吟游诗人', race:'human', hp:7, atk:2, text:'友方充能单位会激活两次。' },
   violetWitch: { name:'恶魔公主', race:'demon', hp:9, atk:4, text:'法术会释放两次。' },
   starJelly: { name:'星灯水母', race:[], hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
-  soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:'激活时，将相邻最多 3 名其他亡灵存入灯中。死亡时，召唤灯中的亡灵。' },
+  soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:'激活时，将最多 3 名相邻亡灵存入灯中（引魂人除外）。死亡时，召唤灯中的亡灵。' },
   dirgeBanshee: { name:'丧歌女妖', race:'undead', hp:7, atk:3, text:({dirgeSummons})=>
     `每当你召唤一个亡灵，使其获得 +${dirgeGain(dirgeSummons)} 攻击力，并永久提升此效果。` },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:({necromancerSacrifices,inBattle})=>{
@@ -162,6 +162,7 @@ export function unitRaces(kind:Kind):readonly Race[]{
   return typeof race==='string'?[race]:race;
 }
 export const hasRace=(kind:Kind,race:Race)=>unitRaces(kind).includes(race);
+export const canEnterLamp=(kind:Kind)=>kind!=='soulWarden'&&hasRace(kind,'undead');
 export const humanKinds=unitKinds.filter(kind=>hasRace(kind,'human'));
 export const orcKinds=unitKinds.filter(kind=>hasRace(kind,'orc'));
 export function unitEffectText(kind:Kind,context:UnitEffectContext={}){

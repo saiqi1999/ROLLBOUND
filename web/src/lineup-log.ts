@@ -2,7 +2,7 @@ import type {Run} from './engine.ts';
 import {FIELD_LIMIT,type Unit} from './battle/model.ts';
 import {currentAttack,unscaledMaxHealth} from './battle/unit-state.ts';
 import type {StoredSoul} from './shop/model.ts';
-import {hasRace,units,type Kind} from './data.ts';
+import {canEnterLamp,units,type Kind} from './data.ts';
 import {normalizeAppliedTag,type RecordedAppliedTag} from './magic-tags.ts';
 
 export {BATTLE_RULESET} from './battle/model.ts';
@@ -22,25 +22,24 @@ export type LineupRecord = {
 
 const unitIdPattern=/^0-\d+(?:-clone)?$/;
 const unitFields=new Set(['id','kind','atk','hp','armor','tag','cloneOf','lamp','dirgeSummons']);
-const soulFields=new Set(['kind','gainedAttack','gainedHealth','startingArmor','tag','dirgeSummons','lamp']);
+const soulFields=new Set(['kind','gainedAttack','gainedHealth','startingArmor','tag','dirgeSummons']);
 const count=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
 
-function validLamp(kind:Kind,lamp:unknown,depth=0):boolean{
+function validLamp(kind:Kind,lamp:unknown):boolean{
   if(lamp===undefined)return true;
-  if(kind!=='soulWarden'||depth>=64||!Array.isArray(lamp)||lamp.length>3)return false;
+  if(kind!=='soulWarden'||!Array.isArray(lamp)||lamp.length>3)return false;
   return lamp.every(s=>s&&typeof s==='object'&&Object.keys(s).every(key=>soulFields.has(key))&&
-    typeof s.kind==='string'&&Object.hasOwn(units,s.kind)&&hasRace(s.kind,'undead')&&
+    typeof s.kind==='string'&&Object.hasOwn(units,s.kind)&&canEnterLamp(s.kind)&&
     [s.gainedAttack,s.gainedHealth,s.startingArmor].every(count)&&
     (s.tag===undefined||(s.tag!=='lock'&&normalizeAppliedTag(s.tag)===s.tag))&&
-    (s.dirgeSummons===undefined||(s.kind==='dirgeBanshee'&&count(s.dirgeSummons)))&&
-    validLamp(s.kind,s.lamp,depth+1));
+    (s.dirgeSummons===undefined||(s.kind==='dirgeBanshee'&&count(s.dirgeSummons))));
 }
 
 // Keep local names and placement data out of the playtest archive.
 function snapshotSoul(soul:StoredSoul):StoredSoul{
-  const {kind,gainedAttack,gainedHealth,startingArmor,tag,dirgeSummons,lamp}=soul;
+  const {kind,gainedAttack,gainedHealth,startingArmor,tag,dirgeSummons}=soul;
   return {kind,gainedAttack,gainedHealth,startingArmor,...(tag&&tag!=='lock'?{tag}:{}),
-    ...(dirgeSummons?{dirgeSummons}:{}),...(lamp?.length?{lamp:lamp.map(snapshotSoul)}:{})};
+    ...(dirgeSummons?{dirgeSummons}:{})};
 }
 
 function isLineupUnit(value:unknown):value is LineupUnit{

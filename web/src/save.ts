@@ -1,4 +1,4 @@
-import {encounters,tagOffer,unitOffer,units} from './data.ts';
+import {canEnterLamp,encounters,tagOffer,unitOffer,units} from './data.ts';
 import {RUN_SAVE_VERSION,type Run} from './engine.ts';
 import {expeditionProgress} from './expedition.ts';
 import {normalizeAppliedTag,normalizeTag,type AppliedTag,type TagInventory} from './magic-tags.ts';
@@ -47,6 +47,7 @@ export function loadRun():Run|undefined{
   try{
     let removedStoryId=false;
     const saved:StoredRun|null=JSON.parse(localStorage.getItem(key)??'null',(field,value)=>{
+      if(field==='lamp'&&Array.isArray(value))return value.filter(s=>s&&Object.hasOwn(units,s.kind)&&canEnterLamp(s.kind));
       if(field!=='storyId')return value;
       removedStoryId=true;
       return undefined;

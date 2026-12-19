@@ -46,7 +46,6 @@ export function createEffects(battle:Battle,record:RecordMoment){
       if(soul){
         unit.shield=soul.startingArmor;
         unit.tag=soul.tag;
-        unit.lamp=soul.lamp;
         unit.dirgeSummons=soul.dirgeSummons;
         unit.necromancerSacrifices=soul.necromancerSacrifices;
       }

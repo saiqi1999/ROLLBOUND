@@ -7,7 +7,7 @@ import {
   EVIL_EYE_GAIN,EVIL_EYE_GOLD,EVIL_EYE_RACE_COUNT,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,
   GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,HELLHOUND_PACT_COUNT,NECROMANCER_GOLD,
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
-  TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,hasRace,humanKinds,orcKinds,
+  TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,canEnterLamp,hasRace,humanKinds,orcKinds,
   SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellbladeGain,spellOffer,spells,tagOffer,
   chargeLimit,races,type Race,unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
@@ -634,8 +634,6 @@ function triggerShopDeath(spin:Spin,source:UnitInstance){
   });
   if(source.kind==='soulWarden'&&source.lamp?.length){
     const returned=source.lamp.map(soul=>addSpinUnit(spin,soul.kind,0,0,undefined,soul));
-    // A nested warden may release its lamp, but cannot swallow its summoner in this spin.
-    for(const unit of returned)if(unit.kind==='soulWarden')spin.granted.add('soulWarden:'+unit.id);
     descriptions.push('灯中召唤 '+returned.map(name).join('、'));
     buffed.push(...returned.map(unit=>unit.id));
   }
@@ -863,11 +861,11 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
     }
     case 'soulWarden':{
       const room=3-(source.lamp?.length??0);
-      const victims=neighbors.filter(other=>other.id!==source.id&&hasRace(other.kind,'undead')).slice(0,room);
+      const victims=neighbors.filter(other=>canEnterLamp(other.kind)).slice(0,room);
       if(!victims.length||!takeLinkActivation(spin,source,source.kind,extra))break;
       for(const victim of victims){
         const slot=board.findIndex(piece=>piece?.id===victim.id);
-        const {id,lockedSlot,...soul}=victim;
+        const {id,lockedSlot,lamp,...soul}=victim;
         if(soul.tag==='lock')delete soul.tag;
         (source.lamp??=[]).push(structuredClone(soul));
         detachShopUnit(run,id);

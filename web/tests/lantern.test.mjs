@@ -49,6 +49,12 @@ test('lamp survives cloud validation and enemy replay, real death returns tempor
   assert.ok(!('personalName' in souls[0]));
   const mirror=createBattle({id:'x',seed:7,allies:run.roster,enemies:lineup,openingSpells:[]});
   assert.deepEqual(mirror.units.find(u=>u.side===1&&u.kind==='soulWarden').lamp,souls);
+  souls[0].kind='soulWarden';
+  assert.equal(isLineup(lineup),false);
+  souls[0].kind='bone';
+  souls[0].lamp=[];
+  assert.equal(isLineup(lineup),false);
+  delete souls[0].lamp;
   souls[0].id='0-1';
   assert.equal(isLineup(lineup),false);
   const foe=battle.units.find(u=>u.side===1),warden=battle.units.find(u=>u.kind==='soulWarden');
@@ -58,17 +64,17 @@ test('lamp survives cloud validation and enemy replay, real death returns tempor
   assert.deepEqual(returned.map(u=>u.personalName),warden.lamp.map(s=>s.personalName));
   assert.equal(new Set(battle.units.map(u=>u.id)).size,battle.units.length);
 });
-test('a nested lamp returns as a new independent warden without swallowing its summoner',()=>{
+test('adjacent wardens never capture each other or use a slot for another warden',()=>{
   const run=newRun(7);
-  const outer=put(run,'soulWarden',5),inner=put(run,'soulWarden',6);
-  inner.lamp=[{kind:'bone',startingArmor:1,gainedHealth:2,gainedAttack:3,personalName:'星火'}];
-  put(run,'starJelly',9);
+  const first=put(run,'soulWarden',5),second=put(run,'soulWarden',0);
   assert.ok(resolveSpin(run));
-  const copy=run.roster.find(u=>u.kind==='soulWarden'&&u!==outer);
-  assert.ok(run.roster.includes(outer));
-  assert.notEqual(copy.id,inner.id);
-  assert.equal(copy.personalName,inner.personalName);
-  assert.deepEqual(copy.lamp,inner.lamp);
-  copy.lamp[0].gainedAttack++;
-  assert.equal(outer.lamp[0].lamp[0].gainedAttack,3);
+  assert.deepEqual(run.roster,[first,second]);
+  for(const slot of [2,6,10])put(run,'bone',slot);
+  assert.ok(resolveSpin(run));
+  assert.deepEqual(run.roster,[first,second]);
+  assert.deepEqual(first.lamp.map(s=>s.kind),['bone','bone','bone']);
+  assert.equal(second.lamp,undefined);
+  assert.ok(resolveSpin(run));
+  assert.deepEqual(run.roster,[first,second]);
+  assert.equal(second.lamp,undefined);
 });

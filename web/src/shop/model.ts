@@ -7,7 +7,7 @@ export type UnitInstance = {
   lamp?:StoredSoul[];charge?:number;dirgeSummons?:number;lockedSlot?:number;
 };
 // Stored units have no live identity or claim on a locked wheel slot.
-export type StoredSoul=Omit<UnitInstance,'id'|'lockedSlot'>;
+export type StoredSoul=Omit<UnitInstance,'id'|'lockedSlot'|'lamp'>;
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
 export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});
 export type OpeningSpell = SpellInstance&{kind:'fireball'};
