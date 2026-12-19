@@ -65,7 +65,7 @@ export function saveMissingMirrorLineups(run:CurrentOpponent,bundle:MirrorBundle
 
 function savedLineupCode(lineup:Lineup){
   const key=JSON.stringify([lineup.starters,lineup.reserves].map(group=>group.map(unit=>
-    [unit.kind,unit.atk,unit.hp,unit.armor,unit.tag??'',unit.lamp,unit.dirgeSummons])));
+    [unit.kind,unit.atk,unit.hp,unit.armor,unit.tag??'',unit.lamp,lineup.undeadAura])));
   let hash=0x811c9dc5;
   for(let index=0;index<key.length;index++)hash=Math.imul(hash^key.charCodeAt(index),0x01000193);
   return (hash>>>0).toString(16).padStart(8,'0');

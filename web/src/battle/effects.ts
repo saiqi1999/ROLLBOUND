@@ -1,5 +1,5 @@
 import type {StoredSoul} from '../shop/model.ts';
-import {dirgeAttack} from '../summons.ts';
+import {applyAura,auraGain} from '../summons.ts';
 import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
 import {activateDeathEffects} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
@@ -22,8 +22,12 @@ function applyDamage(target:Unit,damage:number){
 }
 
 export function empowerSummon(battle:Battle,unit:Unit){
-  const gain=dirgeAttack(unit,battle.units.filter(other=>other.side===unit.side&&deployed(other)));
-  if(gain)grantBattleStats(unit,gain,0);
+  const side=unit.side;
+  const gain=auraGain(unit,battle.units.filter(other=>other.side===side&&deployed(other)));
+  const total=battle.undeadAura[side]+=gain;
+  if(gain){
+    for(const ally of battle.units)if(ally.side===side)applyAura(ally,total);
+  }else applyAura(unit,total);
 }
 
 export function createEffects(battle:Battle,record:RecordMoment){
@@ -46,7 +50,6 @@ export function createEffects(battle:Battle,record:RecordMoment){
       if(soul){
         unit.shield=soul.startingArmor;
         unit.tag=soul.tag;
-        unit.dirgeSummons=soul.dirgeSummons;
         unit.necromancerSacrifices=soul.necromancerSacrifices;
       }
       unit.temporary=true;

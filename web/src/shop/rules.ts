@@ -1,5 +1,5 @@
 import type {StoredSoul} from './model.ts';
-import {dirgeAttack} from '../summons.ts';
+import {applyAura,auraGain} from '../summons.ts';
 import {scaledHealth,statGain} from '../health.ts';
 import {
   ARMORED_ORC_EVOLUTION_ATTACK,ARMORED_ORC_NEIGHBOR_GAIN,
@@ -7,7 +7,7 @@ import {
   EVIL_EYE_GAIN,EVIL_EYE_GOLD,EVIL_EYE_RACE_COUNT,FEL_KNIGHT_RETURN_LIMIT,FLAME_GOLEM_STAT_PERCENT,
   GREATSWORD_COPY_GAIN,HELL_SLIME_PACT_COUNT,HELL_SLIME_PACT_STRENGTH,HELLHOUND_PACT_COUNT,NECROMANCER_GOLD,
   ORC_EVOLUTION_ATTACK,ORC_ROUND_END_GAIN,ORC_SUMMON_MIN_GRADE,RECRUIT_GAIN,REFRESH_COST,SKELETON_SUMMON_COUNT,SWORDSMAN_HUMANS,
-  TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,canEnterLamp,hasRace,humanKinds,orcKinds,
+  TRIDENT_GUARD_SPELL_GAIN,WEREBEAR_PURCHASE_MAX_GRADE,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,LAMP_CAPACITY,canEnterLamp,hasRace,humanKinds,orcKinds,
   SKELETON_NEIGHBOR_GAIN,necromancerKillGain,shopKinds,shopSpellKinds,spellbladeGain,spellOffer,spells,tagOffer,
   chargeLimit,races,type Race,unitGrade,unitOffer,unitRaces,units,wizardEntryGain,
   type Kind,type Offer,type SpellKind,
@@ -32,13 +32,20 @@ function previewRandom(seed:number,stage:number,salt=0){
 }
 
 // Only newly occupied unit identities count. Moving around the wheel is not a summon.
-function arrivingUndead(roster:UnitInstance[],board:ShopSlot[],previous:ShopSlot[]){
+type AuraOwner=Pick<Run,'roster'|'undeadAura'>;
+function growAura(owner:AuraOwner,gain:number){
+  if(!gain)return;
+  owner.undeadAura=(owner.undeadAura??0)+gain;
+  for(const unit of owner.roster)applyAura(unit,owner.undeadAura);
+}
+function arrivingUndead(owner:AuraOwner,board:ShopSlot[],previous:ShopSlot[]){
+  const {roster}=owner;
   if(!roster.some(unit=>unit.kind==='dirgeBanshee'))return;
   const old=new Set(previous.map(slot=>slot?.id));
   const team=onBoard({board,units:new Map(roster.map(unit=>[unit.id,unit]))});
-  for(const unit of team){
-    if(!old.has(unit.id))unit.gainedAttack+=dirgeAttack(unit,team);
-  }
+  let gain=0;
+  for(const unit of team)if(!old.has(unit.id))gain+=auraGain(unit,team);
+  growAura(owner,gain);
 }
 
 function placePreview(
@@ -154,13 +161,13 @@ export function updateSavedShopOffers(run:Run){
 }
 
 export function createShop(
-  seed:number,stage:number,roster:UnitInstance[]=[],carriedOffers:readonly (Offer|undefined)[]=[],spells:SpellInstance[]=[],
+  seed:number,stage:number,roster:UnitInstance[]=[],carriedOffers:readonly (Offer|undefined)[]=[],spells:SpellInstance[]=[],owner?:AuraOwner,
 ):ShopState{
   const keptOffers=keepUnlockedShopOffers(stage,carriedOffers);
   const slots=keptOffers.flatMap((offer,index)=>offer?[index]:[]);
   const random=previewRandom(seed,stage);
   const board=drawShopBoard(roster,[],random);
-  arrivingUndead(roster,board,[]);
+  if(owner)arrivingUndead(owner,board,[]);
   placeSpellPreviews(board,spells,random,wheelReservations(roster));
   return {
     offers:nameOffers(shopOffers(seed,stage,0,keptOffers),seed+':'+stage+':0',roster),refreshes:0,paidSpins:0,openingSpells:[],
@@ -210,6 +217,7 @@ function newRecruitIdentity(run:Run,kind:Kind){
 export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0,personalName?:string){
   const named=personalName?{id:nextUnitId(run),personalName}:newRecruitIdentity(run,kind);
   const unit:UnitInstance={...named,kind,gainedAttack,gainedHealth,startingArmor:0};
+  applyAura(unit,run.undeadAura);
   run.roster.push(unit);
   return unit;
 }
@@ -283,7 +291,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
     for(const [index,unit] of recruits.entries()){
       if(!placePreview(board,unitSlot(unit),random,reserved,index===0?preferredSlot:undefined))break;
     }
-    arrivingUndead(run.roster,board,previousBoard);
+    arrivingUndead(run,board,previousBoard);
     if(hasRace(kind,'human')){
       for(const unit of run.roster){
         if(unit.kind==='axeman')for(let i=0;i<3;i++)addSpell(run,'surge');
@@ -355,6 +363,7 @@ export function joinPendingRecruits(run:Run,timing:'spin'|'roundEnd'='spin'){
     if(recruit.atRoundEnd&&timing==='spin')waiting.push(recruit);
     else{
       delete recruit.atRoundEnd;
+      applyAura(recruit,run.undeadAura);
       run.roster.push(recruit);
       grantRecruitRewards(run,recruit);
       joined.push(recruit);
@@ -422,7 +431,7 @@ function addSpinUnit(spin:Spin,kind:Kind,attack=0,health=0,position?:number,soul
   const open=position??randomOpenSlot(spin.board,spin.random,shopReservations(spin.run));
   if(open!==undefined){
     writeSpinSlot(spin,open,unitSlot(unit));
-    unit.gainedAttack+=dirgeAttack(unit,onBoard(spin));
+    growAura(spin.run,auraGain(unit,onBoard(spin)));
     spin.joined.add(unit.id);
   }
   return unit;
@@ -509,7 +518,7 @@ export function chooseSearch(run:Run,index:number){
   const reserved=shopReservations(run);
   const previousBoard=run.shop.board.slice();
   placePreview(run.shop.board,unitSlot(unit),random,reserved);
-  arrivingUndead(run.roster,run.shop.board,previousBoard);
+  arrivingUndead(run,run.shop.board,previousBoard);
   placeSpellPreviews(run.shop.board,run.spells.slice(previous),random,reserved);
   return unit;
 }
@@ -860,12 +869,12 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       break;
     }
     case 'soulWarden':{
-      const room=3-(source.lamp?.length??0);
+      const room=LAMP_CAPACITY-(source.lamp?.length??0);
       const victims=neighbors.filter(other=>canEnterLamp(other.kind)).slice(0,room);
       if(!victims.length||!takeLinkActivation(spin,source,source.kind,extra))break;
       for(const victim of victims){
         const slot=board.findIndex(piece=>piece?.id===victim.id);
-        const {id,lockedSlot,lamp,...soul}=victim;
+        const {id,lockedSlot,lamp,undeadAura,...soul}=victim;
         if(soul.tag==='lock')delete soul.tag;
         (source.lamp??=[]).push(structuredClone(soul));
         detachShopUnit(run,id);
@@ -980,7 +989,7 @@ export function resolveSpin(run:Run){
   const seed=(run.seed^Math.imul(run.stage+1,0xb4b82e39)^Math.imul(++run.shop.paidSpins,0x7f4a7c15))>>>0;
   const reserved=shopReservations(run);
   const {board,positioned}=drawPaidShopBoard(run.roster,run.spells,{rng:seed},reserved);
-  arrivingUndead(run.roster,board,run.shop.board);
+  arrivingUndead(run,board,run.shop.board);
   const drawn=wheelFrame(board,run.roster,[...reserved.keys()]);
   const spin:Spin={
     run,board,units:new Map(run.roster.map(unit=>[unit.id,unit])),random:{rng:(seed^0x92dbf76b)>>>0},events:[],

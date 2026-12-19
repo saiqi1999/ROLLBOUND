@@ -83,7 +83,7 @@ export function recover(actor:Actor,readyAt:number){
 }
 
 export function currentAttack(unit:Unit){
-  return units[unit.kind].atk+unit.bonus+(unit.battleAttackBonus??0);
+  return units[unit.kind].atk+unit.bonus+(unit.undeadAura??0)+(unit.battleAttackBonus??0);
 }
 
 export function unscaledMaxHealth(unit:Unit){

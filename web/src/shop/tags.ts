@@ -1,3 +1,4 @@
+import {applyAura} from '../summons.ts';
 import {pick} from '../battle/random.ts';
 import {neighborSlots,unitSlot} from './wheel.ts';
 import {shopKinds,unitGrade,SLIME_REMOVAL_GAIN,type Offer} from '../data.ts';
@@ -43,7 +44,7 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
     delete unit.necromancerSacrifices;
     delete unit.spellbladeActivations;
     delete unit.charge;
-    delete unit.dirgeSummons;
+    applyAura(unit,run.undeadAura);
     delete unit.lamp;
     run.shop.board[slot]=unitSlot(unit);
     return {...result,mutated:true};

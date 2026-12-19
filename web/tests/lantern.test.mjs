@@ -10,10 +10,10 @@ const put=(run,kind,slot)=>Object.assign(recruit(run,kind),{tag:'lock',lockedSlo
 function fixture(){
   const run=newRun(1);
   const warden=put(run,'soulWarden',5);
-  const bones=[0,1,2,4].map(slot=>put(run,'bone',slot));
+  const bones=[0,1,2,4,6,8,9].map(slot=>put(run,'bone',slot));
   for(const unit of bones)unit.gainedAttack=7;
   assert.ok(resolveSpin(run));
-  assert.equal(warden.lamp.length,3);
+  assert.equal(warden.lamp.length,6);
   assert.equal(run.roster.length,2);
   assert.ok(run.roster.includes(warden));
   for(const soul of warden.lamp){
@@ -24,11 +24,11 @@ function fixture(){
 }
 test('jelly repeatedly releases saved souls with original names and fresh IDs',()=>{
   const run=fixture(),warden=run.roster[0];
-  put(run,'starJelly',6);
+  put(run,'starJelly',10);
   for(let n=1;n<=2;n++){
     assert.ok(resolveSpin(run));
-    assert.equal(warden.lamp.length,3);
-    assert.equal(new Set(run.roster.map(u=>u.id)).size,3+3*n);
+    assert.equal(warden.lamp.length,6);
+    assert.equal(new Set(run.roster.map(u=>u.id)).size,3+6*n);
     for(const soul of warden.lamp){
       const copies=run.roster.filter(u=>u.personalName===soul.personalName);
       assert.equal(copies.length,n);
@@ -45,7 +45,7 @@ test('lamp survives cloud validation and enemy replay, real death returns tempor
   const lineup=JSON.parse(JSON.stringify(captureLineup(run).lineup));
   assert.ok(isLineup(lineup));
   const souls=lineup.starters.find(u=>u.kind==='soulWarden').lamp;
-  assert.equal(souls.length,3);
+  assert.equal(souls.length,6);
   assert.ok(!('personalName' in souls[0]));
   const mirror=createBattle({id:'x',seed:7,allies:run.roster,enemies:lineup,openingSpells:[]});
   assert.deepEqual(mirror.units.find(u=>u.side===1&&u.kind==='soulWarden').lamp,souls);

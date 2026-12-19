@@ -1,6 +1,6 @@
 import {BATTLE_RULESET,COMBAT} from '../battle/model.ts';
 import {createBattle,simulateBattleWindow} from '../battle/resolve.ts';
-import {units} from '../data.ts';
+import {hasRace,units} from '../data.ts';
 import type {Lineup} from '../lineup-log.ts';
 import {normalizeAppliedTag} from '../magic-tags.ts';
 import {isMirrorLineup,isMirrorRound,mirrorRounds,type MirrorRound} from '../mirror-lineups.ts';
@@ -25,16 +25,16 @@ function seedFor(...values:number[]){
   return (seed^(seed>>>16))>>>0;
 }
 
-function opponentRoster({starters,reserves}:Lineup){
-  return [...starters,...reserves].map(({id,kind,atk,hp,armor,tag,lamp,dirgeSummons})=>({
-    id,kind,lamp,dirgeSummons,gainedAttack:atk-units[kind].atk,gainedHealth:hp-units[kind].hp,startingArmor:armor,
+function opponentRoster({starters,reserves,undeadAura=0}:Lineup){
+  return [...starters,...reserves].map(({id,kind,atk,hp,armor,tag,lamp})=>({
+    id,kind,lamp,gainedAttack:atk-units[kind].atk-(hasRace(kind,'undead')?undeadAura:0),gainedHealth:hp-units[kind].hp,startingArmor:armor,
     tag:normalizeAppliedTag(tag),
   }));
 }
 
 function identity(lineup:Lineup){
-  return JSON.stringify([lineup.starters,lineup.reserves].map(group=>group.map(
-    ({kind,atk,hp,armor,tag,lamp,dirgeSummons})=>JSON.stringify([kind,atk,hp,armor,normalizeAppliedTag(tag)??'',lamp,dirgeSummons]),
+  return (lineup.undeadAura??0)+':'+JSON.stringify([lineup.starters,lineup.reserves].map(group=>group.map(
+    ({kind,atk,hp,armor,tag,lamp})=>JSON.stringify([kind,atk,hp,armor,normalizeAppliedTag(tag)??'',lamp]),
   ).sort()));
 }
 
@@ -45,7 +45,7 @@ export function collectShadowRounds(runs:readonly PlaytestRun[]){
   for(const run of records){
     for(const battle of run.battles){
       if(battle.ruleset!==BATTLE_RULESET||!isMirrorRound(battle.round))continue;
-      const lineup={starters:battle.lineup.starters.filter(unit=>!unit.cloneOf),reserves:battle.lineup.reserves};
+      const lineup={...battle.lineup,starters:battle.lineup.starters.filter(unit=>!unit.cloneOf),reserves:battle.lineup.reserves};
       if(isMirrorLineup(lineup))rounds.get(battle.round)!.push({runId:run.runId,seed:battle.seed,lineup});
     }
   }
@@ -64,7 +64,7 @@ export function simulateShadowScores({round,rows,start,end}:ShadowTask):ShadowSc
       for(let attempt=0;attempt<repeats;attempt++){
         const battle=createBattle({
           id:'shadow-selection',seed:seedFor(round,opponent.seed,candidate.seed,attempt,681293),
-          allies:rosters[i],enemies:candidate.lineup,openingSpells:[],
+          allies:rosters[i],undeadAura:opponent.lineup.undeadAura,recordedAllies:!!opponent.lineup.undeadAura,enemies:candidate.lineup,openingSpells:[],
         });
         const {outcome}=simulateBattleWindow(battle,options);
         if(outcome===undefined)throw Error('Simulation did not finish.');

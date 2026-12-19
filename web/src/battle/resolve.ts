@@ -1,4 +1,5 @@
-import {units} from '../data.ts';
+import {applyAura} from '../summons.ts';
+import {hasRace,units} from '../data.ts';
 import {HEALTH_MULTIPLIER} from '../health.ts';
 import {normalizeAppliedTag} from '../magic-tags.ts';
 import {assignEnemyNames,unitNames} from '../unit-names.ts';
@@ -11,7 +12,7 @@ import {
 import {shuffle} from './random.ts';
 import {deployed,makeUnit} from './unit-state.ts';
 
-function deployClones(battle:Battle,originals:Unit[]){
+function deployClones(battle:Battle,originals:Unit[],recorded?:boolean[]){
   const clones:Unit[]=[];
   for(const original of originals){
     if(original.tag!=='clone')continue;
@@ -19,7 +20,8 @@ function deployClones(battle:Battle,originals:Unit[]){
     const clone:Unit={...stats,id:original.id+'-clone',temporary:true,cloneOf:original.id};
     battle.units.push(clone);
     deployUnit(battle,clone);
-    empowerSummon(battle,clone);
+    // Archived opening stats already include contributions from opening clones.
+    if(!recorded?.[clone.side])empowerSummon(battle,clone);
     clones.push(clone);
   }
   return clones;
@@ -36,6 +38,7 @@ function recordClones(clones:Unit[],record:RecordMoment){
 
 export function createBattle(plan:BattlePlan):Battle{
   const healthScale=plan.healthScale??HEALTH_MULTIPLIER;
+  const friendly=plan.undeadAura??0;
   const allies=plan.allies.map(ally=>{
     const {id,kind,gainedAttack,gainedHealth,startingArmor,tag,personalName,necromancerSacrifices,spellbladeActivations}=ally;
     const unit=makeUnit(id,kind,0,gainedAttack,gainedHealth,healthScale);
@@ -43,27 +46,28 @@ export function createBattle(plan:BattlePlan):Battle{
     if(personalName)unit.personalName=personalName;
     if(necromancerSacrifices)unit.necromancerSacrifices=necromancerSacrifices;
     if(ally.lamp)unit.lamp=structuredClone(ally.lamp);
-    if(ally.dirgeSummons)unit.dirgeSummons=ally.dirgeSummons;
+    applyAura(unit,friendly);
     if(spellbladeActivations)unit.spellbladeActivations=spellbladeActivations;
     if(tag)unit.tag=tag;
     return unit;
   });
   const opposition=plan.enemies;
   const mirror=Array.isArray(opposition)?undefined:opposition;
+  const hostile=mirror?.undeadAura??0;
   const enemies=Array.isArray(opposition)?
     opposition.map(({kind,attack,health},index)=>makeUnit('1-'+index,kind,1,attack,health,healthScale)):
-    [...opposition.starters,...opposition.reserves].map(({kind,atk,hp,armor,tag,lamp,dirgeSummons},index)=>{
-      const unit=makeUnit('1-'+index,kind,1,atk-units[kind].atk,hp-units[kind].hp,healthScale);
+    [...opposition.starters,...opposition.reserves].map(({kind,atk,hp,armor,tag,lamp},index)=>{
+      const unit=makeUnit('1-'+index,kind,1,atk-units[kind].atk-(hasRace(kind,'undead')?hostile:0),hp-units[kind].hp,healthScale);
       unit.shield=armor;
       if(lamp)unit.lamp=structuredClone(lamp);
-      if(dirgeSummons)unit.dirgeSummons=dirgeSummons;
+      applyAura(unit,hostile);
       const equippedTag=normalizeAppliedTag(tag);
       if(equippedTag)unit.tag=equippedTag;
       return unit;
     });
   assignEnemyNames(enemies);
   const battle:Battle={
-    id:plan.id,ruleset:BATTLE_RULESET,units:[...allies,...enemies],reserves:[[],[]],recruitedDeaths:[0,0],
+    undeadAura:[friendly,hostile],id:plan.id,ruleset:BATTLE_RULESET,units:[...allies,...enemies],reserves:[[],[]],recruitedDeaths:[0,0],
     openingResolved:false,openingSpells:structuredClone(plan.openingSpells),runtime:createCombat(plan.seed),
   };
   const groups=[allies,enemies];
@@ -75,7 +79,7 @@ export function createBattle(plan:BattlePlan):Battle{
     for(const unit of order.slice(0,starters))deployUnit(battle,unit);
     battle.reserves[side]=order.slice(starters).map(unit=>unit.id);
   }
-  deployClones(battle,battle.units.filter(deployed));
+  deployClones(battle,battle.units.filter(deployed),[!!plan.recordedAllies,!!mirror?.undeadAura]);
   return battle;
 }
 

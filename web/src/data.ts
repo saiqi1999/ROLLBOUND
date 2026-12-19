@@ -4,14 +4,14 @@ import {scaledHealth,statGain} from './health.ts';
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', demon:'恶魔'} as const;
 export type Race = keyof typeof races;
 export type UnitEffectContext = {
-  dirgeSummons?:number;spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
+  spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
 };
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
 };
 
 export const TEMPLAR_CHARGE=3;
-export const dirgeGain=(summons=0)=>2+summons;
+export const LAMP_CAPACITY=6;
 export const SWORDSMAN_HUMANS=10;
 export const ORC_ROUND_END_GAIN=2;
 export const ORC_EVOLUTION_ATTACK=7;
@@ -54,9 +54,8 @@ export const units = {
   luteMinstrel: { name:'吟游诗人', race:'human', hp:7, atk:2, text:'友方充能单位会激活两次。' },
   violetWitch: { name:'恶魔公主', race:'demon', hp:9, atk:4, text:'法术会释放两次。' },
   starJelly: { name:'星灯水母', race:[], hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
-  soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:'激活时，将最多 3 名相邻亡灵存入灯中（引魂人除外）。死亡时，召唤灯中的亡灵。' },
-  dirgeBanshee: { name:'丧歌女妖', race:'undead', hp:7, atk:3, text:({dirgeSummons})=>
-    `每当你召唤一个亡灵，使其获得 +${dirgeGain(dirgeSummons)} 攻击力，并永久提升此效果。` },
+  soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:`激活时，将相邻亡灵存入灯中（引魂人除外，最多 ${LAMP_CAPACITY} 名）。死亡时，召唤灯中的亡灵。` },
+  dirgeBanshee: { name:'尖啸幽魂', race:'undead', hp:7, atk:3, text:'每当你召唤一个亡灵，在本场对战中，你的所有亡灵获得 +1 攻击力。' },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:({necromancerSacrifices,inBattle})=>{
     const gain=necromancerKillGain(necromancerSacrifices);
     const activation=effectLines('激活时，消灭相邻友方亡灵。',

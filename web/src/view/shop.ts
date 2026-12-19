@@ -1,4 +1,4 @@
-import {encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
+import {hasRace,encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
 import {assignEnemyNames,unitNames} from '../unit-names.ts';
 import {scaledHealth} from '../health.ts';
@@ -13,14 +13,15 @@ import {tooltip} from './tooltip.ts';
 import './shop.css';
 
 function rosterButton(
-  unit:{id:string;kind:Kind;personalName?:string;tag?:AppliedTag},attack:number,health:number,armor:number,ally:boolean,
+  unit:{id:string;kind:Kind;personalName?:string;tag?:AppliedTag},attack:number,health:number,armor:number,ally:boolean,aura=0,
 ){
   const {id,kind,tag}=unit;
   const {name,label}=unitNames(unit);
   const identity=ally?' data-unit-id="'+id+'"':' data-personal-name="'+name+'"';
+  const auraData=aura&&hasRace(kind,'undead')?' data-undead-aura="'+aura+'"':'';
   const shownHealth=scaledHealth(health);
   return '<button class="roster-unit" data-kind="'+kind+'" data-attack="'+attack+'" data-health="'+shownHealth+
-    '"'+identity+tooltip('查看 '+label+' 的属性与效果。')+'>'+art(kind)+'<span>'+label+
+    '"'+identity+auraData+tooltip('查看 '+label+' 的属性与效果。')+'>'+art(kind)+'<span>'+label+
     '<small><span class="sr-only">攻击 </span>'+sword+attack+'　<span class="sr-only">生命 </span>'+
     heart+shownHealth+(armor?' · 护甲 '+armor:'')+'</small></span>'+
     (tag?tagBadge(tag):'')+'</button>';
@@ -41,7 +42,7 @@ function enemyRoster(run:Run){
   ):encounter.units.map(kind=>({kind,attack:units[kind].atk+encounter.attack,health:units[kind].hp+encounter.health,armor:0}));
   const unitsWithIds=roster.map((unit,index)=>({...unit,id:'1-'+index}));
   assignEnemyNames(unitsWithIds);
-  return unitsWithIds.map(unit=>rosterButton(unit,unit.attack,unit.health,unit.armor,false)).join('');
+  return unitsWithIds.map(unit=>rosterButton(unit,unit.attack,unit.health,unit.armor,false,mirror?.undeadAura)).join('');
 }
 
 function spellInventory(run:Run){

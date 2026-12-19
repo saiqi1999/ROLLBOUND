@@ -2,7 +2,7 @@ import type {Run} from './engine.ts';
 import {FIELD_LIMIT,type Unit} from './battle/model.ts';
 import {currentAttack,unscaledMaxHealth} from './battle/unit-state.ts';
 import type {StoredSoul} from './shop/model.ts';
-import {canEnterLamp,units,type Kind} from './data.ts';
+import {LAMP_CAPACITY,hasRace,canEnterLamp,units,type Kind} from './data.ts';
 import {normalizeAppliedTag,type RecordedAppliedTag} from './magic-tags.ts';
 
 export {BATTLE_RULESET} from './battle/model.ts';
@@ -10,10 +10,10 @@ const outcomes={胜利:'win',落败:'loss',平局:'draw'} as const;
 const ruleset1Attack:Partial<Record<Kind,number>>={armoredOrc:3,orcRider:3};
 
 export type LineupUnit = {
-  lamp?:StoredSoul[];dirgeSummons?:number;
+  lamp?:StoredSoul[];
   id:string;kind:Kind;atk:number;hp:number;armor:number;tag?:RecordedAppliedTag;cloneOf?:string;
 };
-export type Lineup = {starters:LineupUnit[];reserves:LineupUnit[]};
+export type Lineup = {undeadAura?:number;starters:LineupUnit[];reserves:LineupUnit[]};
 export type LineupRecord = {
   battleId:string;runId:string;round:number;seed:number;ruleset:number;startedAt:number;fireballs:number;
   lineup:Lineup;
@@ -21,30 +21,30 @@ export type LineupRecord = {
 };
 
 const unitIdPattern=/^0-\d+(?:-clone)?$/;
+// Previous archives contain individual counters. Validate them only when reading old records.
 const unitFields=new Set(['id','kind','atk','hp','armor','tag','cloneOf','lamp','dirgeSummons']);
 const soulFields=new Set(['kind','gainedAttack','gainedHealth','startingArmor','tag','dirgeSummons']);
 const count=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
 
 function validLamp(kind:Kind,lamp:unknown):boolean{
   if(lamp===undefined)return true;
-  if(kind!=='soulWarden'||!Array.isArray(lamp)||lamp.length>3)return false;
+  if(kind!=='soulWarden'||!Array.isArray(lamp)||lamp.length>LAMP_CAPACITY)return false;
   return lamp.every(s=>s&&typeof s==='object'&&Object.keys(s).every(key=>soulFields.has(key))&&
     typeof s.kind==='string'&&Object.hasOwn(units,s.kind)&&canEnterLamp(s.kind)&&
+    (s.dirgeSummons===undefined||(s.kind==='dirgeBanshee'&&count(s.dirgeSummons)))&&
     [s.gainedAttack,s.gainedHealth,s.startingArmor].every(count)&&
-    (s.tag===undefined||(s.tag!=='lock'&&normalizeAppliedTag(s.tag)===s.tag))&&
-    (s.dirgeSummons===undefined||(s.kind==='dirgeBanshee'&&count(s.dirgeSummons))));
+    (s.tag===undefined||(s.tag!=='lock'&&normalizeAppliedTag(s.tag)===s.tag)));
 }
 
 // Keep local names and placement data out of the playtest archive.
 function snapshotSoul(soul:StoredSoul):StoredSoul{
-  const {kind,gainedAttack,gainedHealth,startingArmor,tag,dirgeSummons}=soul;
-  return {kind,gainedAttack,gainedHealth,startingArmor,...(tag&&tag!=='lock'?{tag}:{}),
-    ...(dirgeSummons?{dirgeSummons}:{})};
+  const {kind,gainedAttack,gainedHealth,startingArmor,tag}=soul;
+  return {kind,gainedAttack,gainedHealth,startingArmor,...(tag&&tag!=='lock'?{tag}:{})};
 }
 
 function isLineupUnit(value:unknown):value is LineupUnit{
   if(!value||typeof value!=='object')return false;
-  const unit=value as Partial<Omit<LineupUnit,'tag'>>&{tag?:unknown};
+  const unit=value as Partial<Omit<LineupUnit,'tag'>>&{tag?:unknown;dirgeSummons?:unknown};
   return Object.keys(unit).every(key=>unitFields.has(key))&&typeof unit.id==='string'&&unitIdPattern.test(unit.id)&&
     typeof unit.kind==='string'&&Object.hasOwn(units,unit.kind)&&
     validLamp(unit.kind,unit.lamp)&&
@@ -57,10 +57,11 @@ function isLineupUnit(value:unknown):value is LineupUnit{
 
 export function isLineup(value:unknown):value is Lineup{
   if(!value||typeof value!=='object')return false;
-  const {starters,reserves}=value as Partial<Lineup>;
+  const {starters,reserves,undeadAura=0}=value as Partial<Lineup>;
   if(!Array.isArray(starters)||!starters.length||starters.length>2*FIELD_LIMIT||!Array.isArray(reserves)||
     !starters.every(isLineupUnit)||!reserves.every(isLineupUnit))return false;
   const roster=[...starters,...reserves];
+  if(!count(undeadAura)||roster.some(u=>hasRace(u.kind,'undead')&&u.atk<undeadAura))return false;
   return new Set(roster.map(unit=>unit.id)).size===roster.length;
 }
 
@@ -69,7 +70,6 @@ function snapshot(unit:Unit,ruleset:number):LineupUnit{
   const attack=oldBase===undefined?currentAttack(unit):oldBase+unit.bonus+(unit.battleAttackBonus??0);
   return {
     ...(unit.lamp?.length?{lamp:unit.lamp.map(snapshotSoul)}:{}),
-    ...(unit.dirgeSummons?{dirgeSummons:unit.dirgeSummons}:{}),
     id:unit.id,kind:unit.kind,atk:attack,hp:unscaledMaxHealth(unit),armor:unit.shield,
     ...(unit.tag&&unit.tag!=='lock'?{tag:unit.tag}:{}),...(unit.cloneOf?{cloneOf:unit.cloneOf}:{}),
   };
@@ -89,6 +89,7 @@ export function captureLineup(run:Run):LineupRecord|undefined{
     battleId:battle.lineupLog.id,runId:lineupRunId,round:run.stage+1,seed:run.seed,
     ruleset,startedAt:battle.lineupLog.startedAt,fireballs:opening.openingSpells.length,
     lineup:{
+      ...(opening.undeadAura?.[0]?{undeadAura:opening.undeadAura[0]}:{}),
       starters:allies.filter(unit=>unit.field).map(unit=>snapshot(unit,ruleset)),
       reserves:opening.reserves[0].map(id=>snapshot(byId.get(id)!,ruleset)),
     },

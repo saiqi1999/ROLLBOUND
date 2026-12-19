@@ -39,14 +39,14 @@ test('princess casts each spell twice, consuming one card and keeping both searc
   assert.equal(run.shop.searches.length,0);
 });
 
-test('double summoning keeps units in the original spell cell and grows each dirge independently',()=>{
+test('double summoning keeps units in the original spell cell and counts only arrivals on the wheel',()=>{
   const run=newRun(23);
   for(const kind of ['violetWitch','dirgeBanshee',...Array(13).fill('guard')])recruit(run,kind);
   run.spells.push({kind:'summonSkeletons',id:'s'});
   const spin=resolveSpin(run);
   assert.equal(spin.settled[spin.drawn.findIndex(slot=>slot?.id==='s')].kind,'page');
   assert.equal(run.roster.filter(u=>u.kind==='page').length,4);
-  assert.equal(run.roster[1].dirgeSummons,1);
+  assert.equal(run.undeadAura,1);
 });
 
 test('dirge counts purchases, search and spell arrivals, not shuffling the same units',()=>{
@@ -56,34 +56,34 @@ test('dirge counts purchases, search and spell arrivals, not shuffling the same 
   const [singer,archer]=run.roster;
   assert.equal(unitGrade(singer.kind),3);
   assert.ok(isRanged(singer.kind));
-  assert.equal(archer.gainedAttack,2);
+  assert.equal(archer.undeadAura,1);
   run.shop.searches=[{race:'undead',choices:['bone','page','king']}];
-  assert.equal(chooseSearch(run,0).gainedAttack,3);
+  assert.equal(chooseSearch(run,0).undeadAura,2);
   run.spells.push({id:'s',kind:'summonSkeletons'});
   resolveSpin(run);
-  assert.equal(singer.dirgeSummons,4);
-  assert.match(unitEffectText(singer.kind,singer),/\+6/);
+  assert.equal(singer.undeadAura,4);
+  assert.match(unitEffectText(singer.kind,singer),/\+1/);
   resolveSpin(run);
-  assert.equal(singer.dirgeSummons,4);
+  assert.equal(singer.undeadAura,4);
 });
 
 test('dirge counts friendly temporary clones and death summons, retaining growth after combat',()=>{
   const run=newRun(5);
   const singer=recruit(run,'dirgeBanshee');
-  singer.dirgeSummons=1;
+  run.undeadAura=1;
   recruit(run,'page').tag='clone';
   recruit(run,'armoredSkeleton');
   startBattle(run);
   const next=structuredClone(run.battle);
   const temp=()=>next.units.filter(u=>u.temporary);
-  assert.equal(temp()[0].battleAttackBonus,3);
+  assert.equal(temp()[0].undeadAura,2);
   const victim=next.units.find(u=>u.kind==='armoredSkeleton');
   const foe=next.units.find(u=>u.side===1);
   foe.bonus=200;
   createEffects(next,()=>{}).attack(foe,[victim]);
-  assert.deepEqual(temp().map(u=>u.battleAttackBonus),[3,4,5,6]);
+  assert.deepEqual(temp().map(u=>u.undeadAura),[5,5,5,5]);
   assert.ok(commitBattleWindow(run,{startTick:0,startedAfterOpening:false,next,events:[],ticks:[],outcome:'胜利'}));
-  assert.equal(singer.dirgeSummons,5);
+  assert.equal(singer.undeadAura,5);
   assert.equal(run.roster.length,3);
 });
 

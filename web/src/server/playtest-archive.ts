@@ -56,7 +56,7 @@ export function isCompletedPlaytestRun(value:unknown):value is PlaytestRun{
     const finalBattle=index===run.battles.length-1;
     if(!isLineupRecord(battle)||battle.runId!==run.runId||battle.seed!==run.seed||
       battle.result===null||!Object.keys(battle).every(key=>battleFields.has(key))||
-      !Object.keys(battle.lineup).every(key=>key==='starters'||key==='reserves')||
+      !Object.keys(battle.lineup).every(key=>key==='starters'||key==='reserves'||key==='undeadAura')||
       seen.has(battle.battleId)||(previousRound!==undefined&&battle.round!==previousRound+1)||
       (finalBattle&&(run.finishedAt<battle.startedAt||battle.result==='win'&&battle.round<EXPEDITION_TROPHIES))){
       return false;

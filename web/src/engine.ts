@@ -1,3 +1,4 @@
+import {applyAura} from './summons.ts';
 import {DEMON_IMP_ROUND_END_GOLD,encounters} from './data.ts';
 import {expeditionProgress} from './expedition.ts';
 import {createBattle} from './battle/resolve.ts';
@@ -17,6 +18,7 @@ export {simulateBattleWindow} from './battle/resolve.ts';
 export const RUN_SAVE_VERSION=8;
 
 export type Run = {
+  undeadAura?:number;
   version:typeof RUN_SAVE_VERSION;seed:number;stage:number;gold:number;nextId:number;
   lineupRunId?:string;
   playtest?:PlaytestProgress;
@@ -57,7 +59,7 @@ export function startBattle(run:Run){
   const encounter=encounters[run.stage];
   const seed=(run.seed^Math.imul(run.stage+1,2654435761))>>>0;
   run.battle=createBattle({
-    id:run.seed+':'+run.stage,seed,allies:run.roster,
+    id:run.seed+':'+run.stage,seed,allies:run.roster,undeadAura:run.undeadAura,
     enemies:mirrorLineup(run)??encounter.units.map(kind=>({kind,attack:encounter.attack,health:encounter.health})),
     openingSpells:run.shop.openingSpells,
   });
@@ -73,7 +75,7 @@ export function advance(run:Run){
   const keptOffers=offersForNextShop(run);
   run.stage++;
   run.gold+=encounters[run.stage].gold;
-  run.shop=createShop(run.seed,run.stage,run.roster,keptOffers,run.spells);
+  run.shop=createShop(run.seed,run.stage,run.roster,keptOffers,run.spells,run);
   run.battle=null;
   run.history=[];
   run.log=[];
@@ -81,13 +83,14 @@ export function advance(run:Run){
 }
 
 function finishBattle(run:Run,battle:Battle,outcome:Outcome){
+  run.undeadAura=battle.undeadAura[0];
   const allies=new Map(battle.units.filter(unit=>unit.side===0&&!unit.temporary).map(unit=>[unit.id,unit]));
   for(const unit of run.roster){
     const result=allies.get(unit.id);
     if(!result)continue;
     unit.gainedAttack=result.bonus;
     unit.gainedHealth=result.healthBonus;
-    if(result.dirgeSummons)unit.dirgeSummons=result.dirgeSummons;
+    applyAura(unit,run.undeadAura);
   }
   run.results.push(outcome);
   const rewards=roundRewards(run.stage);

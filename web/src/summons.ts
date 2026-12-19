@@ -1,15 +1,16 @@
-import {dirgeGain,hasRace,type Kind} from './data.ts';
+import {hasRace,type Kind} from './data.ts';
 
-type Singer={id:string;kind:Kind;dirgeSummons?:number};
+type Member={id:string;kind:Kind;undeadAura?:number};
 
-// Each singer has its own permanent counter. The target never sings for itself.
-export function dirgeAttack(target:Singer,allies:Iterable<Singer>){
+// The run or side owns the total. Unit projections are only for stats and display.
+export function applyAura(unit:Member,total=0){
+  if(total&&hasRace(unit.kind,'undead'))unit.undeadAura=total;
+  else delete unit.undeadAura;
+}
+
+export function auraGain(target:Member,active:Iterable<Member>){
   if(!hasRace(target.kind,'undead'))return 0;
   let gain=0;
-  for(const ally of allies){
-    if(ally.kind!=='dirgeBanshee'||ally.id===target.id)continue;
-    gain+=dirgeGain(ally.dirgeSummons);
-    ally.dirgeSummons=(ally.dirgeSummons??0)+1;
-  }
+  for(const ally of active)if(ally.kind==='dirgeBanshee'&&ally.id!==target.id)gain++;
   return gain;
 }

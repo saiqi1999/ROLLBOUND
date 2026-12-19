@@ -4,10 +4,10 @@ import type {AppliedTag} from '../magic-tags.ts';
 export type UnitInstance = {
   id:string;kind:Kind;gainedAttack:number;gainedHealth:number;startingArmor:number;tag?:AppliedTag;personalName?:string;
   necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopyStage?:number;
-  lamp?:StoredSoul[];charge?:number;dirgeSummons?:number;lockedSlot?:number;
+  lamp?:StoredSoul[];charge?:number;undeadAura?:number;lockedSlot?:number;
 };
 // Stored units have no live identity or claim on a locked wheel slot.
-export type StoredSoul=Omit<UnitInstance,'id'|'lockedSlot'|'lamp'>;
+export type StoredSoul=Omit<UnitInstance,'id'|'lockedSlot'|'lamp'|'undeadAura'>;
 export type PendingRecruit = UnitInstance & {atRoundEnd?:true};
 export type SpellInstance = {id:string}&({kind:ShopSpellKind}|{kind:'demonPact';strength:number});
 export type OpeningSpell = SpellInstance&{kind:'fireball'};
@@ -25,7 +25,7 @@ export type ShopEvent = {
   buffed?:string[];
   after:ShopFrame;
 };
-export type WheelStats = {charge?:number;attack:number;health:number;tag?:AppliedTag};
+export type WheelStats = {undeadAura?:number;charge?:number;attack:number;health:number;tag?:AppliedTag};
 export type ShopFrame = {board:ShopSlot[];stats:Record<string,WheelStats>;lockedSlots?:number[]};
 export type ShopSpinResult = {
   drawn:ShopSlot[];
@@ -57,7 +57,8 @@ export function grantGrowth(unit:UnitInstance,amount:UnitGrowth){
 
 export function unitStats(unit:UnitInstance):WheelStats{
   return {
-    attack:units[unit.kind].atk+unit.gainedAttack,
+    ...(unit.undeadAura?{undeadAura:unit.undeadAura}:{}),
+    attack:units[unit.kind].atk+unit.gainedAttack+(unit.undeadAura??0),
     health:units[unit.kind].hp+unit.gainedHealth,
     ...(chargeLimit(unit.kind)?{charge:unit.charge??0}:{}),
     ...(unit.tag?{tag:unit.tag}:{}),

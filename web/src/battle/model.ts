@@ -10,7 +10,7 @@ export type Unit = {
   id:string;kind:Kind;side:Side;hp:number;shield:number;bonus:number;healthBonus:number;field:boolean;
   battleAttackBonus?:number;battleHealthBonus?:number;healthScale?:number;temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;
   necromancerSacrifices?:number;
-  lamp?:StoredSoul[];dirgeSummons?:number;spellbladeActivations?:number;
+  lamp?:StoredSoul[];undeadAura?:number;spellbladeActivations?:number;
 };
 
 export type Actor = {
@@ -30,6 +30,7 @@ export type CombatRuntime = {
 };
 
 export type BattlePlan = {
+  undeadAura?:number;recordedAllies?:boolean;
   id:string;
   seed:number;
   allies:UnitInstance[];
@@ -38,6 +39,7 @@ export type BattlePlan = {
   healthScale?:number;
 };
 export type Battle = {
+  undeadAura:[number,number];
   id:string;
   ruleset?:number;
   lineupLog?:{id:string;startedAt:number;ruleset?:number};
@@ -87,7 +89,7 @@ const profiles:Record<Kind,ReturnType<typeof pace>>={
   guard:pace(54,10,2),
   archer:pace(60,9,3,ranged),
   luteMinstrel:pace(53,11,3,ranged),violetWitch:pace(48,11,3,ranged),
-  dirgeBanshee:pace(64,11,3,ranged),starJelly:pace(47,11,3,ranged),soulWarden:pace(47,11,3,ranged),
+  dirgeBanshee:pace(64,11,3,ranged),starJelly:pace(47,11,3,ranged),soulWarden:pace(47,11,3),
   medic:pace(47,11,3,ranged),
   soldier:pace(64,9,2),
   swordsman:pace(72,8,2),

@@ -16,6 +16,7 @@ empowerSheet.src=import.meta.env.BASE_URL+'art/fx-empower.png';
 void empowerSheet.decode?.().catch(()=>{});
 
 const unitLabel=(kind:Kind,stats:WheelStats)=>units[kind].name+'，攻击 '+stats.attack+'，生命 '+scaledHealth(stats.health)+
+  (stats.undeadAura?'，尖啸幽魂光环 +'+stats.undeadAura:'')+
   (stats.charge===undefined?'':'，充能 '+stats.charge+'/'+chargeLimit(kind))+(stats.tag?'，'+magicTags[stats.tag].name+'标签':'');
 
 const compactStat=new Intl.NumberFormat('en',{notation:'compact',maximumSignificantDigits:2});
@@ -30,7 +31,7 @@ function statStrip(kind:Kind,stats:WheelStats){
   const attack=displayStat(stats.attack),health=displayStat(scaledHealth(stats.health));
   const width=(attack.length+health.length)*.66+1.9;
   return '<span class="wheel-stats" aria-hidden="true" style="--stat-width:'+width+'">'+
-    '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'"'+tooltip('攻击 '+stats.attack+'。决定普通攻击造成的基础伤害。')+'>'+
+    '<span class="wheel-attack'+(stats.attack>unit.atk?' increased':'')+'"'+tooltip('攻击 '+stats.attack+(stats.undeadAura?'（含尖啸幽魂光环 +'+stats.undeadAura+'）':'')+'。决定普通攻击造成的基础伤害。')+'>'+
     sword+'<b>'+attack+'</b></span>'+
     '<span class="wheel-health'+(stats.health>unit.hp?' increased':'')+'"'+tooltip('生命 '+scaledHealth(stats.health)+'。战斗中降至 0 时阵亡。')+'>'+
     heart+'<b>'+health+'</b></span></span>';
@@ -55,7 +56,9 @@ function symbol(slot:ShopSlot,stats:ShopFrame['stats'],locked=false){
   const values=unit?(stats[slot.id]??{attack:unit.atk,health:unit.hp}):undefined;
   const strength=slot.kind==='demonPact'?slot.strength:undefined;
   const content=slot.type==='unit'?unitPortrait(slot.kind,true)+
-    (values?.tag?tagBadge(values.tag):'')+(values?.charge!==undefined?hourglass(values.charge,chargeLimit(slot.kind)):'')+statStrip(slot.kind,values!):spellArt(slot.kind)+
+    (values?.tag?tagBadge(values.tag):'')+
+    (values?.undeadAura?'<span class="wheel-aura"'+tooltip('尖啸幽魂光环：攻击力 +'+values.undeadAura+'，已计入攻击。')+'>+'+displayStat(values.undeadAura)+'</span>':'')+
+    (values?.charge!==undefined?hourglass(values.charge,chargeLimit(slot.kind)):'')+statStrip(slot.kind,values!):spellArt(slot.kind)+
     (strength===undefined?'':'<span class="wheel-spell-strength" aria-hidden="true">'+strength+'</span>');
   const detail=slot.type==='unit'?' data-kind="'+slot.kind+'" data-unit-id="'+slot.id+'"':' data-spell="'+slot.kind+'"';
   const label=slot.type==='unit'?unitLabel(slot.kind,values!):spells[slot.kind].name;
@@ -165,7 +168,7 @@ function paintLinkChanges(host:HTMLElement,before:ShopFrame,after:ShopFrame,buff
     const lockChanged=locked!==container.hasAttribute('data-locked-slot');
     container.toggleAttribute('data-locked-slot',locked);
     const strengthChanged=previous?.kind==='demonPact'&&next?.kind==='demonPact'&&previous.strength!==next.strength;
-    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag||oldStats?.charge!==stats?.charge||strengthChanged||lockChanged){
+    if(previous?.id!==next?.id||previous?.kind!==next?.kind||oldStats?.tag!==stats?.tag||oldStats?.charge!==stats?.charge||oldStats?.undeadAura!==stats?.undeadAura||strengthChanged||lockChanged){
       container.innerHTML=symbol(next,after.stats,locked);
     }else if(next&&stats&&!buffed?.has(next.id)&&(oldStats?.attack!==stats.attack||oldStats?.health!==stats.health)){
       updateStats(container.firstElementChild as HTMLElement,stats);

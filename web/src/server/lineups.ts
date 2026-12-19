@@ -103,8 +103,8 @@ export async function handleLineups(request:Request,env:LineupEnv):Promise<Respo
   }catch{return new Response(null,{status:400});}
   if(!isLineupRecord(record))return new Response(null,{status:400});
   const {battleId,runId,round,seed,ruleset,startedAt,fireballs,lineup,result,ticks}=record;
-  const {starters,reserves}=lineup;
-  const serialized=JSON.stringify({starters,reserves});
+  const {starters,reserves,undeadAura}=lineup;
+  const serialized=JSON.stringify({starters,reserves,undeadAura});
   await db.prepare(insert).bind(battleId,runId,round,seed,ruleset,startedAt,fireballs,serialized,result,ticks).run();
   return new Response(null,{status:204});
 }

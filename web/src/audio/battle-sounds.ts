@@ -28,7 +28,7 @@ const unitMaterials:Record<Kind,Material>={
 
 const releases:Partial<Record<Kind,EffectSound>>={
   archer:'attackBow',bone:'attackBow',demonArcher:'attackBow',
-  luteMinstrel:'attackCast',violetWitch:'attackCast',dirgeBanshee:'attackCast',starJelly:'attackCast',soulWarden:'attackCast',wizard:'attackCast',medic:'attackCast',king:'attackCast',warlock:'attackCast',
+  luteMinstrel:'attackCast',violetWitch:'attackCast',dirgeBanshee:'attackCast',starJelly:'attackCast',wizard:'attackCast',medic:'attackCast',king:'attackCast',warlock:'attackCast',
 };
 
 type Contact={

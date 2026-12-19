@@ -73,6 +73,7 @@ export function loadRun():Run|undefined{
         }
       }
       delete saved.verdictSlot;
+      for(const battle of [...saved.history,saved.battle])if(battle)battle.undeadAura??=[0,0];
       const run:Run={...saved,phase:saved.phase==='verdict'?'result':saved.phase};
       if((run.phase==='shop'||run.phase==='battle')&&expeditionProgress(run.results).finished)run.phase='end';
       migrateSavedTags(run);
