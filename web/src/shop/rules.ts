@@ -220,6 +220,7 @@ export function recruit(run:Run,kind:Kind,gainedAttack=0,gainedHealth=0,personal
 }
 
 function grantRecruitRewards(run:Run,recruited:UnitInstance){
+  if(recruited.kind==='boneJavelin')addTag(run.tagInventory,'sacrifice');
   const demon=hasRace(recruited.kind,'demon');
   const orc=hasRace(recruited.kind,'orc');
   if(!demon&&!orc)return;

@@ -263,7 +263,7 @@ function unitDetails(button:HTMLButtonElement,kind:Kind){
   const health=stats?scaledHealth(stats.health):Number(button.dataset.health??scaledHealth(units[kind].hp));
   return {title:unitNames({kind,personalName}).label,html:art(kind)+unitTags(kind)+'<p>'+unitGrade(kind)+' 级　攻击 '+formatStat(attack)+'　生命 '+formatStat(health)+'</p>'+
     unitEffectMarkup(kind,{
-      otherHumans:countHumans(run.roster,unit),spellCasts:run.spellCasts,necromancerSacrifices:unit?.necromancerSacrifices,spellbladeActivations:unit?.spellbladeActivations,
+      otherHumans:countHumans(run.roster,unit),spellCasts:run.spellCasts,sacrifices:run.sacrifices,necromancerSacrifices:unit?.necromancerSacrifices,spellbladeActivations:unit?.spellbladeActivations,
       fleshImpTagCopied:unit?.fleshImpTagCopyStage===run.stage,
     })+
     auraDetails(unit?.undeadAura??Number(button.dataset.undeadAura))+
@@ -312,7 +312,7 @@ document.addEventListener('unit-info',((event:CustomEvent)=>{
     temporary?:true;tag?:AppliedTag;cloneOf?:string;personalName?:string;necromancerSacrifices?:number;undeadAura?:number;spellbladeActivations?:number;
   };
   const effectContext=unit.side===0?
-    {otherHumans:Math.max(0,countHumans(run.roster)-1),spellCasts:run.spellCasts,necromancerSacrifices:unit.necromancerSacrifices,spellbladeActivations:unit.spellbladeActivations,inBattle:true}:{inBattle:true,otherHumans:Math.max(0,countHumans(run.battle?.units.filter(u=>u.side===1&&!u.temporary)??[])-1)};
+    {otherHumans:Math.max(0,countHumans(run.roster)-1),spellCasts:run.spellCasts,sacrifices:run.sacrifices,necromancerSacrifices:unit.necromancerSacrifices,spellbladeActivations:unit.spellbladeActivations,inBattle:true}:{inBattle:true,otherHumans:Math.max(0,countHumans(run.battle?.units.filter(u=>u.side===1&&!u.temporary)??[])-1)};
   modal(unitNames(unit).label+(unit.cloneOf?'（分身）':''),art(unit.kind)+unitTags(unit.kind,unit.temporary)+
     '<p>攻击 '+formatStat(unit.atk)+'　生命 '+formatStat(unit.hp)+'/'+formatStat(unit.maxHp)+'　护甲 '+formatStat(unit.shield)+'</p>'+
     unitEffectMarkup(unit.kind,effectContext)+auraDetails(unit.undeadAura)+(unit.tag?'<h3>'+magicTags[unit.tag].name+'标签</h3>'+tagDetails(unit.tag):''));
@@ -336,7 +336,7 @@ function showSearch(){
       const unit=units[kind];
       return '<button type="button" data-choice="'+index+'"><span>'+unitGrade(kind)+' 级</span>'+
         art(kind)+ '<strong>'+unit.name+'</strong><b>'+sword+unit.atk+'　'+heart+scaledHealth(unit.hp)+'</b>'+
-        '<span class="unit-effect">'+unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts})+'</span></button>';
+        '<span class="unit-effect">'+unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts,sacrifices:run.sacrifices})+'</span></button>';
     })).join('')+'</div>';
   picker.addEventListener('cancel',event=>event.preventDefault());
   picker.addEventListener('click',event=>{
@@ -710,6 +710,9 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   playSound('tag');
   if(offerIndex!==undefined)shopSpend(run.shop.offers[offerIndex].price);
   const message=result.mutated?name+'异变为 '+unitNames(unit).label+'。':
+    tag==='sacrifice'?'已献祭 '+name+'。'+(result.transfer?
+      unitNames(result.transfer.receiver).label+' 获得 '+statGain(result.transfer.attack,result.transfer.health)+'。':'没有相邻兽人，未转移属性。')+
+      (unit.kind==='firePot'?'获得 1 枚麦达斯炸弹标签。':'')+(unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):
     result.removedCount?'麦达斯炸弹移除 '+result.removedCount+' 名棋子，获得 '+result.goldGained+' 金。':
     result.removed?'已移除 '+name+(result.goldGained?'，获得 '+result.goldGained+' 金。':'。')+
     (unit.kind==='slime'&&run.roster.length?slimeRemovalBenefit:''):

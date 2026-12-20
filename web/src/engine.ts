@@ -27,14 +27,14 @@ export type Run = {
   playtest?:PlaytestProgress;
   demonPactStrength?:number;
   mirrors?:MirrorBundle;
-  roster:UnitInstance[];pendingRecruits:PendingRecruit[];spells:SpellInstance[];spellCasts:number;shop:ShopState;tagInventory:TagInventory;
+  roster:UnitInstance[];pendingRecruits:PendingRecruit[];spells:SpellInstance[];spellCasts:number;sacrifices:number;shop:ShopState;tagInventory:TagInventory;
   phase:'shop'|'battle'|'result'|'end';battle:Battle|null;
   results:Outcome[];log:string[];history:Battle[];
 };
 
 export function newRun(seed:number):Run{
   return {
-    version:RUN_SAVE_VERSION,seed,stage:0,gold:encounters[0].gold,nextId:0,roster:[],pendingRecruits:[],spells:[],spellCasts:0,
+    version:RUN_SAVE_VERSION,seed,stage:0,gold:encounters[0].gold,nextId:0,roster:[],pendingRecruits:[],spells:[],spellCasts:0,sacrifices:0,
     shop:createShop(seed,0),tagInventory:{},phase:'shop',battle:null,results:[],log:[],history:[],
   };
 }

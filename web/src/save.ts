@@ -73,6 +73,7 @@ export function loadRun():Run|undefined{
           Object.assign(offer,tagOffer(tag),{sold:offer.sold});
         }
       }
+      saved.sacrifices??=0;
       delete saved.verdictSlot;
       for(const battle of [...saved.history,saved.battle])if(battle)battle.undeadAura??=[0,0];
       const run:Run={...saved,phase:saved.phase==='verdict'?'result':saved.phase};

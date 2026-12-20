@@ -164,7 +164,7 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     const {name,label}=unitNames({kind,personalName:offer.identity?.personalName});
     return handCard(label,'unit',offer.price,art(kind),
       attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'" data-detail-offer="'+index+'"',{
-        ...state,unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts})||'无额外效果'},
+        ...state,unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts,sacrifices:run.sacrifices})||'无额外效果'},
       });
   });
   const refreshing=mode==='refresh';

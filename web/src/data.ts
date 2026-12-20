@@ -4,7 +4,7 @@ import {scaledHealth,statGain} from './health.ts';
 export const races = {human:'人类', orc:'兽人', undead:'亡灵', demon:'恶魔'} as const;
 export type Race = keyof typeof races;
 export type UnitEffectContext = {
-  otherHumans?:number;spellCasts?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
+  otherHumans?:number;spellCasts?:number;sacrifices?:number;necromancerSacrifices?:number;spellbladeActivations?:number;fleshImpTagCopied?:boolean;inBattle?:boolean;
 };
 type UnitDefinition = {
   name:string;race:Race|readonly Race[];hp:number;atk:number;text:string|((context:UnitEffectContext)=>string);
@@ -43,6 +43,7 @@ export const HELL_SLIME_PACT_STRENGTH=2;
 export const HELLHOUND_PACT_COUNT=2;
 export const BLOOD_MOUTH_PACT_COUNT=2;
 export const DEMON_IMP_ROUND_END_GOLD=2;
+export const ironPigGain=(sacrifices=0)=>6*(1+sacrifices);
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 export const necromancerKillGain=(sacrifices=0)=>NECROMANCER_GAIN+sacrifices;
 export const spellbladeGain=(activations=0)=>1+2*activations;
@@ -98,6 +99,13 @@ export const units = {
     text:effectLines(
       `激活时，使自身和相邻友方兽人 ${statGain(ARMORED_ORC_NEIGHBOR_GAIN,ARMORED_ORC_NEIGHBOR_GAIN)}。`,
       `攻击力达到 ${ARMORED_ORC_EVOLUTION_ATTACK} 时，进化为兽人骑兵。`) },
+  firePot: {name:'敢死队',race:'orc',hp:5,atk:3,text:'被献祭时，获得 1 枚麦达斯炸弹标签。'},
+  boneJavelin: {name:'部落猎手',race:'orc',hp:6,atk:3,text:'招募时，获得 1 枚血祭标签。'},
+  tuskBrawler: {name:'铁猪',race:'orc',hp:10,atk:4,text:({sacrifices,inBattle})=>{
+    const gain=ironPigGain(sacrifices);
+    const activation=`献祭单位时，本单位获得 ${statGain(gain,gain)}。`;
+    return inBattle?activation:effectLines(activation,'本局每发生 1 次献祭，提升此效果。');
+  }},
   tauren: { name:'牛头人', race:'orc', hp:12, atk:3, text:'死亡时，召唤 1 名随机兽人。' },
   slime: { name:'史莱姆', race:[], hp:6, atk:1, text:
     `被移除时，使队伍中其他棋子 ${statGain(SLIME_REMOVAL_GAIN,SLIME_REMOVAL_GAIN)}。` },
@@ -213,6 +221,9 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   ivoryHussar:{price:5,grade:4},
   wizard:{price:3,grade:3},
   armoredOrc:{price:4,grade:2},
+  firePot:{price:3,grade:2},
+  boneJavelin:{price:3,grade:2},
+  tuskBrawler:{price:4,grade:3},
   tauren:{price:4,grade:2},
   slime:{price:1,grade:1},
   orcRider:{price:6,grade:3},

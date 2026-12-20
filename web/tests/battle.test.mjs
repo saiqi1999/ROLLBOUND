@@ -1642,7 +1642,7 @@ test('v6 saves merge retired corner tags and refresh tag offers and displayed sn
 
 test('all Orc prices follow their new tiers, including dual-race units and the two overrides',()=>{
   const prices=Object.fromEntries(shopKinds.filter(kind=>hasRace(kind,'orc')).map(kind=>[kind,unitOffer(kind).price]));
-  assert.deepEqual(prices,{orc:3,armoredOrc:4,tauren:4,orcRider:6,eliteOrc:3,werebear:3,werewolf:4,warlock:3,
+  assert.deepEqual(prices,{orc:3,armoredOrc:4,firePot:3,boneJavelin:3,tuskBrawler:4,tauren:4,orcRider:6,eliteOrc:3,werebear:3,werewolf:4,warlock:3,
     felSquire:3,felGuard:3,felKnight:7});
 });
 

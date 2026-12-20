@@ -20,7 +20,7 @@ export function spellArt(kind:SpellKind,cls=''){
 }
 export const tagArt=(tag:TagId,cls='')=>tag==='corner'?
   '<i class="tag-icon corner-icon '+cls+'" aria-hidden="true"></i>':
-  '<img class="tag-icon '+cls+'" src="'+base+'tags/'+tag+(tag==='mutate'||tag==='midasBomb'?'.svg':'.png')+'" alt="">';
+  '<img class="tag-icon '+cls+'" src="'+base+'tags/'+tag+(tag==='sacrifice'||tag==='mutate'||tag==='midasBomb'?'.svg':'.png')+'" alt="">';
 export const tagBadge=(tag:TagId)=>'<span class="tag-badge"'+tooltip(magicTags[tag].name+'标签。'+magicTags[tag].text)+'>'+
   tagArt(tag)+'<span class="sr-only">'+magicTags[tag].name+'标签</span></span>';
 export const lineupExport=lineupLogging?

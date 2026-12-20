@@ -9,7 +9,7 @@ const attackFrames:Record<Kind,readonly [contact:number,total:number]>={
   luteMinstrel:[5,9],violetWitch:[6,9],
   dirgeBanshee:[6,9],starJelly:[4,6],plumeDuelist:[4,7],fieldDrummer:[4,6],lampKeeper:[4,6],codexSister:[6,9],matchlockGunner:[6,9],twinKnives:[4,7],
   headlessKnight:[4,7],graveDigger:[4,6],soulWarden:[4,8],king:[6,9],page:[4,6],bone:[7,9],armoredSkeleton:[5,8],greatswordSkeleton:[6,9],cursedSkull:[4,6],
-  orc:[4,6],armoredOrc:[5,7],tauren:[6,8],orcRider:[5,8],eliteOrc:[4,7],
+  orc:[4,6],armoredOrc:[5,7],firePot:[6,6],boneJavelin:[5,6],tuskBrawler:[6,8],tauren:[6,8],orcRider:[5,8],eliteOrc:[4,7],
   werebear:[6,9],werewolf:[6,9],warlock:[3,6],felSquire:[6,16],felGuard:[5,7],felKnight:[6,8],
   hellbat:[4,6],hellhound:[6,8],demonArcher:[7,9],demonImp:[5,7],tridentGuard:[4,6],
   hammerPunisher:[8,11],hellSlime:[4,6],succubusReaper:[6,9],flailBearer:[6,8],

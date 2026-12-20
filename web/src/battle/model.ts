@@ -113,6 +113,7 @@ const profiles:Record<Kind,ReturnType<typeof pace>>={
 
   orc:pace(60,9,2),
   armoredOrc:pace(44,11,3),
+  firePot:pace(56,11,3,ranged),boneJavelin:pace(59,10,3,ranged),tuskBrawler:pace(64,10,3),
   tauren:pace(43,12,3),
   orcRider:pace(79,10,2),
   eliteOrc:pace(55,9,2),

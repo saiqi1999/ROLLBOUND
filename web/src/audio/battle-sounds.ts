@@ -18,7 +18,7 @@ type Material=keyof typeof materialSounds;
 const unitMaterials:Record<Kind,Material>={
   guard:'armor',archer:'flesh',medic:'flesh',king:'bone',page:'bone',orc:'flesh',bone:'bone',
   soldier:'armor',swordsman:'flesh',axeman:'armor',lancer:'flesh',templar:'armor',wizard:'flesh',
-  armoredOrc:'armor',tauren:'flesh',slime:'gel',orcRider:'armor',armoredSkeleton:'armor',bat:'flesh',
+  armoredOrc:'armor',firePot:'flesh',boneJavelin:'flesh',tuskBrawler:'flesh',tauren:'flesh',slime:'gel',orcRider:'armor',armoredSkeleton:'armor',bat:'flesh',
   greatswordSkeleton:'bone',eliteOrc:'armor',werebear:'flesh',werewolf:'flesh',warlock:'flesh',
   felSquire:'armor',felGuard:'armor',felKnight:'armor',hellbat:'flesh',hellhound:'flesh',
   demonArcher:'flesh',demonImp:'flesh',tridentGuard:'flesh',hammerPunisher:'armor',hellSlime:'gel',
