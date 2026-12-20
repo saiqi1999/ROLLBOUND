@@ -1,7 +1,7 @@
 import type {StoredSoul} from '../shop/model.ts';
 import {applyAura,auraGain,knightGain} from '../summons.ts';
 import {BONE_ATTACK_GAIN,hasRace,type Kind} from '../data.ts';
-import {activateDeathEffects,digGold,undeadDeathListeners} from '../death-effects.ts';
+import {activateDeathEffects,drawUndead,digGold,undeadDeathListeners} from '../death-effects.ts';
 import {allocateUnitName,unitNames} from '../unit-names.ts';
 import {capStat,formatStat,MAX_STAT,statGain} from '../health.ts';
 import {magicTags,randomTagIds} from '../magic-tags.ts';
@@ -65,6 +65,14 @@ export function createEffects(battle:Battle,record:RecordMoment){
       summoned.push(unit);
     }
     record('召唤',label(source)+'召唤 '+summoned.map(unit=>unitNames(unit).label).join('、')+'。',summoned.map(unit=>unit.id),{source:source.id});
+    enterCombat(summoned);
+  }
+
+  function enterCombat(arrivals:Unit[]):void{
+    for(const unit of arrivals){
+      if(unit.kind!=='headlessKnight')continue;
+      for(const kind of drawUndead(battle.runtime.effectRandom,battle.stage))spawnSummonedUnits(unit,kind,1);
+    }
   }
 
   function resolveDeaths(...fallen:Unit[]){
@@ -80,7 +88,7 @@ export function createEffects(battle:Battle,record:RecordMoment){
 
   function triggerDeathEffects(unit:Unit){
     const summons:{kind:Kind;count:number}[]=[];
-    activateDeathEffects(unit,unscaledMaxHealth(unit),battle.runtime.effectRandom,{
+    activateDeathEffects(unit,unscaledMaxHealth(unit),battle.runtime.effectRandom,battle.stage,{
       growAllies(amount,scope){
         const allies=battle.units.filter(other=>
           other.side===unit.side&&(scope==='roster'?other.hp>0:deployed(other)));
@@ -191,5 +199,5 @@ export function createEffects(battle:Battle,record:RecordMoment){
     }
   }
 
-  return {attack,fireball};
+  return {attack,fireball,enterCombat};
 }

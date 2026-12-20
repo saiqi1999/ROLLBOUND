@@ -58,19 +58,21 @@ test('corner bombs include diagonals without wrapping across rows',()=>{
   assert.equal(run.roster[0].id,run.shop.board[4].id);
 });
 
-test('mutation advances one grade in place, clears the old lock and cannot charge for a maximum grade',()=>{
+test('mutation advances one grade in place, clears the old lock and rerolls maximum grade into a different kind',()=>{
   const run=newRun(91);
   const target=put(run,7,'guard');
   Object.assign(target,{gainedAttack:6,tag:'lock',lockedSlot:7});
   assert.equal(normalizeAppliedTag('mutate'),undefined);
   for(let grade=1;grade<=4;grade++){
     const gold=run.gold;
+    const before=target.kind;
     const card=tagOffer('mutate');
     run.shop.offers=[card];
     const result=buyAndApplyMagicTag(run,0,target.id);
-    assert.equal(result.ok,grade<4);
-    assert.equal(card.sold,grade<4);
-    assert.equal(run.gold,gold-Number(grade<4));
+    assert.equal(result.ok,true);
+    assert.notEqual(target.kind,before);
+    assert.equal(card.sold,true);
+    assert.equal(run.gold,gold-1);
     assert.equal(target.gainedAttack,6);
     assert.equal(unitGrade(target.kind),Math.min(4,grade+1));
     assert.deepEqual(run.shop.board[7],unitSlot(target));

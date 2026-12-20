@@ -55,6 +55,7 @@ export const units = {
   luteMinstrel: { name:'吟游诗人', race:'human', hp:7, atk:2, text:'友方充能单位会激活两次。' },
   violetWitch: { name:'恶魔公主', race:'demon', hp:9, atk:4, text:'法术会释放两次。' },
   starJelly: { name:'星灯水母', race:[], hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
+  headlessKnight: {name:'无头骑士',race:'undead',hp:8,atk:3,text:'进入战斗或死亡时，召唤三个随机亡灵。'},
   soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:`激活时，将相邻亡灵存入灯中（引魂人除外，最多 ${LAMP_CAPACITY} 名）。死亡时，召唤灯中的亡灵。` },
   dirgeBanshee: { name:'尖啸幽魂', race:'undead', hp:7, atk:3, text:'每当你召唤一个亡灵，在本场对战中，你的所有亡灵获得 +1 攻击力。' },
   king: { name:'亡灵法师', race:'undead', hp:12, atk:3, text:({necromancerSacrifices,inBattle})=>{
@@ -175,6 +176,7 @@ export const hasRace=(kind:Kind,race:Race)=>unitRaces(kind).includes(race);
 export const countHumans=(team:readonly {kind:Kind}[],exclude?:{kind:Kind})=>
   team.filter(unit=>unit!==exclude&&hasRace(unit.kind,'human')).length;
 export const canEnterLamp=(kind:Kind)=>kind!=='soulWarden'&&hasRace(kind,'undead');
+export const undeadKinds=unitKinds.filter(kind=>hasRace(kind,'undead'));
 export const humanKinds=unitKinds.filter(kind=>hasRace(kind,'human'));
 export const orcKinds=unitKinds.filter(kind=>hasRace(kind,'orc'));
 export function unitEffectText(kind:Kind,context:UnitEffectContext={}){
@@ -189,7 +191,8 @@ const shopUnits:Record<Kind,{price:number;grade:1|2|3|4}>={
   violetWitch:{price:6,grade:4},
   dirgeBanshee:{price:4,grade:3},
   starJelly:{price:3,grade:3},
-  soulWarden:{price:3,grade:3},
+  headlessKnight:{price:4,grade:3},
+  soulWarden:{price:3,grade:4},
   king:{price:5,grade:3},
   page:{price:1,grade:1},
   orc:{price:3,grade:1},
@@ -251,7 +254,7 @@ const shopSpells = {
   'fireball': {name:'火球术', price:4, grade:2, text:'装填。开场消灭一个随机在场敌人，并触发其死亡效果。'},
   'recruit': {name:'召唤法阵', price:2, grade:2, text:'随机招募一名人类，永久获得 '+statGain(RECRUIT_GAIN,RECRUIT_GAIN)+'，并放入一个随机空格。'},
   'summonSkeletons': {name:'灰骨法阵', price:2, grade:1, text:'将 '+SKELETON_SUMMON_COUNT+' 名骷髅兵加入队伍。'},
-  'summonOrc': {name:'兽人法阵', price:5, grade:3, text:'将 1 名 '+ORC_SUMMON_MIN_GRADE+' 级或更高的随机兽人加入队伍。'},
+  'summonOrc': {name:'兽人法阵', price:3, grade:3, text:'将 1 名 '+ORC_SUMMON_MIN_GRADE+' 级或更高的随机兽人加入队伍。'},
 } as const;
 export const spells = {
   ...shopSpells,

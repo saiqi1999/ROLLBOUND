@@ -67,7 +67,7 @@ export function createBattle(plan:BattlePlan):Battle{
     });
   assignEnemyNames(enemies);
   const battle:Battle={
-    undeadAura:[friendly,hostile],id:plan.id,ruleset:BATTLE_RULESET,units:[...allies,...enemies],reserves:[[],[]],recruitedDeaths:[0,0],
+    stage:plan.stage??0,undeadAura:[friendly,hostile],id:plan.id,ruleset:BATTLE_RULESET,units:[...allies,...enemies],reserves:[[],[]],recruitedDeaths:[0,0],
     openingResolved:false,openingSpells:structuredClone(plan.openingSpells),runtime:createCombat(plan.seed),
   };
   const groups=[allies,enemies];
@@ -83,7 +83,7 @@ export function createBattle(plan:BattlePlan):Battle{
   return battle;
 }
 
-function deployReinforcements(battle:Battle,byId:Map<string,Unit>,record:RecordMoment){
+function deployReinforcements(battle:Battle,byId:Map<string,Unit>,record:RecordMoment,enterCombat:(units:Unit[])=>void){
   for(const side of [0,1] as const){
     const qualified=Math.floor(battle.recruitedDeaths[side]/DEATHS_PER_REINFORCEMENT);
     battle.recruitedDeaths[side]%=DEATHS_PER_REINFORCEMENT;
@@ -92,7 +92,9 @@ function deployReinforcements(battle:Battle,byId:Map<string,Unit>,record:RecordM
     const originals=arriving.map(id=>byId.get(id)!);
     for(const unit of originals)deployUnit(battle,unit);
     record('补员',(side?'敌方':'我方')+'候补入场 '+originals.map(unit=>unitNames(unit).label).join('、')+'。',arriving);
-    recordClones(deployClones(battle,originals),record);
+    const clones=deployClones(battle,originals);
+    recordClones(clones,record);
+    enterCombat([...originals,...clones]);
   }
 }
 
@@ -116,9 +118,10 @@ export function simulateBattleWindow(start:Battle,{
   if(!battle.openingResolved){
     battle.openingResolved=true;
     recordClones(battle.units.filter(unit=>unit.cloneOf),record);
+    effects.enterCombat(battle.units.filter(deployed));
     for(const spell of battle.openingSpells){
       effects.fireball(spell.id);
-      deployReinforcements(battle,byId,record);
+      deployReinforcements(battle,byId,record,effects.enterCombat);
     }
     battle.openingSpells=[];
     if(captureFrames&&events.length)ticks.push({state:structuredClone(battle),from:0,until:events.length,opening:true});
@@ -131,7 +134,7 @@ export function simulateBattleWindow(start:Battle,{
       motion:()=>record('移动','单位正在接近目标。'),
       attack:effects.attack,
     });
-    deployReinforcements(battle,byId,record);
+    deployReinforcements(battle,byId,record,effects.enterCombat);
     if(captureFrames)ticks.push({state:structuredClone(battle),from,until:events.length});
     outcome=fieldOutcome(battle);
   }

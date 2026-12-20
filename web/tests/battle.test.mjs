@@ -45,7 +45,7 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(spellOffer('recruit').price,2);
   assert.equal(spellOffer('surge').price,1);
   assert.equal(spellOffer('summonSkeletons').price,2);
-  assert.equal(spellOffer('summonOrc').price,5);
+  assert.equal(spellOffer('summonOrc').price,3);
   assert.equal(unitGrade('tauren'),2);
   assert.equal(unitGrade('werewolf'),2);
   assert.equal(unitGrade('wizard'),3);
@@ -608,6 +608,7 @@ test('wheel spells can trigger werewolf recruitment rewards without awarding bea
   assert.equal(run.gold,19);
   assert.equal(wolf.gainedAttack,0);
 
+  run.stage=2;
   run.spells.push({kind:'summonOrc',id:'spell-'+run.nextId++});
   assert.ok(resolveSpin(run));
   assert.equal(tagCount(run.tagInventory),0);
@@ -1480,6 +1481,7 @@ test('the gray circle adds two permanent skeletons when there is only one open p
 
 test('the green circle recruits one unbuffed Orc of grade three or four',()=>{
   const run=newRun(32);
+  run.stage=4;
   run.shop.offers=[spellOffer('summonOrc')];
   assert.ok(buy(run,0));
   const spin=resolveSpin(run);

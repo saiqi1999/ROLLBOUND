@@ -1,4 +1,5 @@
-import {GRAVE_GOLD_PERCENT,ARMORED_SKELETON_SPAWNS,FEL_SQUIRE_GAIN,orcKinds,type Kind} from './data.ts';
+import {GRAVE_GOLD_PERCENT,ARMORED_SKELETON_SPAWNS,FEL_SQUIRE_GAIN,orcKinds,undeadKinds,type Kind} from './data.ts';
+import {unlockedUnits} from './shop/level.ts';
 import {rng,pick,type RandomState} from './battle/random.ts';
 import {teamTagGain,type AppliedTag} from './magic-tags.ts';
 
@@ -16,21 +17,29 @@ type DeathEffectActions = {
   strengthenPacts(amount:number):void;
 };
 
-type UnitDeathEffect=(actions:DeathEffectActions,random:RandomState)=>void;
+export function drawUndead(random:RandomState,stage:number){
+  const pool=unlockedUnits(undeadKinds,stage);
+  return Array.from({length:3},()=>pick(pool,random));
+}
+
+type UnitDeathEffect=(actions:DeathEffectActions,random:RandomState,stage:number)=>void;
 const unitDeathEffects:Partial<Record<Kind,UnitDeathEffect>>={
   armoredSkeleton:actions=>actions.summon('page',ARMORED_SKELETON_SPAWNS),
-  tauren:(actions,random)=>actions.summon(pick(orcKinds,random),1),
+  tauren:(actions,random,stage)=>actions.summon(pick(unlockedUnits(orcKinds,stage),random),1),
+  headlessKnight:(actions,random,stage)=>{
+    for(const kind of drawUndead(random,stage))actions.summon(kind,1);
+  },
   felSquire:actions=>actions.growAllies(FEL_SQUIRE_GAIN,'roster'),
   felGuard:actions=>actions.rewardTag(),
   hammerPunisher:actions=>actions.strengthenPacts(1),
 };
 
 export function activateDeathEffects(
-  unit:{kind:Kind;tag?:AppliedTag},health:number,random:RandomState,actions:DeathEffectActions,
+  unit:{kind:Kind;tag?:AppliedTag},health:number,random:RandomState,stage:number,actions:DeathEffectActions,
 ){
   if(unit.tag==='team'){
     const amount=teamTagGain(health);
     if(amount)actions.growAllies(amount,'field');
   }
-  unitDeathEffects[unit.kind]?.(actions,random);
+  unitDeathEffects[unit.kind]?.(actions,random,stage);
 }

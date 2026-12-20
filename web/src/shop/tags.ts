@@ -10,7 +10,7 @@ import {detachShopUnit,resolveShopEvolutions,rewardHellSlimeRemoval} from './rul
 
 type TagActionResult =
   | {ok:true;unitId:string;previous?:AppliedTag;removed:boolean;removedCount?:number;rangerReward?:true;mutated?:true;goldGained?:number;copiedTag?:TagId}
-  | {ok:false;reason:'maxGrade'|'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
+  | {ok:false;reason:'notShop'|'outOfStock'|'unknownTarget'|'alreadyApplied'|'unavailableOffer'};
 
 function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag'}>):TagActionResult{
   if(run.phase!=='shop')return {ok:false,reason:'notShop'};
@@ -22,7 +22,6 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
   if(!unit||((offer||tag==='lock'||tag==='midasBomb'||tag==='mutate')&&slot<0))return {ok:false,reason:'unknownTarget'};
   if(unit.tag===tag)return {ok:false,reason:'alreadyApplied'};
 
-  if(tag==='mutate'&&unitGrade(unit.kind)>=4)return {ok:false,reason:'maxGrade'};
   if(offer){
     run.gold-=offer.price;
     offer.sold=true;
@@ -42,7 +41,8 @@ function playTag(run:Run,unitId:string,tag:TagId,offer?:Extract<Offer,{type:'tag
     result.copiedTag=tag;
   }
   if(tag==='mutate'){
-    const pool=shopKinds.filter(kind=>unitGrade(kind)===unitGrade(unit.kind)+1);
+    const grade=Math.min(4,unitGrade(unit.kind)+1);
+    const pool=shopKinds.filter(kind=>kind!==unit.kind&&unitGrade(kind)===grade);
     const random={rng:(run.seed^Math.imul(run.nextId+1,0x9e3779b1)^Math.imul(slot+1,0x85ebca6b)^Math.imul(unitGrade(unit.kind),0x7f4a7c15)^run.stage)>>>0};
     unit.kind=pick(pool,random);
     delete unit.tag;

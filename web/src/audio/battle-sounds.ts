@@ -25,7 +25,7 @@ const unitMaterials:Record<Kind,Material>={
   succubusReaper:'flesh',flailBearer:'flesh',twinbladeLord:'flesh',bloodMouth:'flesh',flameGolem:'stone',
   woodlandArbalist:'flesh',ivoryHussar:'armor',
   luteMinstrel:'flesh',violetWitch:'flesh',dirgeBanshee:'bone',starJelly:'gel',plumeDuelist:'flesh',fieldDrummer:'flesh',lampKeeper:'flesh',codexSister:'flesh',matchlockGunner:'flesh',twinKnives:'flesh',
-  graveDigger:'bone',soulWarden:'bone',cursedSkull:'bone',evilEye:'flesh',fleshImp:'flesh',spellblade:'armor',
+  headlessKnight:'armor',graveDigger:'bone',soulWarden:'bone',cursedSkull:'bone',evilEye:'flesh',fleshImp:'flesh',spellblade:'armor',
 };
 
 const releases:Partial<Record<Kind,EffectSound>>={

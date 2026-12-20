@@ -63,7 +63,7 @@ export function simulateShadowScores({round,rows,start,end}:ShadowTask):ShadowSc
       if(i===start+offset)continue;
       for(let attempt=0;attempt<repeats;attempt++){
         const battle=createBattle({
-          id:'shadow-selection',seed:seedFor(round,opponent.seed,candidate.seed,attempt,681293),
+          stage:round-1,id:'shadow-selection',seed:seedFor(round,opponent.seed,candidate.seed,attempt,681293),
           allies:rosters[i],undeadAura:opponent.lineup.undeadAura,recordedAllies:!!opponent.lineup.undeadAura,enemies:candidate.lineup,openingSpells:[],
         });
         const {outcome}=simulateBattleWindow(battle,options);

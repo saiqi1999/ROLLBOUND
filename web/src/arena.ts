@@ -6,7 +6,8 @@ import {COMBAT,isRanged,type Point} from './battle/model.ts';
 import {openingProjection,ARENA_APPROACH_MS,battleUnitScale,heavyAttackShake} from './battle/presentation.ts';
 import {attackContactFrame,attackContactMs,HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from './battle/attack-presentation.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
-import {orcKinds,type Kind} from './data.ts';
+import {unlockedUnits} from './shop/level.ts';
+import {orcKinds,undeadKinds,type Kind} from './data.ts';
 import {currentAttack,maxHealth,type Battle,type Unit} from './engine.ts';
 const actions=['idle','walk','attack','death'] as const;
 const effectStills={empower:1,fireball:0} as const;
@@ -74,8 +75,10 @@ class Stage extends Phaser.Scene {
   constructor(battle:Battle,battlefield:HTMLElement,onReady:()=>void,backdrop:Backdrop){
     super();
     this.kinds=new Set(battle.units.map(unit=>unit.kind));
+    for(const unit of battle.units)for(const soul of unit.lamp??[])this.kinds.add(soul.kind);
+    if(this.kinds.has('headlessKnight'))for(const kind of unlockedUnits(undeadKinds,battle.stage))this.kinds.add(kind);
+    if(this.kinds.has('tauren'))for(const kind of unlockedUnits(orcKinds,battle.stage))this.kinds.add(kind);
     if(this.kinds.has('armoredSkeleton'))this.kinds.add('page');
-    if(this.kinds.has('tauren'))for(const kind of orcKinds)this.kinds.add(kind);
     this.highestHeadRow=Math.min(fallbackHeadRow,...Array.from(this.kinds,kind=>arenaHeadRows[kind]??fallbackHeadRow));
     if(!battle.openingResolved&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)this.approach.progress=0;
     this.battlefield=battlefield;

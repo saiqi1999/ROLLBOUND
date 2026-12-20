@@ -701,7 +701,6 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
   const name=unitNames(unit).label;
   const result=offerIndex===undefined?applyMagicTag(run,unit.id,tag):buyAndApplyMagicTag(run,offerIndex,unit.id);
   if(!result.ok){
-    if(result.reason==='maxGrade')shopNotice('4 级棋子无法异变，未消耗金币或标签。');
     if(result.reason==='alreadyApplied')shopNotice(unitNames(unit).label+'已经贴有这枚标签。');
     return;
   }

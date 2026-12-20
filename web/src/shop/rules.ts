@@ -1,3 +1,4 @@
+import {shopGradeOdds,shopLevel,unlockedUnits} from './level.ts';
 import type {StoredSoul} from './model.ts';
 import {applyAura,auraGain,knightGain} from '../summons.ts';
 import {capStat,formatStat,scaledHealth,statGain} from '../health.ts';
@@ -82,17 +83,6 @@ const mixedByGrade=grades.map(grade=>({
   tags:randomTagIds.filter(tag=>magicTags[tag].grade===grade),
 }));
 const higherGradeOrcs=orcKinds.filter(kind=>unitGrade(kind)>=ORC_SUMMON_MIN_GRADE);
-const gradeOdds=[
-  [75,25,0,0],
-  [65,35,0,0],
-  [50,38,12,0],
-  [37,37,26,0],
-  [33,31,24,12],
-  [30,27,25,18],
-  [25,25,25,25],
-] as const;
-const shopGradeOdds=(stage:number)=>gradeOdds[stage]??gradeOdds[gradeOdds.length-1];
-
 function drawGradeIndex(odds:readonly number[],random:RandomState){
   let roll=rng(random)*100;
   for(const [index,weight] of odds.entries()){
@@ -307,7 +297,7 @@ export function buy(run:Run,index:number,preferredSlot?:number){
     if(kind==='bat'){
       const rewardRandom=shelfRandom(run.seed,run.stage,run.shop.refreshes);
       rewardRandom.rng=(rewardRandom.rng^Math.imul(index+1,0xc2b2ae35))>>>0;
-      addSpell(run,pick(shopSpellKinds,rewardRandom));
+      addSpell(run,pick(shopSpellKinds.filter(kind=>spells[kind].grade<=shopLevel(run.stage)),rewardRandom));
     }
   }
   placeSpellPreviews(board,run.spells.slice(previousSpells),previewRandom(run.seed,run.stage,run.nextId),reserved,
@@ -347,7 +337,7 @@ export function hasShopAction(run:Run){
     weight>0&&goldAfterRefresh>=lowestUnitPrices[grade])))return true;
 
   const boardUnits=run.roster.filter(unit=>run.shop.board.some(slot=>slot?.type==='unit'&&slot.id===unit.id));
-  const canTag=(tag:TagId)=>boardUnits.some(unit=>unit.tag!==tag&&(tag!=='mutate'||unitGrade(unit.kind)<4));
+  const canTag=(tag:TagId)=>boardUnits.some(unit=>unit.tag!==tag);
   return run.shop.offers.some(offer=>!offer.sold&&run.gold>=offer.price&&
     (offer.type!=='tag'||canTag(offer.tag)))||
     tagIds.some(tag=>tagCount(run.tagInventory,tag)>0&&canTag(tag));
@@ -509,7 +499,7 @@ function queueSearch(run:Run,random:RandomState){
   }
   const highest=Math.max(...counts.values());
   const race=pick([...counts.keys()].filter(key=>counts.get(key)===highest),random);
-  const choices=shuffle(shopKinds.filter(kind=>hasRace(kind,race)),random).slice(0,3);
+  const choices=shuffle(unlockedUnits(shopKinds,run.stage).filter(kind=>hasRace(kind,race)),random).slice(0,3);
   (run.shop.searches??=[]).push({race,choices});
   return race;
 }
@@ -570,7 +560,7 @@ function castSpell(spin:Spin,slot:SpellInstance,index:number,repeat?:UnitInstanc
       description='已装填。';
       break;
     case 'recruit':{
-      const unit=addSpinUnit(spin,pick(humanKinds,random),RECRUIT_GAIN,RECRUIT_GAIN);
+      const unit=addSpinUnit(spin,pick(unlockedUnits(humanKinds,run.stage),random),RECRUIT_GAIN,RECRUIT_GAIN);
       description=name(unit)+'入盘，永久 '+statGain(RECRUIT_GAIN,RECRUIT_GAIN)+'。';
       buffed.push(unit.id);
       break;
@@ -582,7 +572,9 @@ function castSpell(spin:Spin,slot:SpellInstance,index:number,repeat?:UnitInstanc
       break;
     }
     case 'summonOrc':{
-      const unit=addSpinUnit(spin,pick(higherGradeOrcs,random));
+      const pool=unlockedUnits(higherGradeOrcs,run.stage);
+      if(!pool.length)return;
+      const unit=addSpinUnit(spin,pick(pool,random));
       description=name(unit)+'加入队伍。';
       buffed.push(unit.id);
       break;
@@ -630,7 +622,7 @@ function castSpell(spin:Spin,slot:SpellInstance,index:number,repeat?:UnitInstanc
 
 function triggerShopDeath(spin:Spin,source:UnitInstance){
   const buffed:string[]=[],descriptions:string[]=[];
-  activateDeathEffects(source,unitStats(source).health,spin.random,{
+  activateDeathEffects(source,unitStats(source).health,spin.random,spin.run.stage,{
     growAllies(amount,scope){
       const candidates=scope==='roster'?spin.run.roster:onBoard(spin);
       const allies=candidates.filter(unit=>unit.id!==source.id);
@@ -947,7 +939,7 @@ function resolveLink(spin:Spin,source:UnitInstance,index:number,prefix:string,ex
       break;
     }
     case 'lampKeeper':{
-      const choices=shuffle([...randomTagIds],spin.random).slice(0,3);
+      const choices=shuffle(randomTagIds.filter(tag=>magicTags[tag].grade<=shopLevel(run.stage)),spin.random).slice(0,3);
       (run.shop.searches??=[]).push({race:'tag',choices});
       announce('搜寻一个标签。',[]);
       break;

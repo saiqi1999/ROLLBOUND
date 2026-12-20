@@ -30,6 +30,7 @@ export type CombatRuntime = {
 };
 
 export type BattlePlan = {
+  stage?:number;
   undeadAura?:number;recordedAllies?:boolean;
   id:string;
   seed:number;
@@ -39,6 +40,7 @@ export type BattlePlan = {
   healthScale?:number;
 };
 export type Battle = {
+  stage:number;
   undeadAura:[number,number];
   id:string;
   ruleset?:number;
@@ -92,7 +94,7 @@ const profiles:Record<Kind,ReturnType<typeof pace>>={
   woodlandArbalist:pace(55,10,3,ranged),ivoryHussar:pace(80,9,2),
   luteMinstrel:pace(53,11,3,ranged),violetWitch:pace(48,11,3,ranged),
   dirgeBanshee:pace(64,11,3,ranged),starJelly:pace(47,11,3,ranged),plumeDuelist:pace(68,8,2),fieldDrummer:pace(55,10,2),lampKeeper:pace(52,11,3,ranged),codexSister:pace(52,11,3,ranged),matchlockGunner:pace(52,12,3,ranged),twinKnives:pace(78,7,2),
-  graveDigger:pace(54,10,2),soulWarden:pace(47,11,3),
+  headlessKnight:pace(61,11,3,ranged),graveDigger:pace(54,10,2),soulWarden:pace(47,11,3),
   medic:pace(47,11,3,ranged),
   soldier:pace(64,9,2),
   swordsman:pace(72,8,2),

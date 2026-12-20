@@ -65,7 +65,7 @@ export function startBattle(run:Run){
   const encounter=encounters[run.stage];
   const seed=(run.seed^Math.imul(run.stage+1,2654435761))>>>0;
   run.battle=createBattle({
-    id:run.seed+':'+run.stage,seed,allies:run.roster,undeadAura:run.undeadAura,
+    stage:run.stage,id:run.seed+':'+run.stage,seed,allies:run.roster,undeadAura:run.undeadAura,
     enemies:mirrorLineup(run)??encounter.units.map(kind=>({kind,attack:encounter.attack,health:encounter.health})),
     openingSpells:run.shop.openingSpells,
   });

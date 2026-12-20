@@ -27,7 +27,7 @@ export const magicTags={
   poisonBurst:{name:'毒爆',price:4,grade:2,text:'每场战斗首次攻击时，自身与攻击目标同时阵亡。'},
   midas:{name:'点金',price:1,grade:3,text:'将一个友方棋子移出队伍，获得 '+MIDAS_GOLD_GAIN+' 金币。'},
   midasBomb:{name:'麦达斯炸弹',price:0,grade:4,text:'移除目标与周围八格内的全部棋子。获得等于被移除棋子等级总和的金币。'},
-  mutate:{name:'异变',price:1,grade:2,text:'变为随机高 1 级的棋子，保留成长。无法对 4 级棋子使用。'},
+  mutate:{name:'异变',price:1,grade:2,text:'变为随机高 1 级的棋子，保留成长。4 级棋子变为另一种 4 级棋子。'},
   lock:{name:'锁定',price:3,grade:2,text:'预留贴标时所在的格子。抽到此棋子时，它落回该格。'},
 } as const;
 
