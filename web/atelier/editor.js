@@ -1,3 +1,5 @@
+import {drawCamp,drawLayers,drawLandscape,rate} from '../src/view/landscape.ts'
+import approved from '../src/route.json'
 import './style.css'
 import groundURL from '../src/view/pixel/battle-ground.png'
 import cavernURL from '../src/view/pixel/cavern.png'
@@ -70,36 +72,11 @@ function unpack(text){
   return v
  })
 }
-function tile(c,img,w,h,y,dx,repeat=1){
- const width=w/repeat,offset=Math.round(dx%(width*2))
- for(let i=-3;i<repeat+3;i++){
-  const x=Math.round(i*width)+offset
-  if(x+width<0||x>=w)continue
-  c.save();c.translate(x+(i%2?Math.ceil(width):0),y);if(i%2)c.scale(-1,1)
-  c.drawImage(img,0,0,Math.ceil(width),Math.ceil(h));c.restore()
- }
-}
-const rate=(i,len)=>Math.round(8+78*i/Math.max(1,len-1))
-function landscape(c,id,offset=0,v){
- const {width:w,height:h}=c.canvas,imgs=scenes[id].layers
- c.imageSmoothingEnabled=false;c.fillStyle=['#abc6cc','#685385','#625955'][id===15?0:id===23?2:1];c.fillRect(0,0,w,h)
- const z=(v?.zoom||100)/100
- imgs.forEach((im,i)=>{
-  const speed=v?.layer[i]??rate(i,imgs.length)
-  const shift=offset*speed/100
-  const n=im.width/im.height<.98&&![15,23,24].includes(id)?Math.max(2,Math.round(1.7*im.height/im.width)):1
-  const hh=v?Math.round(h*(v.horizon/100+.24)*z):h
-  c.save();c.translate((1-z)*w/2,0)
-  const layerH=id===29&&im.height<224?Math.round(hh*im.height/224):hh
-  tile(c,im,w*z,layerH,hh-layerH+Math.min(0,Math.round(hh*(1/z-1)*.51)),shift,n)
-  c.restore()
- })
-}
 function thumb(id,label,active,badge=''){
  return `<button class="thumb ${active?'active':''}"><canvas width="240" height="112" data-bg="${id}"></canvas><strong>${label}</strong>${badge?`<i class="mark">${badge}</i>`:''}<span>${scenes[id].name}</span></button>`
 }
 function drawThumbs(root){
- $(root).querySelectorAll('canvas').forEach(el=>landscape(el.getContext('2d'),Number(el.dataset.bg)))
+ $(root).querySelectorAll('canvas').forEach(el=>drawLayers(el.getContext('2d'),scenes[el.dataset.bg].layers,Number(el.dataset.bg)))
 }
 function route(){
  $('route').innerHTML=rounds.map((r,i)=>thumb(r.scene,'第 '+(i+1)+' 战',index===i)).join('')
@@ -256,29 +233,10 @@ function company(proj){
 }
 function paint(){
  const r=current()
- ctx.imageSmoothingEnabled=b.imageSmoothingEnabled=false
- if(shop){
-  ctx.filter=`brightness(${r.ambient}%) saturate(${r.sat}%)`;ctx.drawImage(cavern,0,0,W,H);ctx.filter='none'
-  ctx.globalCompositeOperation='color';ctx.globalAlpha=r.mix/100;ctx.fillStyle=r.tint;ctx.fillRect(0,0,W,H)
-  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=r.mix/410;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1
-  ctx.globalCompositeOperation='screen'
-  for(const x of [W*.12,W*.87]){
-   const g=ctx.createRadialGradient(x,235,0,x,235,320);g.addColorStop(0,r.light);g.addColorStop(1,r.light+'00')
-   ctx.globalAlpha=r.glow/130;ctx.fillStyle=g;ctx.fillRect(0,0,W,H)
-  }
-  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
-  return
- }
+ if(shop)return drawCamp(ctx,r,cavern)
  const projection=rush>=0?openingProjection(W,W*.25,rush):null
  const dx=(projection?projection.groundOffset:pan*W*.19)*r.depth/100
- landscape(b,r.scene,dx,r)
- ctx.filter=`brightness(${r.brightness}%) saturate(${r.saturation}%)`
- ctx.drawImage(buffer,0,0);ctx.filter='none'
- const y=Math.round(H*r.horizon/100)
- b.clearRect(0,0,W,H);tile(b,ground,W,H-y,y,dx)
- b.globalCompositeOperation='source-atop';b.fillStyle=r.groundColor;b.globalAlpha=r.groundMix/140;b.fillRect(0,y,W,H-y)
- b.globalAlpha=1;b.globalCompositeOperation='source-over'
- ctx.drawImage(buffer,0,0)
+ drawLandscape(ctx,b,r,scene().layers,ground,dx)
  if(showUnits)company(projection)
 }
 function frame(ms){
@@ -365,6 +323,8 @@ async function init(){
  await Promise.all([ground,cavern,...army.flat(),...scenes.flatMap(s=>s.layers)].map(im=>im.decode()))
  rounds=defaults.map((_,i)=>preset(i))
  try{const old=localStorage.getItem(key);if(old)rounds=unpack(old)}catch{note('未能恢复上次布景，已打开示例')}
+ if(location.hash==='#live')rounds=structuredClone(approved.rounds)
  wire();render();requestAnimationFrame(frame)
+ if(location.hash==='#credits')showCredits()
 }
 init().catch(e=>{console.error(e);note('素材加载失败，请刷新页面')})

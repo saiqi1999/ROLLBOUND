@@ -279,3 +279,13 @@ small { font-size: .86rem; }
   #landscape-prompt strong { font-size: 1.45rem; }
   #landscape-prompt p { color: var(--cave-muted); }
 }
+
+#app:has(.route-camp) { isolation:isolate; }
+.route-camp {
+  position:fixed; inset:0; overflow:hidden; z-index:-1;
+  pointer-events:none; image-rendering:pixelated;
+}
+.route-camp canvas,.arena-backdrop canvas {
+  display:block; width:100%; height:100%; image-rendering:pixelated;
+}
+.route-camp img { position:absolute; filter:drop-shadow(1px 3px 1px #16121e60); }

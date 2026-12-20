@@ -178,3 +178,14 @@ await writeFile(path.join(dest,'frames.json'),JSON.stringify(manifest));
 await writeFile(path.join(bundled,'arena-sprites.ts'),
   'export const arenaSprites: Record<string,string> = '+JSON.stringify(battleSheets)+';\n'+
   'export const arenaHeadRows: Record<string,number> = '+JSON.stringify(arenaHeadRows)+';\n');
+
+// Ship only the approved route with the game. The editor keeps the full library.
+const readArtJSON=async file=>JSON.parse(await readFile(new URL('../'+file,import.meta.url),'utf8'));
+const {rounds}=await readArtJSON('src/route.json');
+const scenes=await readArtJSON('public/expedition/scenes.json');
+const props=await readArtJSON('public/expedition/props.json');
+const layers=rounds.map(({scene})=>scenes[scene].layers);
+const selectedProps=Object.fromEntries(rounds.flatMap(r=>r.items.map(({id})=>[id,props[id].img])));
+await writeFile(path.join(bundled,'route-art.ts'),
+  'export const layers:string[][]='+JSON.stringify(layers)+';\n'+
+  'export const decor:Record<number,string>='+JSON.stringify(selectedProps)+';\n');

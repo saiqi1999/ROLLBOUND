@@ -22,7 +22,8 @@ const focusTexture='unit-focus';
 const focusWidth=footprintWidth+6;
 const UNIT_VISUAL_SCALE=1.5;
 // Match the playable ground below the distant ridges.
-const sand={side:.18,top:.45,bottom:.955};
+const sand={side:.18,bottom:.955};
+type Backdrop={horizon:number;move:(cameraFraction:number)=>void};
 const HEALTH_PIPS=6;
 const HEALTH_BAR_DEPTH=10000;
 const SHIELD_BAR_SPACE=5;
@@ -61,6 +62,7 @@ class Stage extends Phaser.Scene {
   private readonly kinds:Set<Kind>;
   private readonly highestHeadRow:number;
   private readonly battlefield:HTMLElement;
+  private readonly backdrop:Backdrop;
   private approach={progress:1};
   private entrance?:Phaser.Tweens.Tween;
   private shake?:Animation;
@@ -69,7 +71,7 @@ class Stage extends Phaser.Scene {
 
   onReady:()=>void;
 
-  constructor(battle:Battle,battlefield:HTMLElement,onReady:()=>void){
+  constructor(battle:Battle,battlefield:HTMLElement,onReady:()=>void,backdrop:Backdrop){
     super();
     this.kinds=new Set(battle.units.map(unit=>unit.kind));
     if(this.kinds.has('armoredSkeleton'))this.kinds.add('page');
@@ -77,6 +79,7 @@ class Stage extends Phaser.Scene {
     this.highestHeadRow=Math.min(fallbackHeadRow,...Array.from(this.kinds,kind=>arenaHeadRows[kind]??fallbackHeadRow));
     if(!battle.openingResolved&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)this.approach.progress=0;
     this.battlefield=battlefield;
+    this.backdrop=backdrop;
     this.onReady=onReady;
   }
 
@@ -153,7 +156,7 @@ class Stage extends Phaser.Scene {
     const home=width*(sand.side+.204*(1-2*sand.side));
     const projection=openingProjection(width,home,this.approach.progress);
     this.cameras.main.centerOnX(projection.camera);
-    this.battlefield.style.setProperty('--arena-camera-x',projection.groundOffset+'px');
+    this.backdrop.move(projection.groundOffset/Math.max(1,width));
     for(const view of this.views.values()){
       const x=projection.worldX(view.goal.x-.625*width,view.unit.side);
       view.root.x=x;
@@ -214,13 +217,13 @@ class Stage extends Phaser.Scene {
     const barPadding=pipHeight+SHIELD_BAR_SPACE+Math.max(3,Math.round(2*scale));
     const barOffset=(head:number,size:number)=>spriteOffset+Math.floor((head-footRow)*size)-barPadding;
     const footPadding=footprintHeight*scale/2+1;
-    const floorTop=Math.max(height*sand.top+footPadding,2-barOffset(this.highestHeadRow,scale));
+    const floorTop=Math.max(height*this.backdrop.horizon+footPadding,2-barOffset(this.highestHeadRow,scale));
     const floorBottom=height*sand.bottom-footPadding;
     const cues=actorFeedback(frame?.moments??[]);
     const projectX=(x:number)=>.625*width+xInset+(width-2*xInset)*x/COMBAT.width;
     if(this.approach.progress===1){
       this.cameras.main.centerOnX(1.125*width);
-      this.battlefield.style.setProperty('--arena-camera-x','0px');
+      this.backdrop.move(0);
     }
     const project=(position:Point)=>({
       x:projectX(position.x),
@@ -606,8 +609,8 @@ class Stage extends Phaser.Scene {
   }
 
 }
-export function mountArena(parent:HTMLElement,battle:Battle,onReady:()=>void){
-  scene=new Stage(battle,parent.parentElement!,onReady);
+export function mountArena(parent:HTMLElement,battle:Battle,onReady:()=>void,backdrop:Backdrop){
+  scene=new Stage(battle,parent.parentElement!,onReady,backdrop);
   game=new Phaser.Game({type:Phaser.CANVAS,parent,transparent:true,pixelArt:true,banner:false,audio:{noAudio:true},scene,scale:{width:parent.clientWidth,height:parent.clientHeight}});
   observer=new ResizeObserver(()=>{if(parent.clientWidth&&parent.clientHeight)game?.scale.resize(parent.clientWidth,parent.clientHeight);});observer.observe(parent);
 }

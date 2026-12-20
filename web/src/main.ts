@@ -1,3 +1,4 @@
+import {mountCamp,mountBackdrop} from './view/scenery.ts';
 import './style.css';
 import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
@@ -577,6 +578,7 @@ function mountBattle(){
   const token=++arenaToken;
   arenaReady=false;
   const host=renderBattle(app,run,replayIndex!==undefined);
+  const backdrop=mountBackdrop(app.querySelector<HTMLElement>('.arena-backdrop')!,run.stage);
   window.scrollTo(0,0);
   const notice=app.querySelector<HTMLElement>('#arena-notice')!;
   const ready=(message?:string)=>{
@@ -596,7 +598,7 @@ function mountBattle(){
   void import('./arena.ts').then(module=>{
     if(token!==arenaToken)return;
     arena=module;
-    module.mountArena(host,currentState(),ready);
+    module.mountArena(host,currentState(),ready,backdrop);
     module.paintArena(currentState(),currentFrame(),speed,paused||portraitPhone.matches);
   }).catch(error=>{
     if(token!==arenaToken)return;
@@ -614,6 +616,7 @@ function render(){
   clearShopHand();
   if(run.phase==='shop'){
     renderShop(app,run);
+    mountCamp(app,run.stage);
     showSearch();
   }else if(run.phase==='battle'){
     mountBattle();

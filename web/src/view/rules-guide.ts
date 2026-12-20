@@ -95,5 +95,6 @@ export function rulesGuide(){
         <dd>开战时从阵容中随机抽取最多 ${FIELD_LIMIT} 名首发，其余候补。每有两名已部署的招募单位最终阵亡，补一名候补。战斗中召唤的棋子立即入场，和死亡提供的攻血强化一样，仅持续本场。单位自动接近并攻击最近的敌人，目标阵亡或离开射程时会重新选敌。场上棋子全部阵亡的一方落败。</dd>
       </dl>
     </details>
+    <p><a href="./expedition.html#credits" target="_blank" rel="noopener" style="color:inherit">远征布景素材与授权 ↗</a></p>
   </div>`;
 }
