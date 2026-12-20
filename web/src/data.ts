@@ -54,7 +54,7 @@ export const units = {
   medic: { name:'牧师', race:'human', hp:8, atk:1, text:'攻击时，为所有友方恢复等于自身攻击力 10% 的生命（向上取整）。' },
   luteMinstrel: { name:'吟游诗人', race:'human', hp:7, atk:2, text:'友方充能单位会激活两次。' },
   violetWitch: { name:'恶魔公主', race:'demon', hp:9, atk:4, text:'法术会释放两次。' },
-  starJelly: { name:'星灯水母', race:[], hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
+  starJelly: { name:'星辰能量体', race:[], hp:8, atk:1, text:'激活时，触发相邻单位的死亡效果。' },
   headlessKnight: {name:'无头骑士',race:'undead',hp:8,atk:3,text:'进入战斗或死亡时，召唤三个随机亡灵。'},
   soulWarden: { name:'引魂人', race:'undead', hp:8, atk:1, text:`激活时，将相邻亡灵存入灯中（引魂人除外，最多 ${LAMP_CAPACITY} 名）。死亡时，召唤灯中的亡灵。` },
   dirgeBanshee: { name:'尖啸幽魂', race:'undead', hp:7, atk:3, text:'每当你召唤一个亡灵，在本场对战中，你的所有亡灵获得 +1 攻击力。' },
@@ -251,7 +251,7 @@ export const ORC_SUMMON_MIN_GRADE=3;
 const shopSpells = {
   'search': {name:'搜索', price:2, grade:3, text:'激活时，从队伍中数量最多的种族搜寻 1 名棋子。三选一，免费招募。'},
   'surge': {name:'魔力强化', price:1, grade:2, text:'使相邻友方单位永久获得 '+statGain(2,2)+'。'},
-  'fireball': {name:'火球术', price:4, grade:2, text:'装填。开场消灭一个随机在场敌人，并触发其死亡效果。'},
+  'fireball': {name:'火球术', price:2, grade:3, text:'装填。开场消灭一个随机在场敌人，并触发其死亡效果。'},
   'recruit': {name:'召唤法阵', price:2, grade:2, text:'随机招募一名人类，永久获得 '+statGain(RECRUIT_GAIN,RECRUIT_GAIN)+'，并放入一个随机空格。'},
   'summonSkeletons': {name:'灰骨法阵', price:2, grade:1, text:'将 '+SKELETON_SUMMON_COUNT+' 名骷髅兵加入队伍。'},
   'summonOrc': {name:'兽人法阵', price:3, grade:3, text:'将 1 名 '+ORC_SUMMON_MIN_GRADE+' 级或更高的随机兽人加入队伍。'},

@@ -1,4 +1,4 @@
-import {canEnterLamp,encounters,tagOffer,unitOffer,units} from './data.ts';
+import {canEnterLamp,encounters,spells,tagOffer,unitOffer,units} from './data.ts';
 import {RUN_SAVE_VERSION,type Run} from './engine.ts';
 import {expeditionProgress} from './expedition.ts';
 import {normalizeAppliedTag,normalizeTag,type AppliedTag,type TagInventory} from './magic-tags.ts';
@@ -60,6 +60,7 @@ export function loadRun():Run|undefined{
         normalizeTag(tag)!==undefined&&Number.isSafeInteger(count)&&count>0)&&
       (saved.phase!=='battle'||saved.battle?.runtime)){
       for(const offer of saved.shop.offers){
+        if(offer.type==='spell'&&!offer.sold)offer.price=spells[offer.spell].price;
         if(offer.type==='unit'){
           const current=unitOffer(offer.kinds[0]);
           offer.kinds=current.kinds;

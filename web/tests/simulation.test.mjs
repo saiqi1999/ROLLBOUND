@@ -6,7 +6,8 @@ import {simulateDifficulty,spendShopGold} from '../scripts/simulate-difficulty.m
 
 test('the simulation retains enough budget for the planned shop spins',()=>{
   const run=newRun(1);
-  run.gold=8;
+  run.stage=2;
+  run.gold=6;
   run.shop.offers=[unitOffer('king'),unitOffer('soldier'),unitOffer('medic'),spellOffer('fireball')];
   spendShopGold(run);
   assert.equal(run.gold,0);

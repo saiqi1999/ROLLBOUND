@@ -51,8 +51,8 @@ test('every shop has three distinct unit cards, one spell or tag, and the round 
   assert.equal(unitGrade('wizard'),3);
   assert.equal(unitGrade('eliteOrc'),4);
   assert.equal(tagOffer('poisonBurst').price,4);
-  assert.equal(spellOffer('fireball').price,4);
-  assert.equal(spells.fireball.grade,2);
+  assert.equal(spellOffer('fireball').price,2);
+  assert.equal(spells.fireball.grade,3);
   assert.equal(spells.summonOrc.grade,3);
   assert.equal(canStartBattle(run),false);
 });
@@ -1045,7 +1045,7 @@ test('the jelly can trigger a Tauren to recruit an Orc even when the wheel is fu
   assert.ok(hasRace(recruit.kind,'orc'));
   assert.notEqual(recruit.id,tauren.id);
   assert.ok(roll.settled.every(slot=>slot?.id!==recruit.id));
-  assert.match(roll.events[0].text,/星灯水母.*牛头人.*入队/);
+  assert.match(roll.events[0].text,/星辰能量体.*牛头人.*入队/);
 });
 
 test('the jelly activates the team tag without destroying its wearer',()=>{
@@ -1696,6 +1696,36 @@ test('a frozen elite orc from an older save can only carry into an unlocked shop
     }else{
       assert.deepEqual(frozenShopSlots(run),[0,1,2,3]);
       assert.deepEqual(run.shop.offers[1],elite);
+    }
+  }
+});
+
+test('fireball unlocks in round three on shelves and from bats, and saved shelves use the new price',t=>{
+  mockStorage(t);
+  for(const stage of [0,1,2]){
+    let shelf=false,bat=false;
+    for(let i=1;i<=512;i++){
+      const seed=Math.imul(i,0x9e3779b1)>>>0;
+      shelf ||= shopOffers(seed,stage)[3].spell==='fireball';
+      const run=newRun(seed);
+      run.stage=stage;
+      run.shop.offers=[unitOffer('bat')];
+      assert.ok(buy(run,0));
+      bat ||= run.spells[0].kind==='fireball';
+    }
+    assert.equal(shelf,stage===2);
+    assert.equal(bat,stage===2);
+    const run=newRun(11);
+    run.stage=stage;
+    run.shop.offers=[{...unitOffer('starJelly'),title:'old'},unitOffer('guard'),unitOffer('orc'),{...spellOffer('fireball'),price:4}];
+    assert.ok(saveRun(run));
+    const saved=loadRun();
+    assert.equal(saved.shop.offers[3].spell==='fireball',stage===2);
+    if(stage===2){
+      assert.equal(saved.shop.offers[0].title,'星辰能量体');
+      const gold=saved.gold;
+      assert.ok(buy(saved,3));
+      assert.equal(saved.gold,gold-2);
     }
   }
 });
