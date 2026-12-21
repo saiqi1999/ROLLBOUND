@@ -1,9 +1,9 @@
-#reels{gap:var(--space);border-radius:var(--rd)}
-#reels .reel{gap:var(--space)}
-#reels .reel:not(:last-child){border-right-width:var(--gr)}
-#reels .reel-slot:not(:last-child){border-bottom-width:var(--gr)}
-#reels .reel-slot,#reels .cell{border-radius:var(--rd)}
-#reels .wheel-portrait{scale:var(--pieces)}
+#reels[data-edge]{gap:var(--space);border-radius:var(--rd)}
+#reels[data-edge] .reel{gap:var(--space)}
+#reels[data-edge] .reel:not(:last-child){border-right-width:var(--gr)}
+#reels[data-edge] .reel-slot:not(:last-child){border-bottom-width:var(--gr)}
+#reels[data-edge] .reel-slot,#reels[data-edge] .cell{border-radius:var(--rd)}
+#reels[data-edge] .wheel-portrait{scale:var(--pieces)}
 #reels[data-edge="1"]{border:var(--rim) ridge var(--met);box-shadow:0 0 0 2px #463121,0 3px 8px #16111e99}
 #reels:is([data-edge="1"],[data-edge="4"]):after{content:"";position:absolute;inset:0;pointer-events:none;z-index:7;background:radial-gradient(circle at 5px 5px,var(--met) 3px,#422431 4px,transparent 5px) top left/10px 10px no-repeat;box-shadow:inset 0 0 0 2px var(--met)}
 #reels[data-edge="2"]{border:var(--rim) outset var(--met);clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px)}
@@ -41,9 +41,6 @@
 .hand-card[data-stats="2"] .hand-stats{left:50%;transform:translateX(-50%);bottom:30%}
 .hand-card[data-stats="3"] .hand-stats{width:90%;left:5%;top:52%;justify-content:space-between}
 .hand-card[data-stats="4"] .hand-stats,.hand-card[data-price="4"] .hand-price{display:none}
-.hand-card:not([data-price="0"]) .hand-price{right:3%;top:17%;background:#935419;border:2px solid #ffde78;padding:3px 5px;box-shadow:0 2px #371b16;border-radius:50%}
-.hand-card[data-price="2"] .hand-price{border-radius:0 0 5px 5px;top:0}
-.hand-card[data-price="3"] .hand-price{left:3%;right:auto;top:53%;border-radius:4px}
 .tag-icon[data-variant]{filter:hue-rotate(var(--hue))}
 .tag-icon[data-variant]:not([data-variant="0"]){padding:6%;border:2px solid var(--enamel);background-color:#291d27;border-radius:20%}
 .tag-icon[data-variant="1"]{outline:1px solid #35232b;box-shadow:inset 0 0 0 2px #804621}
@@ -66,3 +63,18 @@
 #reels[data-edge="1"]::after{background:radial-gradient(circle at center,#fff3c4 1px,var(--met) 2px,#422431 4px,transparent 5px) 0 0 / 12px 12px space space;mask:linear-gradient(black 0 0) top left/12px 12px no-repeat,linear-gradient(black 0 0) top right/12px 12px no-repeat,linear-gradient(black 0 0) bottom left/12px 12px no-repeat,linear-gradient(black 0 0) bottom right/12px 12px no-repeat}
 #shop-hand:has(.rb-cost){--fan-headroom:6dvh}
 .hand-card:has(.rb-cost) .hand-heading {min-width:0}
+/* Price occupies a real column. Leave the portrait, grade and freeze marks alone. */
+.hand-card:has(.priced) {--hand-title-height:clamp(36px,22cqw,48px)}
+.hand-card .hand-heading.priced{
+ display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;
+ align-content:center;justify-items:start;gap:1px 3cqw;padding-inline:1cqw
+}
+.priced .rb-cost {grid-row:1/3;grid-column:1}
+.priced .hand-name{grid-column:2;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
+.priced .hand-name:has(small) {display:flex;align-items:center;gap:3px;white-space:nowrap}
+.priced .hand-name small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.priced .hand-values {grid-column:2}
+.priced .hand-values:empty{display:none}
+.priced .hand-stats{gap:2px}
+.hand-card[data-stats="1"] .priced .hand-stats span{padding:2px 3px;font-size:min(var(--ts),8cqw);gap:1px}
+@container (max-width:154px){.priced .hand-name small{display:none}}

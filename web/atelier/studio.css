@@ -53,3 +53,14 @@
 .studio aside .swatches {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .studio aside #gallery2 .swatches button {font-size:11px;padding:3px 0;grid-template-rows:36px auto}
 .studio aside #gallery2 .swatches button:has(.streak){grid-template-rows:20px auto}
+#gallery2 .price-strip{
+ display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:4px;
+ height:38px;width:100%;padding:3px;background:url('../src/view/pixel/shop/card-unit.png') center top/100% auto no-repeat;
+ image-rendering:pixelated;color:#ffedc4;font:700 10px/1.1 sans-serif;
+}
+#gallery2 .price-strip small{display:block;color:#fff;font-size:9px;margin-top:2px}
+#gallery2 .price-strip small span{display:inline-block;background:#214c65;padding:1px 2px}
+#gallery2 .price-strip small span+span{background:#8b2939}
+#gallery2 .swatches button:has(.price-strip){padding-inline:2px}
+#gallery2 button.live-reset {width:100%;margin-top:8px;font-size:13px;background:#16252a}
+#gallery2 button.live-reset.active {color:#ffdc94;border-color:#ab8346;background:#302530}

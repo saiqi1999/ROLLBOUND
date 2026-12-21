@@ -8,6 +8,12 @@ import {afterNextPaint} from '../timing.ts';
 import {art,heart,spellArt,sword,tagArt,tagBadge} from './common.ts';
 import {tooltip} from './tooltip.ts';
 
+// The workshop uses the same event player as the game. Omitted settings are live defaults.
+type SpinPreview={
+  duration:number;orbit:number;turns:number;reverse:boolean;zoom:number;
+  roll:number;stagger:number;skipReels:boolean;
+  phase:(animations:Animation[])=>void;
+};
 const stopTimes=[600,710,820,930];
 const columns=Array.from({length:WHEEL_WIDTH},(_,column)=>
   Array.from({length:WHEEL_WIDTH},(_,row)=>row*WHEEL_WIDTH+column));
@@ -81,7 +87,7 @@ async function waitForAnimations(animations:Animation[],signal:AbortSignal){
   finally{signal.removeEventListener('abort',cancel);}
 }
 
-async function playReels(host:HTMLElement,previous:ShopFrame,drawn:ShopFrame,signal:AbortSignal){
+async function playReels(host:HTMLElement,previous:ShopFrame,drawn:ShopFrame,signal:AbortSignal,preview?:SpinPreview){
   const pool=[...drawn.board,...previous.board].filter((slot):slot is NonNullable<ShopSlot>=>slot!==null);
   const fillerCount=16;
   const tiles=WHEEL_WIDTH*2+fillerCount,travel=100*(tiles-WHEEL_WIDTH)/tiles;
@@ -96,7 +102,8 @@ async function playReels(host:HTMLElement,previous:ShopFrame,drawn:ShopFrame,sig
     {transform:'translateY(-'+(travel*.91)+'%)',offset:.17},
     {transform:'translateY(-'+(travel*.09)+'%)',offset:.79,easing:'cubic-bezier(.14, .38, .32, 1)'},
     {transform:'translateY(0)',offset:1},
-  ],{duration:stopTimes[column],fill:'both'}));
+  ],{duration:preview?preview.roll+column*preview.stagger:stopTimes[column],fill:'both'}));
+  preview?.phase(animations);
   playSound('roll',{signal});
   for(const [column,animation] of animations.entries()){
     void animation.finished.then(()=>{
@@ -116,14 +123,15 @@ function updateStats(tile:HTMLElement,stats:WheelStats){
   return tile.querySelector<HTMLElement>('.wheel-stats')!;
 }
 
-function playBuff(tile:HTMLElement,stats?:WheelStats){
+function playBuff(tile:HTMLElement,stats?:WheelStats,preview?:SpinPreview){
+  const duration=preview?.duration??270;
   const label=stats?updateStats(tile,stats):tile.querySelector<HTMLElement>('.wheel-stats');
   if(!label)return [];
   const animations=[label.animate([
     {transform:'scale(1)'},
-    {transform:'scale(1.15)',offset:.35},
+    {transform:'scale('+(preview?preview.zoom/100:1.15)+')',offset:.35},
     {transform:'scale(1)'},
-  ],{duration:270})];
+  ],{duration})];
   const frames=empowerSheet.naturalWidth/empowerSheet.naturalHeight;
   if(frames>1){
     const effect=document.createElement('span');
@@ -136,7 +144,7 @@ function playBuff(tile:HTMLElement,stats?:WheelStats){
     effect.append(sheet);
     tile.append(effect);
     animations.push(sheet.animate([{transform:'translateX(0)'},{transform:'translateX(-'+(100*(frames-1)/frames)+'%)'}],
-      {duration:270,easing:'steps('+(frames-1)+',end)',fill:'both'}));
+      {duration,easing:'steps('+(frames-1)+',end)',fill:'both'}));
   }
   return animations;
 }
@@ -174,25 +182,27 @@ function clearLinkEffects(host:HTMLElement){
   for(const effect of host.querySelectorAll('.wheel-buff-fx'))effect.remove();
 }
 
-function orbitPiece(tile:HTMLElement,duration:number,leaving=false){
+function orbitPiece(tile:HTMLElement,duration:number,leaving=false,preview?:SpinPreview){
   const sprite=tile.querySelector<HTMLElement>('.sprite');
-  return sprite?.animate(Array.from({length:9},(_,step)=>{
-    const turn=step/8;
+  const turns=preview?.turns??1,radius=preview?.orbit??3;
+  const steps=8*Math.max(1,Math.ceil(turns));
+  return sprite?.animate(Array.from({length:steps+1},(_,step)=>{
+    const turn=step/steps*turns*(preview?.reverse?-1:1);
     return {
-      transform:'translateX(-3px) rotate('+turn+'turn) translateX(3px) rotate('+(-turn)+'turn)',
-      opacity:leaving?1-turn:1,
+      transform:'translateX(-'+radius+'px) rotate('+turn+'turn) translateX('+radius+'px) rotate('+(-turn)+'turn)',
+      opacity:leaving?1-step/steps:1,
     };
   }),{duration,fill:'both'});
 }
 
-async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal:AbortSignal,chain:number){
+async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal:AbortSignal,chain:number,preview?:SpinPreview){
   const {after}=event;
   const focus=new Set(event.focus),buffed=new Set(event.buffed);
   const nextSlots=new Map(after.board.flatMap(slot=>slot?[[slot.id,slot] as const]:[]));
   const animations:Animation[]=[];
   let cueScheduled=false;
   const addBuff=(phase:Animation[],tile:HTMLElement,stats?:WheelStats)=>{
-    const effects=playBuff(tile,stats);
+    const effects=playBuff(tile,stats,preview);
     phase.push(...effects);
     if(!cueScheduled&&effects[0]){
       cueScheduled=true;
@@ -205,10 +215,11 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
     if(!activating&&!focus.has(id)&&!buffed.has(id))continue;
     if(activating)tile.classList.add('lit');
     const next=nextSlots.get(id);
-    const orbit=orbitPiece(tile,270,!next);
+    const orbit=orbitPiece(tile,preview?.duration??270,!next,preview);
     if(orbit)animations.push(orbit);
     if(buffed.has(id)&&next?.type==='unit'&&after.stats[id])addBuff(animations,tile,after.stats[id]);
   }
+  preview?.phase(animations);
   await waitForAnimations(animations,signal);
   if(signal.aborted)return;
   for(const animation of animations)animation.cancel();
@@ -237,18 +248,18 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
 }
 
 export async function playShopSpin(
-  host:HTMLElement,previous:ShopFrame,result:ShopSpinResult,signal:AbortSignal,onEvent:(event:ShopEvent)=>void,
+  host:HTMLElement,previous:ShopFrame,result:ShopSpinResult,signal:AbortSignal,onEvent:(event:ShopEvent)=>void,preview?:SpinPreview,
 ){
   const settled={board:result.settled,stats:result.settledStats,lockedSlots:result.settledLocks};
-  if(!signal.aborted&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof host.animate==='function'){
+  if(!signal.aborted&&(preview||!window.matchMedia('(prefers-reduced-motion: reduce)').matches)&&typeof host.animate==='function'){
     let frame:ShopFrame={board:result.drawn,stats:result.drawnStats,lockedSlots:result.drawnLocks};
     let chain=0;
-    await playReels(host,previous,frame,signal);
+    if(!preview?.skipReels)await playReels(host,previous,frame,signal,preview);
     if(!signal.aborted)renderReels(host,frame);
     for(const event of result.events){
       if(signal.aborted)break;
       onEvent(event);
-      await playLink(host,frame,event,signal,chain);
+      await playLink(host,frame,event,signal,chain,preview);
       if(event.buffed?.length)chain++;
       frame=event.after;
     }
@@ -257,6 +268,7 @@ export async function playShopSpin(
       return;
     }
   }
+  if(preview&&signal.aborted)return;
   renderReels(host,settled);
   if(signal.aborted)return;
   await afterNextPaint();

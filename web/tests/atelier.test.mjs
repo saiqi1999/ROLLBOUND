@@ -56,3 +56,15 @@ test('link previews start at the selected unit and never target blanks or repeat
  assert.deepEqual(sequence([0,1,4,5],4,0,1),[4])
  assert.deepEqual(sequence([],0,1,5),[])
 })
+
+test('live workshop defaults use the shop reel and buff timings and keep custom mode selectable',()=>{
+ const p=defaults()
+ const {native,duration,orbit,turns,reverse,zoom,speed,roll,stagger}=p.wheel
+ assert.deepEqual({native,duration,orbit,turns,reverse,zoom,speed},
+   {native:true,duration:270,orbit:3,turns:1,reverse:false,zoom:115,speed:100})
+ assert.deepEqual([0,1,2,3].map(i=>roll+i*stagger),[600,710,820,930])
+ p.wheel.native=false
+ assert.equal(parse(JSON.stringify(p)).wheel.native,false)
+ delete p.wheel.native
+ assert.equal(parse(JSON.stringify(p)).wheel.native,false)
+})

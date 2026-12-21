@@ -1,4 +1,6 @@
 import '../src/style.css'
+import '../src/view/game-theme.css'
+import {liveSpin,liveTeam} from './live-spin.js'
 import {newRun,startBattle} from '../src/engine.ts'
 import {renderShop,shopRoster} from '../src/view/shop.ts'
 import {recruit} from '../src/shop/rules.ts'
@@ -20,7 +22,7 @@ import './pieces.css'
 import './sample.css'
 
 const q=s=>document.querySelector(s),root=q('#app')
-let current
+let current,live
 const sampleTags=['shield','growth','double','lifesteal','team','lock']
 function mock(scene,count,h){
  const r=newRun(801)
@@ -125,9 +127,12 @@ function finale(r,e,loss){
  }
 }
 function draw(p,s){
+ live?.close();live=null
+ const native=s.page==='wheel'&&(s.base||p.wheel.native)
+ document.body.toggleAttribute('data-game',native||s.page==='hand'&&s.base)
  stop();current=p;root.replaceChildren();root.removeAttribute("style");delete root.dataset.skin
  const id=s.page==='ui'?s.screen:''
- const r=mock(s.scene,s.page==='end'?p.end[s.outcome].count:p.wheel.density,p.hand)
+ const r=native?liveTeam(p.wheel.density):mock(s.scene,s.page==='end'?p.end[s.outcome].count:p.wheel.density,p.hand)
  if(s.page==='end'&&s.base)r.roster.length=Math.min(12,r.roster.length)
  if(s.page==='tags'){tagReview(root,p,s);return []}
  if(s.page==='end'||['clear','loss'].includes(id)){
@@ -143,19 +148,25 @@ function draw(p,s){
   q('#spin-summary ol').innerHTML='<li>军鼓手 · 充能 1/1。</li><li>法师 · 相邻单位 +5/+15。</li><li>占星学家 · 搜寻标签。</li>'
   if(id==='enemy')q('.shop-details details').open=true
   if(id==='spin')q('#spin-summary').open=true
-  if(!s.base){cards(r,p);board(p,r)}
+  if(native)live=liveSpin(q('#reels'),p.wheel,r)
+  else if(!s.base){cards(r,p);board(p,r)}
   modal(id,r,p)
  }
- if(!s.base)for(const el of document.querySelectorAll('.tag-badge .tag-icon:not([data-variant])')){
+ if(!native&&!s.base)for(const el of document.querySelectorAll('.tag-badge .tag-icon:not([data-variant])')){
   const k=Object.keys(magicTags).find(k=>magicTags[k].name===el.parentElement.textContent.trim())
   if(k)emblem(el,p.tags[k])
  }
- if(s.page==='wheel'&&p.wheel.loop&&!s.base)play(p.wheel,false)
+ if(s.page==='wheel'&&p.wheel.loop&&!s.base)live?live.play(false):play(p.wheel,false)
  if(!s.base&&(s.page==='ui'||s.page==='end'))return styleUI(p,s)
  return []
 }
 window.preview={draw,action(name,value){
- if(name==="pause"||name==="seek")return transport(name,value)
+ if(live){
+  if(name==='pause'||name==='seek')return live.control(name,value)
+  if(name==='stop')return live.stop()
+  return live.play(name==='spin')
+ }
+ if(name==="pause" ||name==="seek")return transport(name,value)
  if(name==='fold')q('.shop')?.toggleAttribute('data-hand-collapsed')
  else if(name==='stop')stop()
  else play(current.wheel,name==='spin')

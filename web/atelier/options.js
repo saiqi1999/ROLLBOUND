@@ -12,12 +12,12 @@ export const screens={
 export const team=['ivoryHussar','tuskBrawler','wizard','headlessKnight','guard','archer','lampKeeper','twinbladeLord','firePot','fieldDrummer','soulWarden','dirgeBanshee','boneJavelin','violetWitch','flameGolem','templar']
 export const outcomes=['成功','失败']
 export const fields={
- wheel:['棋子激活',['duration','激活时长 ms',270,60,2000,10],['motion','棋子动作',['静止','上浮','绕圈','自身旋转','震动'],2],['orbit','动作幅度 px',5,0,32],['turns','转圈次数',1,1,5],['reverse','逆时针',false],['zoom','峰值大小 %',112,75,180],['effect','激活特效',['金色整格','边缘流光','上浮','冲击波','闪白','六芒法阵','双刃斩','星芒绽放']],['light','起点颜色','#ffcf54'],['strength','光效强度 %',70,0,100],
+ wheel:['棋子激活',['native','正式版联动',true],['duration','激活时长 ms',270,60,2000,10],['motion','棋子动作',['静止','上浮','绕圈','自身旋转','震动'],2],['orbit','动作幅度 px',3,0,32],['turns','转圈次数',1,0,5],['reverse','逆时针',false],['zoom','峰值大小 %',115,75,180],['effect','激活特效',['金色整格','边缘流光','上浮','冲击波','闪白','六芒法阵','双刃斩','星芒绽放']],['light','起点颜色','#ffcf54'],['strength','光效强度 %',70,0,100],
  '联动传播',['beam','传递效果',['无连线','金线','弧光飞星','闪电','扩散波纹','刀光','星尘'],1],['target','目标颜色','#afffe2'],['scatter','触发方式',['逐个独立','接力','同时扩散'],1],['path','目标顺序',['横排','相邻优先','纵列','蛇形'],1],['limit','含起点格数',6,1,16],['travel','传递时间 ms',240,0,1500,10],['pause','间隔 ms',80,0,1200,10],['stroke','线宽 px',3,1,12],['arc','弧高 px',30,-95,95],['trail','拖尾 %',55,5,100],['sparks','粒子数',6,0,24],['radiusFX','扩散半径 px',32,8,96],['speed','播放速度 %',100,10,250,5],['hold','循环停留 ms',380,0,3000,20],['loop','循环播放',false],
  '结构与材质',['edge','外框',['原版','黄铜铆钉','切角石框','双线木框','发光符文','无框'],1],['metal','外缘颜色','#d3a454'],['rim','外框粗细',5,1,16],['inside','格子内部',['原版','棋盘交错','凹槽','四角刻线','磨砂','通透'],2],['floor','格底颜色','#704637'],['alpha','格底浓度',15,0,95],['grid','分隔线',1,0,6],['gap','格子间隙',2,0,9],['radius','圆角',2,0,22],
  '棋子与数字',['size','棋子大小 %',100,55,145],['strip','攻血底板',['原版','深色一体','羊皮纸','双色分离'],1],['numbers','字号 %',100,70,145],['showStats','显示攻血',true],['badges','显示状态',true],['density','上阵数量',16,1,16],
  '转动节奏',['roll','首列转动 ms',600,100,1800,10],['stagger','逐列延迟 ms',110,0,450,5]],
- hand:['价格 · 选款与排版',['price','价格样式',priceNames,5],['anchor','锚点',['款式默认','左上','右上','左中','右中','左下','右下','顶部居中'],0],['priceX','横移 %',0,-45,45],['priceY','纵移 %',0,-45,45],['priceSize','整体大小 %',100,55,165],['priceFont','数字大小 %',100,65,145],['priceAngle','旋转 °',0,-45,45],['coinMode','金币图标',['款式默认','显示','隐藏'],0],['priceCoin','图标大小 %',100,50,160],['priceDepth','厚度 px',2,0,6],['shine','高光 %',55,0,100],['priceGlow','外发光 px',0,0,15],['priceTint','自定配色',false],['priceBase','底色','#ffc348'],['priceTrim','镶边','#fff2a3'],['priceInk','数字颜色','#542710'],['priceDemo','预览价格',['实际价格','1 金','3 金','9 金','12 金','99 金'],0],
+ hand:['价格 · 选款与排版',['price','价格样式',priceNames,5],['anchor','锚点',['牌头预留位','左上','右上','左中','右中','左下','右下','顶部居中'],0],['priceX','横移 %',0,-45,45],['priceY','纵移 %',0,-45,45],['priceSize','整体大小 %',100,55,165],['priceFont','数字大小 %',100,65,145],['priceAngle','旋转 °',0,-45,45],['coinMode','金币图标',['款式默认','显示','隐藏'],0],['priceCoin','图标大小 %',100,50,160],['priceDepth','厚度 px',2,0,6],['shine','高光 %',55,0,100],['priceGlow','外发光 px',0,0,15],['priceTint','自定配色',false],['priceBase','底色','#302530'],['priceTrim','镶边','#ae784c'],['priceInk','数字颜色','#fff2b3'],['priceDemo','预览价格',['实际价格','1 金','3 金','9 金','12 金','99 金'],0],
  '扇形与卡框',['count','手牌张数',6,1,14],['deck','预览组合',['混合手牌','全棋子','法术与标签']],['hero','首张棋子',unitKinds.map(k=>units[k].name),unitKinds.indexOf('wizard')],['width','固定牌宽 %',100,65,125],['spread','重叠宽度 %',8,0,78],['angle','两侧倾角 °',8,0,25],['rise','弧高 %',2,0,12],['frame','外框',['原版','黄铜铆边','木纹羊皮','银蓝切角','按等级镶边','深色简框']],['border','卡框粗细',3,1,10],['scale','主图大小 %',100,55,150],['corner','左侧识别角标',false],['names','显示个人名',true],['info','详情按钮',true],
  '数据标记',['stats','攻血形式',['原位','红蓝徽章','图下横条','左右角标','隐藏'],1],['rank','等级',['隐藏','星级','罗马数字','数字等级','宝石圆点'],1],['tagSize','标记字号',12,9,18],['attack','攻击颜色','#214c65'],['hp','生命颜色','#8b2939'],
  '文字与状态',['words','关键词',['原版','按语义着色','金色强调','深色底签','纯文本'],1],['trigger','触发词','#6c3383'],['gain','数值','#14634d'],['action','动作词','#92371c'],['font','描述字号',12,9,19],['ice','冻结样式',['原版','结霜','锁链','蓝冰边缘','角标','关闭'],1],['frozen','冻结张数',1,0,14]],
@@ -51,6 +51,7 @@ export function parse(raw){
   return out
  }
  for(const k of ['wheel','hand','ui'])b[k]=read(k,a[k])
+ if(a.wheel.native===undefined)b.wheel.native=false
  for(const t of tagIds)b.tags[t]=read('tag',a.tags[t])
  for(const [key,parts] of Object.entries(a.layout))if(Object.hasOwn(screens,key)){
   b.layout[key]={}

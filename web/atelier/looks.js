@@ -1,12 +1,12 @@
 // Indices 0–4 are already used by saved RB2 drafts.
-export const priceNames=['原位','金币圆章','右侧吊牌','左下徽章','隐藏','铸金钱币','酒红缎带','黑曜金边','羊皮票签','翡翠宝石','骑士盾徽','像素木牌','月银星芒']
+export const priceNames=['原位','右侧钱袋','右上吊牌','左侧铁牌','隐藏','钱袋铜边','酒红旗尾','铆钉铁牌','羊皮票签','绿铜包角','骑士盾徽','深木横纹','紫晶星芒']
 export const prices=[
- ['#ffc348','#fff2a3','#542710'],['#a82842','#ffcb76','#fff4cd'],['#302237','#f4bf66','#fff2ae'],
- ['#e6c788','#8d5633','#48211c'],['#0f826e','#95ffce','#edfff4'],['#30477b','#ffcf72','#fff4c6'],
- ['#804124','#e5a34b','#ffe799'],['#634699','#cdb3ff','#fffbff']
+ ['#302530','#ae784c','#fff2b3'],['#8b2939','#eba759','#fff2b3'],['#312935','#756368','#ffd84d'],
+ ['#d3b48e','#876d5f','#302530'],['#173936','#72be9f','#fff2b3'],['#214c65','#8abbd5','#fff2b3'],
+ ['#74472f','#ae784c','#fff2b3'],['#403646','#a288b5','#fff2b3']
 ]
 export const links=[
- {name:'原地环绕',beam:0,effect:0,motion:2,orbit:3,turns:1,zoom:100,duration:270,travel:0,pause:0,sparks:0,light:'#ffcf54',target:'#a9ff84',scatter:0},
+ {name:'实验环绕',beam:0,effect:0,motion:2,orbit:3,turns:1,zoom:100,duration:270,travel:0,pause:0,sparks:0,light:'#ffcf54',target:'#a9ff84',scatter:0},
  {name:'金线接力',beam:1,effect:1,motion:2,orbit:6,turns:1,zoom:115,duration:380,travel:260,pause:60,sparks:7,light:'#ffd46b',target:'#fff0a8',scatter:1},
  {name:'秘法飞星',beam:2,effect:5,motion:1,orbit:10,turns:1,zoom:118,duration:460,travel:380,pause:45,sparks:11,light:'#ae87ff',target:'#a7fcff',scatter:2},
  {name:'雷霆跃迁',beam:3,effect:4,motion:4,orbit:6,turns:1,zoom:112,duration:190,travel:120,pause:30,sparks:9,light:'#64d5ff',target:'#edffff',scatter:1},

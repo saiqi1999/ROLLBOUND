@@ -1,0 +1,2 @@
+.rb-cost {position:relative;display:block;flex:none;pointer-events:none;z-index:3}
+.rb-cost :is(img,canvas) {position:absolute;display:block;image-rendering:pixelated}
