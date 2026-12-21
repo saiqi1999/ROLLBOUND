@@ -64,3 +64,5 @@
 .hand-card .hand-portrait>.tag-icon[data-variant]:not([data-variant='0']){padding:1px!important;border-width:1px}
 .hand-card .hand-portrait .corner-art>.tag-icon{padding:2px!important}
 #reels[data-edge="1"]::after{background:radial-gradient(circle at center,#fff3c4 1px,var(--met) 2px,#422431 4px,transparent 5px) 0 0 / 12px 12px space space;mask:linear-gradient(black 0 0) top left/12px 12px no-repeat,linear-gradient(black 0 0) top right/12px 12px no-repeat,linear-gradient(black 0 0) bottom left/12px 12px no-repeat,linear-gradient(black 0 0) bottom right/12px 12px no-repeat}
+#shop-hand:has(.rb-cost){--fan-headroom:6dvh}
+.hand-card:has(.rb-cost) .hand-heading {min-width:0}

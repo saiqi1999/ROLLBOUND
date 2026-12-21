@@ -13,6 +13,7 @@ import {audioSettings} from '../src/view/audio-settings.ts'
 import {rulesGuide} from '../src/view/rules-guide.ts'
 import {formatStat} from '../src/health.ts'
 import {team,defs,screens} from './options.js'
+import {transport} from './motion.js'
 import {offers,board,cards,stop,play,tagReview,emblem} from './pieces.js'
 import {styleUI} from './windows.js'
 import './pieces.css'
@@ -149,11 +150,12 @@ function draw(p,s){
   const k=Object.keys(magicTags).find(k=>magicTags[k].name===el.parentElement.textContent.trim())
   if(k)emblem(el,p.tags[k])
  }
- if(s.page==='wheel'&&p.wheel.loop&&!s.base)play(p.wheel,true)
+ if(s.page==='wheel'&&p.wheel.loop&&!s.base)play(p.wheel,false)
  if(!s.base&&(s.page==='ui'||s.page==='end'))return styleUI(p,s)
  return []
 }
-window.preview={draw,action(name){
+window.preview={draw,action(name,value){
+ if(name==="pause"||name==="seek")return transport(name,value)
  if(name==='fold')q('.shop')?.toggleAttribute('data-hand-collapsed')
  else if(name==='stop')stop()
  else play(current.wheel,name==='spin')

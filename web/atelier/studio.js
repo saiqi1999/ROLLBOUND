@@ -1,3 +1,5 @@
+import {priceNames,prices,links} from './looks.js'
+import {badge} from './price.js'
 import './style.css'
 import './studio.css'
 import {pages,nav} from './nav.js'
@@ -63,7 +65,13 @@ function paint(){
   }
  })
 }
-function edited(){base=false;$('compare').textContent='看原版';save();paint()}
+let replayTimer
+const act=(name,value)=>{clearTimeout(replayTimer);frame.contentWindow.preview?.action(name,value)}
+function replay(spin=false){
+ clearTimeout(replayTimer)
+ replayTimer=setTimeout(()=>{if(page==='wheel'&&!base)act(spin?'spin':'link')},140)
+}
+function edited(){clearTimeout(replayTimer);base=false;$('compare').textContent='看原版';save();paint()}
 function refresh(){edited();render()}
 function group(type,obj){
  for(const field of fields[type]){
@@ -89,9 +97,18 @@ function group(type,obj){
    if(type==='ui'&&['paper','ink','trim','primary'].includes(k)||type==='region'&&k==='ink'){
     obj.custom=true;controls.querySelector('[data-key="'+type+'.custom"]').checked=true
    }
+   if(type==='hand'&&['priceBase','priceTrim','priceInk'].includes(k)){
+    obj.priceTint=true;controls.querySelector('[data-key="hand.priceTint"]').checked=true
+   }
+   if(type==='hand'&&k==='price')syncPalette()
    if(type==='ui'&&k==='skin')$('skins').selectedIndex=obj.skin
    edited()
    if(type==='tag'&&k!=='note')tagList()
+   if(type==='hand')markChoice()
+   if(type==='wheel'){
+    markChoice()
+    if(k!=='loop'&&(!obj.loop||k==='roll'||k==='stagger'))replay(k==='roll'||k==='stagger')
+   }
   }
   row.append(el);if(range)row.append(out);controls.append(row)
  }
@@ -127,20 +144,98 @@ function tagList(){
   b.firstElementChild.style.filter='hue-rotate('+plan.tags[id].hue+'deg)'
  }
 }
+function syncPalette(){
+ const h=plan.hand
+ if(h.priceTint||h.price<5)return
+ ;[h.priceBase,h.priceTrim,h.priceInk]=prices[h.price-5]
+ for(const key of ['priceBase','priceTrim','priceInk']){
+  const el=controls.querySelector('[data-key="hand.'+key+'"]')
+  if(el)el.value=h[key]
+ }
+}
+function markChoice(){
+ gallery.querySelectorAll('[data-preset]').forEach(el=>{
+  const i=+el.dataset.preset
+  const picked=page==='hand'?plan.hand.price===i:Object.entries(links[i]).every(([key,v])=>key==='name'||plan.wheel[key]===v)
+  el.classList.toggle('active',picked)
+  el.setAttribute('aria-pressed',String(picked))
+ })
+}
+function choices(){
+ const grid=document.createElement('div');grid.className='swatches';gallery.append(grid)
+ const hand=page==='hand'
+ const items=hand?prices:links
+ items.forEach((item,i)=>{
+  const id=hand?i+5:i
+  const button=btn(grid,hand?priceNames[id]:item.name,()=>{
+   record()
+   if(hand){
+    plan.hand.price=id;plan.hand.priceTint=false;syncPalette()
+    controls.querySelector('[data-key="hand.price"]').selectedIndex=id
+    controls.querySelector('[data-key="hand.priceTint"]').checked=false
+   }else{
+    const {name,...patch}=item
+    Object.assign(plan.wheel,patch)
+    panel()
+   }
+   edited();markChoice()
+   if(!hand)replay()
+  })
+  button.dataset.preset=id
+  if(hand)button.prepend(badge({...defs('hand'),price:id},'3',true))
+  else{
+   const strip=document.createElement('span')
+   strip.className='streak'
+   strip.style.cssText='--a:'+item.light+';--b:'+item.target
+   button.prepend(strip)
+  }
+ })
+ markChoice()
+}
+window.timeline=(t,end,paused)=>{
+ const seek=$('seek')
+ if(!seek)return
+ seek.disabled=!end;seek.value=end?Math.round(1000*t/end):0
+ $('elapsed').textContent=(t/1000).toFixed(2)+' / '+(end/1000).toFixed(2)+' s'
+ $('pauseFX').textContent=paused?'播放':'暂停'
+}
+function timeline(){
+ const bar=document.createElement('div');bar.className='playbar'
+ const pause=btn(bar,'播放',()=>act($('seek').disabled?'link':'pause'));pause.id='pauseFX'
+ const seek=document.createElement('input')
+ seek.id='seek';seek.type='range';seek.min=0;seek.max=1000;seek.value=0;seek.disabled=true
+ seek.ariaLabel='联动时间轴';seek.oninput=()=>act('seek',+seek.value/1000)
+ const out=document.createElement('output');out.id='elapsed';out.textContent='0.00 / 0.00 s'
+ bar.append(seek,out);quick.append(bar)
+}
+const shortScreen=matchMedia('(max-height:600px) and (orientation:landscape)')
+function placeChoices(){
+ if(shortScreen.matches&&['hand','wheel'].includes(page))controls.before(gallery)
+ else $('guide').before(gallery)
+}
+shortScreen.onchange=placeChoices
 function render(){
  page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'wheel'
- nav(page);quick.replaceChildren();gallery.replaceChildren()
+ placeChoices();nav(page);quick.replaceChildren();gallery.replaceChildren()
  $('title').textContent=pages[page]
  $('name2').textContent=page==='tags'?magicTags[tag].name:page==='end'?'远征'+outcomes[outcome]:page==='ui'?screens[screen]:pages[page]+'样式'
  options($('scene'),sceneNames.map((n,i)=>i+1+' · '+n),state().scene)
- const act=name=>frame.contentWindow.preview?.action(name)
+
  if(page==='wheel'){
   btn(quick,'转动并激活',()=>act('spin')).className='gold'
   btn(quick,'只看联动',()=>act('link'));btn(quick,'停止',()=>act('stop'))
+  choices()
   for(const n of [4,9,16])btn(quick,n+' 枚',()=>{record();plan.wheel.density=n;refresh()},plan.wheel.density===n)
+  timeline()
  }
  if(page==='hand'){
+  choices()
   for(const n of [1,4,7,9,12])btn(quick,n+' 张',()=>{record();plan.hand.count=n;refresh()},plan.hand.count===n)
+  btn(quick,'套用试玩牌面',()=>{
+   record()
+   Object.assign(plan.hand,{width:96,spread:13,angle:10,rise:3,frame:0,scale:111,corner:false,names:false,info:false,stats:1,rank:2,tagSize:12,attack:'#214c65',hp:'#8b2939',words:1,trigger:'#000000',gain:'#000000',action:'#000000',font:9,ice:1,frozen:0})
+   refresh();notice('已套用试玩手牌，保留价格设计')
+  })
   btn(quick,'收起 / 展开',()=>act('fold'))
   btn(quick,'冻结切换',()=>{record();plan.hand.frozen=plan.hand.frozen?0:plan.hand.count;refresh()},!!plan.hand.frozen)
  }
@@ -167,8 +262,8 @@ function render(){
   btn(quick,'复制版式到另一结果',()=>{record();const other=plan.end[1-outcome];plan.end[1-outcome]={...plan.end[outcome],title:other.title,scene:other.scene};edited();notice('已复制，保留对方标题与场景')})
  }
  $('guide').textContent={
- wheel:'点击任意一格看激活。转动预览按列停下，再依次展示强化。可切换九场布景检查数字对比。',
- hand:'点击单牌置顶查看，再点还原。改变张数只调整重叠，不改变牌宽。首张默认展示冻结。',
+ wheel:'点棋子指定起点，选联动预设预览节奏。拖动时间轴可逐帧看传播。含起点格数设为 1 可单看激活。',
+ hand:'点样图切换价格造型和原配色。点卡牌置顶，再点还原。可模拟两位数价格或冻结检查遮挡。',
  tags:magicTags[tag].text+' 点击预览中的造型可换款。一次性标签仅作尺寸对照，实际不会留在棋子上。',
  ui:'先从下拉框选择窗口。开启拖动排版后拖动虚线框，或从元素列表精调、隐藏和恢复。全局画风在元素参数下方。预览按钮仅作展示。',
  end:'成功和失败分别保存。切换场次更换合影背景，选原版看已有结算界面，其余布局可自定主角与名册。'

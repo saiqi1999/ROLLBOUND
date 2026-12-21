@@ -1,3 +1,6 @@
+import {price} from './price.js'
+import {play,stop} from './motion.js'
+export {play,stop} from './motion.js'
 import {tagArt,art,tagBadge} from '../src/view/common.ts'
 import {magicTags,tagIds} from '../src/magic-tags.ts'
 import {units,unitGrade,unitKinds,unitOffer,spellOffer,tagOffer} from '../src/data.ts'
@@ -75,6 +78,7 @@ export function cards(r,p){
   const text=get('.hand-effect-text')
   text.style.fontSize=h.font+'px'
   keywords(text,h)
+  price(c,h)
   face.onclick=()=>{
    list.forEach(x=>{if(x!==c)x.classList.remove('lifted')})
    c.classList.toggle('lifted')
@@ -94,30 +98,6 @@ export function board(p,r){
   }
   if(!w.badges)slot.querySelectorAll('.wheel-charge,.wheel-aura,.tag-badge').forEach(el=>el.remove())
   if(!w.showStats)slot.querySelector('.wheel-stats')?.remove()
-  slot.onclick=()=>{stop();pulse(slot,w,0)}
+  slot.onclick=()=>{if(slot.querySelector(".unit"))play(w,false,i)}
  })
-}
-let animations=[],timer
-export function stop(){
- clearTimeout(timer);animations.forEach(a=>a.cancel());animations=[]
-}
-function animate(e,keys,duration,delay){
- if(e)animations.push(e.animate(keys,{duration,delay,easing:'ease-out'}))
-}
-function pulse(slot,w,delay){
- const tile=slot.querySelector('.cell'),c=w.light,glow='inset 0 0 '+w.strength/3+'px '+c
- const peak=[{backgroundColor:c,boxShadow:glow},{boxShadow:glow+',inset 0 0 0 4px '+c},{filter:'brightness(1.45)',boxShadow:glow},{boxShadow:'inset 0 0 0 12px '+c,backgroundColor:c+'55'},{filter:'brightness(3)',backgroundColor:c}][w.effect]
- animate(tile,[{}, {...peak,offset:.35},{}],w.duration,delay)
- animate(tile.querySelector('.wheel-portrait'),[{transform:'translateY(0)'},{transform:'translateY(-'+w.orbit+'px) scale('+(w.effect===2?1.35:1.12)+')'},{transform:'translateY(0)'}],w.duration,delay)
-}
-export function play(w,spin){
- stop()
- let delay=0
- if(spin)all('.reel').forEach((col,i)=>{
-  delay=w.roll+w.stagger*i
-  for(const cell of col.querySelectorAll('.cell'))animate(cell,Array.from({length:14},(_,n)=>({transform:'translateY('+(n===13?0:n%2?70:-70)+'%)',filter:n===13?'none':'blur(2px)'})),delay,0)
- })
- const slots=all('.reel-slot:has(.unit)').sort((a,b)=>a.dataset.wheelSlot-b.dataset.wheelSlot)
- for(const slot of slots.slice(0,6)){pulse(slot,w,delay);delay+=w.duration+w.pause}
- if(w.loop)timer=setTimeout(()=>play(w,spin),delay+w.hold)
 }

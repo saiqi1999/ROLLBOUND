@@ -1,3 +1,4 @@
+import {priceNames,prices,links,sequence} from '../atelier/looks.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {defaults,parse,defs} from '../atelier/options.js'
@@ -24,4 +25,34 @@ test('RB2 rejects scene-only data and unsafe or out-of-range settings',()=>{
   mutate(p)
   assert.throws(()=>parse(JSON.stringify(p)))
  }
+})
+
+
+test('RB2 loads earlier drafts without changing price indices or wheel timings',()=>{
+ const old=defaults()
+ old.hand={price:3}
+ old.wheel={duration:380,orbit:9,hold:380,loop:false}
+ const next=parse(JSON.stringify(old))
+ assert.equal(next.hand.price,3)
+ assert.equal(next.hand.priceSize,100)
+ assert.equal(next.wheel.duration,380)
+ assert.equal(next.wheel.orbit,9)
+ assert.equal(next.wheel.turns,1)
+ assert.equal(priceNames.length,prices.length+5)
+})
+test('every price and link preset round-trips with its custom settings',()=>{
+ for(const {name,...preset} of links){
+  for(const i of prices.keys()){
+   const plan=defaults()
+   Object.assign(plan.wheel,preset,{turns:3,reverse:true,arc:-40})
+   Object.assign(plan.hand,{price:i+5,priceTint:true,priceX:-14,priceInk:'#56ff12'})
+   assert.deepEqual(parse(JSON.stringify(plan)),plan,name)
+  }
+ }
+})
+test('link previews start at the selected unit and never target blanks or repeat units',()=>{
+ assert.deepEqual(sequence([0,1,2,3,4,5,6,7,8,9],5,1,5),[5,1,4,6,9])
+ assert.deepEqual(sequence([0,1,4,5],14,3,16),[0,1,5,4])
+ assert.deepEqual(sequence([0,1,4,5],4,0,1),[4])
+ assert.deepEqual(sequence([],0,1,5),[])
 })
