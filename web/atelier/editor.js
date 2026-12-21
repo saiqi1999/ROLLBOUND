@@ -1,3 +1,5 @@
+import {nav} from "./nav.js"
+nav("route")
 import {drawCamp,drawLayers,drawLandscape,rate} from '../src/view/landscape.ts'
 import approved from '../src/route.json'
 import './style.css'

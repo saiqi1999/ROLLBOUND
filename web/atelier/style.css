@@ -62,3 +62,7 @@ dialog{color:inherit;background:var(--panel);width:min(650px,95vw);border:1px so
 #panel select{max-width:100%}
 @media(min-width:1050px){.workspace{position:relative}.catalog{scroll-margin:10px}}
 @media(max-width:790px){.catalog{padding:9px}#gallery.props{grid-template-columns:repeat(3,minmax(0,1fr))}#stage{box-shadow:0 4px 14px #0004}.zoom #stage{box-shadow:none}}
+.studionav{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--edge);overflow:auto;}
+.studionav a{color:#b8cad4;text-decoration:none;font-weight:650;white-space:nowrap;padding:9px 17px;border-bottom:3px solid transparent}
+.studionav a:hover,.studionav a[aria-current]{color:var(--gold);background:#ffce790a;border-color:var(--gold)}
+@media(max-width:650px){.studionav{gap:0;justify-content:space-between;margin-bottom:7px}.studionav a{padding:7px 4px;font-size:13px}}
