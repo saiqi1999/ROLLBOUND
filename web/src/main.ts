@@ -1,5 +1,7 @@
 import {mountCamp,mountBackdrop} from './view/scenery.ts';
 import './style.css';
+import {renderFinale} from './view/finale.ts';
+import './view/game-theme.css';
 import {battleSoundCues} from './audio/battle-sounds.ts';
 import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
@@ -634,7 +636,8 @@ function render(){
     paused=true;
     mountBattle();
     finishPlayback();
-  }else renderResult(app,run);
+  }else if(run.phase==='end')renderFinale(app,run);
+  else renderResult(app,run);
   paintMirrorStatus();
 }
 

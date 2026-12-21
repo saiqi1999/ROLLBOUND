@@ -1,0 +1,77 @@
+/* Only loaded by the game. Leave the wheel and its animation nodes alone. */
+body[data-game] :is(#app,#detail,.hand-preview,.hand-ghost) :not(.shop,.shop-floor,#wheel-panel,#wheel-panel *,#arena,#arena *) {
+  font-family:"Rollbound UI Pixel","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
+  font-weight:800;
+  letter-spacing:0;
+}
+body[data-game] :is(#detail,.battle-result-card,.battle-statistics,.hand-preview,.shop-detail-body) {
+  border-width:4px;
+  border-radius:16px;
+  box-shadow:0 7px #110e1a80,inset 0 0 0 1px #ffffff30;
+}
+body[data-game] #detail::backdrop {background:rgb(16 10 24 / 50%)}
+body[data-game] #shop-hand {
+  --card-width:calc(min(210px,39dvh,24vw) * .96);
+  --fan-overlap:calc(var(--card-width) * .13);
+  --fan-headroom:5dvh;
+}
+body[data-game] .hand-card :is(.hand-name small,.hand-info) {display:none}
+body[data-game] .hand-card .hand-portrait .sprite {scale:1.665}
+body[data-game] .hand-card .hand-portrait .tag-icon {scale:2.775}
+body[data-game] .hand-stats span {
+  background:#214c65;color:white;padding:2px 4px;border-radius:5px;font-size:12px;
+}
+body[data-game] .hand-stats span+span {background:#8b2939}
+body[data-game] .hand-effect-text {font-size:9px}
+body[data-game] #shop-hand .hand-effect-text strong {color:#000;font-weight:900}
+.hand-card :is(.card-grade,.card-ice){
+  position:absolute;z-index:3;top:25%;left:5%;line-height:1.4;
+  background:#271c25;color:#ffdf80;padding:1px 4px;border-radius:3px;font-size:12px;
+}
+.hand-card .card-ice {left:auto;right:7%;top:37%;font-size:16cqw;color:#bcfaff;background:#154268}
+.hand-ghost :is(.card-grade,.card-ice){display:none}
+body[data-game] .hand-card[data-frozen]::before {filter:none}
+body[data-game] .hand-card[data-frozen]::after {
+  content:'';pointer-events:none;position:absolute;inset:0;clip-path:var(--hand-outline);
+  border-radius:9%;box-shadow:inset 0 0 0 3px #9bfaff,inset 0 0 25px #51bbff;
+  background:linear-gradient(135deg,#b4edffbb,transparent 28% 68%,#b4edffbb);
+  animation:none;z-index:4;
+}
+#app:has(.finale){padding:0;max-width:none}
+.finale {
+  height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1.4dvh;
+  padding:max(2dvh,var(--safe-top)) max(3vw,env(safe-area-inset-right)) max(2dvh,var(--safe-bottom)) max(3vw,env(safe-area-inset-left));
+  color:#fff1cf;background:#241b2a99;
+}
+.finale header {display:flex;align-items:center;justify-content:space-between}
+.finale h1 {margin:0;color:#ffe0a4;font-size:30px;line-height:1.15;text-shadow:2px 2px #2d1724}
+.final-body {display:grid;grid-template-columns:44% minmax(0,1fr);grid-template-rows:100%;gap:1vw}
+.final-photo,.final-list {position:relative;overflow:hidden;border:3px double #c19a68}
+.final-vista,.final-vista canvas {position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.final-vista {filter:brightness(.98)}
+.final-photo span {
+  position:absolute;bottom:13%;transform:translateX(-50%);width:21.3%;height:59.64%;
+}
+.final-photo span:first-of-type {width:26.625%;height:74.55%}
+.final-photo span::before {content:'';position:absolute;bottom:-2%;left:30%;width:40%;height:13%;background:#24172866;border-radius:50%}
+.final-photo img {position:absolute;width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.final-list {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(max(min(118px,100%),calc((100% - 28px)/8)),1fr));
+  gap:4px;padding:5px;margin:0;background:#e7d6b8;color:#3c2421;overflow:auto;align-content:start;list-style:none;
+}
+.final-list li {position:relative;display:flex;align-items:center;gap:4px;background:#71573f1c;border:1px solid #8d653562;padding:5px;font-size:10px}
+.final-list li>.sprite {width:32%;height:clamp(32px,9dvh,85px)}
+.final-list .tag-badge {right:2px;top:2px;width:14px;height:14px}
+.final-values {display:flex;flex-wrap:wrap;gap:2px 6px}
+.final-values span {white-space:nowrap}
+.finale .primary {justify-self:end;min-width:19%}
+body[data-game] .hand-card {--hand-title-height:max(36px,20cqw)}
+@container (max-width:180px) {
+  body[data-game] .hand-heading {flex-wrap:wrap;align-content:center;row-gap:1px}
+  body[data-game] .hand-heading > :is(.hand-name,.hand-values) {flex-basis:100%}
+}
+body[data-game] .hand-card[data-card-type='held-tag'] .hand-effect {background:#decee9;color:#301c3c}
+body[data-game] .hand-card[data-card-type='held-tag'] .hand-effect-text strong {text-shadow:none}
+.finale h1:focus {outline:none}
+body[data-game] :is(.roster-unit,.tag-details,.hand-preview) {--tag-icon-size:22px}
+body[data-game] .roster-unit .tag-badge {top:4px;right:4px}

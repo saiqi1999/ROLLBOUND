@@ -1,4 +1,4 @@
-import {countHumans,hasRace,encounters,REFRESH_COST,spells,unitEffectText,units,type Kind} from '../data.ts';
+import {countHumans,hasRace,encounters,REFRESH_COST,spells,unitEffectText,unitGrade,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
 import {assignEnemyNames,unitNames} from '../unit-names.ts';
 import {scaledHealth,formatStat} from '../health.ts';
@@ -69,19 +69,25 @@ function spellInventory(run:Run){
 }
 
 type HandCardState={
-  disabled?:boolean;count?:number;frozen?:boolean;stats?:{attack:number;health:number};
+  grade?:number;disabled?:boolean;count?:number;frozen?:boolean;stats?:{attack:number;health:number};
   effect?:{id:string;text:string};unitTitle?:{kindName:string;personalName:string};
 };
 
-function handEffectText(text:string){
+function handEffectText(text:string,live:boolean){
+  if(live)return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replace(/激活时|死亡时|招募时|被献祭时|充能 ?\d+|每当|回合结束时|[+]?\d+[/%+\d]*|召唤|随机|获得|提升|永久|献祭|搜寻|相邻|所有|标签|进化|法术/g,'<strong>$&</strong>');
+
   return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
     .replace(/^(激活时|死亡时|回合结束时|释放法术时|被移除时|被消灭时|被贴上标签时)(?=，)/gm,'<strong>$1</strong>')
     .replace(/\+\d+\/\+\d+/g,'<strong class="hand-gain">$&</strong>');
 }
 
 function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
-  details:string,{disabled=false,count=0,frozen=false,stats,effect,unitTitle}:HandCardState={}){
-  const description=title+(count?'，持有 '+count+' 枚':'，'+price+' 金币')+
+  details:string,{grade,disabled=false,count=0,frozen=false,stats,effect,unitTitle}:HandCardState={}){
+  const live=document.body.hasAttribute('data-game');
+  const rank=live&&grade?'<b class="card-grade">'+['','I','II','III','IV'][grade]+'</b>':'';
+  const ice=live&&frozen?'<b class="card-ice" aria-hidden="true">❄</b>':'';
+  const description=title+(grade?'，'+grade+' 级':'')+(count?'，持有 '+count+' 枚':'，'+price+' 金币')+
     (caption?'，'+caption:'')+(frozen?'，已冻结':'');
   const describedBy=(count?'tag-help':'hand-help')+(effect?' '+effect.id:'');
   const statsLine=stats?'<span class="hand-stats" aria-hidden="true"><span>'+sword+stats.attack+
@@ -93,8 +99,8 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
     '" aria-describedby="'+describedBy+'"'+(disabled?' disabled':'')+'>'+
     '<span class="hand-heading"><strong class="hand-name">'+heading+'</strong><span class="hand-values">'+statsLine+
     '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span></span></span>'+
-    '<span class="hand-portrait">'+portrait+'</span>'+
-    (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text)+'</span></span>':'')+
+    '<span class="hand-portrait">'+portrait+rank+ice+'</span>'+
+    (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text,live)+'</span></span>':'')+
     '</button><button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"'+
     tooltip('打开 '+title+' 的详情。')+'>'+
     '<span aria-hidden="true">详情</span></button></article>';
@@ -164,21 +170,22 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
     const {name,label}=unitNames({kind,personalName:offer.identity?.personalName});
     return handCard(label,'unit',offer.price,art(kind),
       attack+' 攻击，'+health+' 生命',action,'data-kind="'+kind+'" data-detail-offer="'+index+'"',{
-        ...state,unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts,sacrifices:run.sacrifices})||'无额外效果'},
+        ...state,grade:unitGrade(kind),unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts,sacrifices:run.sacrifices})||'无额外效果'},
       });
   });
   const refreshing=mode==='refresh';
   clearOffers(hand,outgoing,refreshing);
   hand.innerHTML=tags.join('')+offers.join('');
   const cards=hand.querySelectorAll<HTMLElement>('.hand-card');
-  hand.style.setProperty('--fan-slots',String(Math.max(4,cards.length)));
+  const live=document.body.hasAttribute('data-game');
+  hand.style.setProperty('--fan-slots',String(Math.max(live?2:4,cards.length)));
   if(!cards.length)hand.closest('.shop')?.removeAttribute('data-hand-collapsed');
   root.querySelector('#hand-title')!.textContent=tags.length?'手牌':offers.length?'商店':'商品已售出';
   const middle=(cards.length-1)/2;
   cards.forEach((card,index)=>{
     const arc=(index-middle)/Math.max(1,middle);
-    card.style.setProperty('--card-tilt',(arc*8)+'deg');
-    card.style.setProperty('--card-rise',(1.3*(1-arc*arc))+'dvh');
+    card.style.setProperty('--card-tilt',(arc*(live?10:8))+'deg');
+    card.style.setProperty('--card-rise',((live?3:1.3)*(1-arc*arc))+'dvh');
   });
   if(mode==='freeze'){
     for(const card of hand.querySelectorAll('.hand-card[data-frozen]'))card.classList.add('hand-frost-in');

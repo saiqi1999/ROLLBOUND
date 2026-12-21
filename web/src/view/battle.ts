@@ -49,7 +49,7 @@ export function paintBattle(root:HTMLElement,battle:Battle,frame:PlaybackFrame|u
   if(message.textContent!==status.text)message.textContent=status.text;
 }
 
-function finalRoster(run:Run){
+export function finalRoster(run:Run){
   return run.roster.map(unit=>{
     const {attack,health:baseHealth,tag}=unitStats(unit);
     const health=scaledHealth(baseHealth);

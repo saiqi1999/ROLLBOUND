@@ -209,16 +209,6 @@ small { font-size: .86rem; }
 .tag-details p { margin: 0; font-size: .88rem; line-height: 1.45; }
 
 .tag-icon { width: var(--tag-icon-size); height: var(--tag-icon-size); image-rendering: pixelated; object-fit: contain; flex-shrink: 0; }
-.corner-icon {
-  display: inline-block;
-  border: 1px solid #728371;
-  background:
-    linear-gradient(#bdebc5, #bdebc5) top left / 25% 25% no-repeat,
-    linear-gradient(#bdebc5, #bdebc5) top right / 25% 25% no-repeat,
-    linear-gradient(#bdebc5, #bdebc5) bottom left / 25% 25% no-repeat,
-    linear-gradient(#bdebc5, #bdebc5) bottom right / 25% 25% no-repeat,
-    #23322a;
-}
 .tag-region { display: grid; grid-template-columns: repeat(4, 6px); gap: 2px; padding: 4px; background: #19261f; }
 .tag-region i { width: 6px; height: 6px; background: #41534a; }
 .tag-region i.active { background: #bdebc5; }
