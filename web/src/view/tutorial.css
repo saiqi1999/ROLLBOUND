@@ -1,0 +1,19 @@
+.wall-stock.lesson {width:98%;padding:2dvh 1% 0 2%}
+.lesson > :not(.lesson-note) {display:none}
+.lesson-note {
+  background:#211928f5;color:#fff3d8;border:2px solid #b99058;
+  box-shadow:0 0 0 2px #211625,0 4px #20121b91;
+  padding:clamp(6px,1vw,16px);font-size:clamp(12px,min(1.65vw,3.7dvh),20px);
+  line-height:1.52;max-height:64dvh;overflow:auto
+}
+.lesson-note h2 {color:#ffd17b;margin:0 0 .45em;font-size:1.09em}
+.lesson-note b {color:#ffce70}
+.lesson-note em {color:#ff9d97;font-style:normal}
+#app .lesson-focus {outline:3px solid #ffdb69;outline-offset:1px;filter:drop-shadow(0 0 5px #ffa42bc9)}
+#app .lesson-result {width:min(92%,440px);padding:clamp(10px,2dvh,20px);max-height:78dvh;overflow:auto}
+.lesson-result p {margin:.65em 0;line-height:1.5;font-size:clamp(13px,3.9dvh,17px)}
+.lesson-result button {width:100%;margin-top:.4em}
+.lesson-result b {color:#87351d}
+#app .hand-card.lesson-focus {outline-offset:2px}
+#app:has(.lesson) .reel-slot:has(.lesson-focus) {box-shadow:inset 0 0 0 2px #ffdb69,inset 0 0 20px #ffb32e87}
+.lesson-result small {display:block;font-size:12px;line-height:1.3}

@@ -31,7 +31,8 @@ import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
 import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
 import {paintBattleSettlement} from './view/battle-settlement.ts';
-import {rulesGuide} from './view/rules-guide.ts';
+import {tutorialRun,prepareLesson,lessonStep} from './tutorial.ts';
+import {lessonHeader,coach,lessonResult} from './view/tutorial.ts';
 import {bindTooltips} from './view/tooltip.ts';
 import type * as Arena from './arena.ts';
 
@@ -42,7 +43,8 @@ const dismissTooltip=bindTooltips();
 bindAudioSettings(dialog);
 const getSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const loaded=loadRun();
-let run:Run=loaded??newRun(getSeed());
+let teaching=new URL(location.href).searchParams.get('tutorial')==='1';
+let run:Run=teaching?tutorialRun():loaded??newRun(getSeed());
 let spinController:AbortController|undefined;
 const fightDelayMs=1250;
 let fightConfirmation:AbortController|undefined;
@@ -68,7 +70,7 @@ portraitPhone.addEventListener('change',()=>{
   }else schedule();
 });
 
-if(playtestEnabled){
+if(playtestEnabled&&!teaching){
   const tools=document.querySelector<HTMLElement>('#playtest-tools')!;
   const button=tools.querySelector<HTMLButtonElement>('#playtest-export')!;
   const status=tools.querySelector('#playtest-export-status')!;
@@ -104,10 +106,12 @@ if(playtestEnabled){
 }
 
 function flushPlaytestRun(){
+  if(teaching)return;
   void uploadFinishedPlaytest(run,uploaded=>{if(run===uploaded)saveRun(uploaded);});
 }
 
 function save(){
+  if(teaching)return;
   if(playtestEnabled)recordPlaytestBattle(run);
   const stored=saveRun(run);
   document.querySelector('#save-status')!.textContent=stored?'':'浏览器未能保存，本局进度仅在当前标签页有效。';
@@ -116,7 +120,7 @@ function save(){
 }
 
 function paintMirrorStatus(){
-  if(!playtestEnabled)return;
+  if(teaching||!playtestEnabled)return;
   const status=document.querySelector('#playtest-mirror-status')!;
   const ready=mirrorRounds.filter(round=>mirrorLineup(run,round-1));
   status.textContent=mirrorLoads.has(run)?'正在获取线上影子对手…':
@@ -124,6 +128,7 @@ function paintMirrorStatus(){
 }
 
 function prepareMirrors(){
+  if(teaching)return;
   const current=run;
   if(!playtestEnabled||current.phase!=='shop'||!needsMirrorLineups(current))return;
   const pending=mirrorLoads.get(current);
@@ -149,7 +154,7 @@ function prepareMirrors(){
 function launchBattle(){
   if(!startBattle(run))return false;
   battleTotals=new Map();
-  startLineupLog(run,lineupLogging||playtestEnabled);
+  if(!teaching)startLineupLog(run,lineupLogging||playtestEnabled);
   paused=false;
   save();
   render();
@@ -366,6 +371,7 @@ async function spinShop(){
   clearShopHand();
   host.setAttribute('aria-busy','true');
   paintShopControls(app,run,'spinning');
+  if(teaching)coach(app,run,true);
   paintShopGold(app,run.gold-cost);
   message.textContent='转动中…';
   try{
@@ -384,6 +390,7 @@ async function spinShop(){
     if(host.isConnected){
       host.removeAttribute('aria-busy');
       paintShopControls(app,run);
+      if(teaching)coach(app,run);
       paintSpinSummary(app,run);
       showSearch();
       const spin=app.querySelector<HTMLElement>('[data-act="spin"]:enabled');
@@ -524,7 +531,8 @@ function finishPlayback(snap=false,announce=false){
   paintBattle(app,battle,undefined,false);
   if(snap)arena?.paintArena(battle,undefined,speed,true);
   else arena?.setArenaPlayback(speed,true);
-  paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined,announce);
+  if(teaching)lessonResult(app,run.stage===1,!!loaded);
+  else paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined,announce);
   if(snap||announce)stopEffects('battle');
   if(announce){
     const result=run.results.at(-1);
@@ -578,6 +586,7 @@ function mountBattle(){
   const token=++arenaToken;
   arenaReady=false;
   const host=renderBattle(app,run,replayIndex!==undefined);
+  if(teaching)lessonHeader(app,run);
   const backdrop=mountBackdrop(app.querySelector<HTMLElement>('.arena-backdrop')!,run.stage);
   window.scrollTo(0,0);
   const notice=app.querySelector<HTMLElement>('#arena-notice')!;
@@ -616,6 +625,7 @@ function render(){
   clearShopHand();
   if(run.phase==='shop'){
     renderShop(app,run);
+    if(teaching){lessonHeader(app,run);coach(app,run);}
     mountCamp(app,run.stage);
     showSearch();
   }else if(run.phase==='battle'){
@@ -663,6 +673,7 @@ function buyFromHand(index:number,slot?:number){
   save();
   paintShopBoard(app,run);
   paintShopControls(app,run);
+  if(teaching)coach(app,run);
   if(kind)playSound('recruit');
   shopSpend(offer.price);
   const newSpells=run.spells.slice(priorSpells);
@@ -746,6 +757,11 @@ app.addEventListener('click',event=>{
     modal('声音设置',audioSettings());
     return;
   }
+  if(teaching&&run.phase==='shop'){
+    if(action==='refresh'||action==='freeze'||action==='reset')return;
+    if(action==='fight'&&!['stats','linked'].includes(lessonStep(run)))return;
+    if(action==='spin'&&lessonStep(run)!=='spin')return;
+  }
   if(spinController){
     if(action==='skip-spin'){
       spinController.abort();
@@ -757,7 +773,28 @@ app.addEventListener('click',event=>{
   if(showCardDetails(button))return;
 
   switch(action){
-    case 'rules':modal('玩法说明',rulesGuide());break;
+    case 'tutorial':
+    case 'leave-lesson':{
+      const url=new URL(location.href);
+      if(teaching)url.searchParams.delete('tutorial');
+      else url.searchParams.set('tutorial','1');
+      location.replace(url.href);
+      break;
+    }
+    case 'graduate':{
+      if(!teaching||run.phase!=='result'||run.stage!==1)break;
+      leaveBattle();
+      const url=new URL(location.href);
+      url.searchParams.delete('tutorial');
+      history.replaceState(null,'',url);
+      teaching=false;
+      speed=1;
+      run=newRun(getSeed());
+      save();
+      render();
+      void prepareMirrors();
+      break;
+    }
     case 'roster':modal('我的阵容',shopRoster(run));break;
     case 'spin':void spinShop();break;
     case 'freeze':
@@ -790,6 +827,7 @@ app.addEventListener('click',event=>{
     case 'advance':{
       leaveBattle();
       advance(run);
+      if(teaching)prepareLesson(run);
       if(run.phase==='shop')advanceShopMusic();
       save();
       render();
@@ -843,7 +881,7 @@ bindGameAudio(()=>paintAudioButtons(app));
 void prepareMirrors();
 if(run.phase==='shop')void import('./arena.ts').catch(()=>{/* Battle startup can still use its fallback. */});
 if(!loaded)save();
-else{
+else if(!teaching){
   queueLineup(run);
   flushPlaytestRun();
 }

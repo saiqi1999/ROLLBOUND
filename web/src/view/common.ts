@@ -55,7 +55,7 @@ export function header(run:Run,view:'route'|'shop'|'expedition'='route'){
   const actions='<div class="header-actions">'+audioSettingsButton()+
     '<button type="button" class="iconbtn" data-act="fullscreen"'+tooltip(document.fullscreenElement?
       '退出全屏，返回普通网页。':'全屏显示游戏，腾出更多画面空间。')+'>'+fullscreenLabel()+'</button>'+
-    '<button type="button" class="iconbtn" data-act="rules" data-tooltip="查看如何招募、转动轮盘和开战。">玩法</button></div>';
+    '<button type="button" class="iconbtn" data-act="tutorial" data-tooltip="用两场实战学习招募、转动和开战。原进度会保留。">教学</button></div>';
   if(view==='shop'){
     return '<header class="screen-header shop-header"><button type="button" class="shop-roster-button" data-act="roster"'+
       ' aria-haspopup="dialog" data-tooltip="查看队伍里的全部棋子和待用法术。">阵容 <span id="roster-count">'+run.roster.length+'</span></button>'+
