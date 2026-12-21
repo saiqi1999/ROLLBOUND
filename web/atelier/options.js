@@ -1,3 +1,4 @@
+import {liveWheel,livePrice,liveFace,finaleScenes} from '../src/view/selection.ts'
 import {priceNames} from './looks.js'
 import {units,unitKinds} from '../src/data.ts'
 import {tagIds} from '../src/magic-tags.ts'
@@ -31,7 +32,7 @@ export const fields={
 export const defs=group=>Object.fromEntries(fields[group].filter(Array.isArray).map(([k,,v,d])=>[k,Array.isArray(v)?d??0:v]))
 export const allTags=()=>Object.fromEntries(tagIds.map(id=>[id,defs('tag')]))
 export function defaults(){
- return {version:'RB2',wheel:defs('wheel'),hand:defs('hand'),tags:allTags(),ui:defs('ui'),layout:{},end:outcomes.map((title,i)=>({...defs('end'),scene:i?8:6,title:i?'远征失败':'远征凯旋'}))}
+ return {version:'RB2',wheel:{...defs('wheel'),...liveWheel},hand:{...defs('hand'),...livePrice,...liveFace,count:7,deck:2,hero:32},tags:allTags(),ui:defs('ui'),layout:{},end:outcomes.map((title,i)=>({...defs('end'),scene:finaleScenes[i],title:i?'远征失败':'远征凯旋'}))}
 }
 // Import only values from the published control schema. Notes are plain text.
 export function parse(raw){

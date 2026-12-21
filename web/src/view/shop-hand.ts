@@ -1,3 +1,5 @@
+import {badge} from '../../atelier/price.js';
+import {livePrice} from './selection.ts';
 import {neighborSlots} from '../shop/wheel.ts';
 import type {TagId} from '../magic-tags.ts';
 import {playSound} from '../audio/mixer.ts';
@@ -77,6 +79,8 @@ export function bindShopHand(
     if(!details)return false;
     if(previewFace!==face)hidePreview();
     preview.innerHTML='<h3>'+details.title+'</h3>'+details.html;
+    const cost=face.closest('.hand-card')?.querySelector<HTMLElement>('.rb-cost')?.dataset.cost;
+    if(cost)preview.querySelector('h3')!.append(badge(livePrice,cost,true));
     const card=face.getBoundingClientRect();
     const margin=8,gap=10;
     const width=document.documentElement.clientWidth,height=window.innerHeight;

@@ -13,11 +13,10 @@ body[data-game] #detail::backdrop {background:rgb(16 10 24 / 50%)}
 body[data-game] #shop-hand {
   --card-width:calc(min(210px,39dvh,24vw) * .96);
   --fan-overlap:calc(var(--card-width) * .13);
-  --fan-headroom:5dvh;
 }
 body[data-game] .hand-card :is(.hand-name small,.hand-info) {display:none}
-body[data-game] .hand-card .hand-portrait .sprite {scale:1.665}
-body[data-game] .hand-card .hand-portrait .tag-icon {scale:2.775}
+body[data-game] .hand-card .hand-portrait .sprite {scale:1.755}
+body[data-game] .hand-card .hand-portrait .tag-icon {scale:2.925}
 body[data-game] .hand-stats span {
   background:#214c65;color:white;padding:2px 4px;border-radius:5px;font-size:12px;
 }
@@ -75,3 +74,4 @@ body[data-game] .hand-card[data-card-type='held-tag'] .hand-effect-text strong {
 .finale h1:focus {outline:none}
 body[data-game] :is(.roster-unit,.tag-details,.hand-preview) {--tag-icon-size:22px}
 body[data-game] .roster-unit .tag-badge {top:4px;right:4px}
+body[data-game] .hand-preview h3:has(.rb-cost) {display:flex;align-items:center;justify-content:space-between;gap:8px}

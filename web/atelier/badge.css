@@ -1,2 +1,7 @@
 .rb-cost {position:relative;display:block;flex:none;pointer-events:none;z-index:3}
 .rb-cost :is(img,canvas) {position:absolute;display:block;image-rendering:pixelated}
+/* Reserve both edges equally for a tilted card and its projecting price. */
+#shop-hand:has(.rb-cost) {
+  --fan-padding:max(22px,calc(var(--card-width) * .41));
+  --fan-headroom:max(24px,8dvh);
+}

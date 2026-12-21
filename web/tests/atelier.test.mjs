@@ -61,10 +61,17 @@ test('live workshop defaults use the shop reel and buff timings and keep custom 
  const p=defaults()
  const {native,duration,orbit,turns,reverse,zoom,speed,roll,stagger}=p.wheel
  assert.deepEqual({native,duration,orbit,turns,reverse,zoom,speed},
-   {native:true,duration:270,orbit:3,turns:1,reverse:false,zoom:115,speed:100})
+   {native:true,duration:380,orbit:5,turns:1,reverse:false,zoom:180,speed:100})
  assert.deepEqual([0,1,2,3].map(i=>roll+i*stagger),[600,710,820,930])
  p.wheel.native=false
  assert.equal(parse(JSON.stringify(p)).wheel.native,false)
  delete p.wheel.native
  assert.equal(parse(JSON.stringify(p)).wheel.native,false)
+})
+
+test('shop selection restores the riveted badge, fan and finale backdrops',()=>{
+ const {hand,end}=parse(JSON.stringify(defaults()))
+ assert.deepEqual([hand.price,hand.anchor,hand.priceX,hand.priceY,hand.priceSize,hand.priceAngle],[7,4,9,-44,135,2])
+ assert.deepEqual([hand.scale,hand.rise,hand.priceDemo],[117,4,0])
+ assert.deepEqual(end.map(e=>e.scene),[6,5])
 })

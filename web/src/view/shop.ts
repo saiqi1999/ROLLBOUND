@@ -1,3 +1,5 @@
+import {livePrice,liveFace} from './selection.ts';
+import {price as renderPrice} from '../../atelier/price.js';
 import {countHumans,hasRace,encounters,REFRESH_COST,spells,unitEffectText,unitGrade,units,type Kind} from '../data.ts';
 import {canStartBattle,type Run} from '../engine.ts';
 import {assignEnemyNames,unitNames} from '../unit-names.ts';
@@ -183,9 +185,10 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
   root.querySelector('#hand-title')!.textContent=tags.length?'手牌':offers.length?'商店':'商品已售出';
   const middle=(cards.length-1)/2;
   cards.forEach((card,index)=>{
+    if(live&&card.dataset.cardType!=='held-tag')renderPrice(card,livePrice);
     const arc=(index-middle)/Math.max(1,middle);
-    card.style.setProperty('--card-tilt',(arc*(live?10:8))+'deg');
-    card.style.setProperty('--card-rise',((live?3:1.3)*(1-arc*arc))+'dvh');
+    card.style.setProperty('--card-tilt',(arc*(live?liveFace.angle:8))+'deg');
+    card.style.setProperty('--card-rise',((live?liveFace.rise:1.3)*(1-arc*arc))+'dvh');
   });
   if(mode==='freeze'){
     for(const card of hand.querySelectorAll('.hand-card[data-frozen]'))card.classList.add('hand-frost-in');

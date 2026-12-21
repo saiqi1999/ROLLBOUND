@@ -1,3 +1,4 @@
+import {liveWheel,livePrice,liveFace} from '../src/view/selection.ts'
 import {priceNames,prices,links} from './looks.js'
 import {badge} from './price.js'
 import './style.css'
@@ -168,13 +169,13 @@ function markChoice(){
 }
 function restoreLive(){
  record()
- const d=defs('wheel')
+ const d={...defs('wheel'),...liveWheel}
  for(const key of liveKeys)if(key!=='density')plan.wheel[key]=d[key]
  refresh();replay()
 }
 function choices(){
  if(page==='wheel'){
-  const restore=btn(gallery,'正式版 · 270 ms / 3 px / 1 圈',restoreLive,plan.wheel.native)
+  const restore=btn(gallery,'正式版 · '+liveWheel.duration+' ms / '+liveWheel.orbit+' px / 1 圈',restoreLive,plan.wheel.native)
   restore.classList.add('live-reset')
   restore.ariaLabel='恢复正式版联动参数并播放'
  }
@@ -256,8 +257,8 @@ function render(){
   btn(quick,'价签归位',()=>{record();Object.assign(plan.hand,{anchor:0,priceX:0,priceY:0,priceAngle:0,priceSize:100,priceCoin:100,priceFont:100});refresh()})
   btn(quick,'套用试玩牌面',()=>{
    record()
-   Object.assign(plan.hand,{width:96,spread:13,angle:10,rise:3,frame:0,scale:111,corner:false,names:false,info:false,stats:1,rank:2,tagSize:12,attack:'#214c65',hp:'#8b2939',words:1,trigger:'#000000',gain:'#000000',action:'#000000',font:9,ice:1,frozen:0})
-   refresh();notice('已套用试玩手牌，保留价格设计')
+   Object.assign(plan.hand,liveFace,livePrice)
+   refresh();notice('已套用试玩手牌和价签')
   })
   btn(quick,'收起 / 展开',()=>act('fold'))
   btn(quick,'冻结切换',()=>{record();plan.hand.frozen=plan.hand.frozen?0:plan.hand.count;refresh()},!!plan.hand.frozen)

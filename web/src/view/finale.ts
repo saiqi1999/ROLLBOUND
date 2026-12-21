@@ -1,3 +1,4 @@
+import {finaleScenes} from './selection.ts';
 import type {Run} from '../engine.ts';
 import {units} from '../data.ts';
 import {expeditionProgress} from '../expedition.ts';
@@ -28,6 +29,6 @@ export function renderFinale(root:HTMLElement,run:Run){
     '<div class="final-photo" role="img" aria-label="远征队合影"><div class="final-vista"></div>'+photo+'</div>'+
     '<ul tabindex="0" aria-label="最终阵容" class="final-list">'+(cards||'<li>无棋子</li>')+'</ul></div>'+
     '<button class="primary" data-act="reset">再来一局</button></section>';
-  mountBackdrop(root.querySelector<HTMLElement>('.final-vista')!,cleared?6:8);
+  mountBackdrop(root.querySelector<HTMLElement>('.final-vista')!,finaleScenes[cleared?0:1]);
   root.querySelector('h1')!.focus({preventScroll:true});
 }

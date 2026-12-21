@@ -1,3 +1,4 @@
+import {liveWheel} from './selection.ts';
 import {playSound} from '../audio/mixer.ts';
 import {chargeLimit,spells,units,type Kind} from '../data.ts';
 import {scaledHealth,formatStat as displayStat} from '../health.ts';
@@ -14,7 +15,7 @@ type SpinPreview={
   roll:number;stagger:number;skipReels:boolean;
   phase:(animations:Animation[])=>void;
 };
-const stopTimes=[600,710,820,930];
+const stopTimes=Array.from({length:WHEEL_WIDTH},(_,i)=>liveWheel.roll+i*liveWheel.stagger);
 const columns=Array.from({length:WHEEL_WIDTH},(_,column)=>
   Array.from({length:WHEEL_WIDTH},(_,row)=>row*WHEEL_WIDTH+column));
 const empowerSheet=new Image();
@@ -124,12 +125,12 @@ function updateStats(tile:HTMLElement,stats:WheelStats){
 }
 
 function playBuff(tile:HTMLElement,stats?:WheelStats,preview?:SpinPreview){
-  const duration=preview?.duration??270;
+  const duration=preview?.duration??liveWheel.duration;
   const label=stats?updateStats(tile,stats):tile.querySelector<HTMLElement>('.wheel-stats');
   if(!label)return [];
   const animations=[label.animate([
     {transform:'scale(1)'},
-    {transform:'scale('+(preview?preview.zoom/100:1.15)+')',offset:.35},
+    {transform:'scale('+((preview?.zoom??liveWheel.zoom)/100)+')',offset:.35},
     {transform:'scale(1)'},
   ],{duration})];
   const frames=empowerSheet.naturalWidth/empowerSheet.naturalHeight;
@@ -184,7 +185,7 @@ function clearLinkEffects(host:HTMLElement){
 
 function orbitPiece(tile:HTMLElement,duration:number,leaving=false,preview?:SpinPreview){
   const sprite=tile.querySelector<HTMLElement>('.sprite');
-  const turns=preview?.turns??1,radius=preview?.orbit??3;
+  const turns=preview?.turns??liveWheel.turns,radius=preview?.orbit??liveWheel.orbit;
   const steps=8*Math.max(1,Math.ceil(turns));
   return sprite?.animate(Array.from({length:steps+1},(_,step)=>{
     const turn=step/steps*turns*(preview?.reverse?-1:1);
@@ -215,7 +216,7 @@ async function playLink(host:HTMLElement,before:ShopFrame,event:ShopEvent,signal
     if(!activating&&!focus.has(id)&&!buffed.has(id))continue;
     if(activating)tile.classList.add('lit');
     const next=nextSlots.get(id);
-    const orbit=orbitPiece(tile,preview?.duration??270,!next,preview);
+    const orbit=orbitPiece(tile,preview?.duration??liveWheel.duration,!next,preview);
     if(orbit)animations.push(orbit);
     if(buffed.has(id)&&next?.type==='unit'&&after.stats[id])addBuff(animations,tile,after.stats[id]);
   }

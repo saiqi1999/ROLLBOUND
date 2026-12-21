@@ -52,6 +52,7 @@ export function badge(h,value,gallery=false){
  const height=Math.max(cw,dh,10)+(i===1||i===5?9:6)
  const el=document.createElement('span')
  el.className='rb-cost'
+ el.dataset.cost=value
  el.style.cssText='--unit:'+(gallery?'1px':'clamp(1px,1.04cqw,2px)')+';width:calc(var(--unit)*'+width+');height:calc(var(--unit)*'+(height+h.priceDepth)+')'
  el.setAttribute('aria-label',value+' 金币')
  const layer=(x,y,w,layerHeight,image)=>{
