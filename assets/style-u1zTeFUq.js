@@ -1,0 +1,1 @@
+const a={wheel:"轮盘",hand:"手牌",tags:"标签",ui:"界面",end:"远征结算"};function o(t){document.querySelector(".studionav").innerHTML=Object.entries({route:"九场布景",...a}).map(([e,n])=>"<a "+(t===e?'aria-current="page" ':"")+'href="'+(e==="route"?"./expedition.html":"./studio.html#"+e)+'">'+n+"</a>").join("")}export{o as n,a as p};
