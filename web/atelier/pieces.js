@@ -1,3 +1,4 @@
+import {composeCard,measureHand} from '../src/view/card-art.ts'
 import {price} from './price.js'
 import {play,stop} from './motion.js'
 export {play,stop} from './motion.js'
@@ -78,12 +79,14 @@ export function cards(r,p){
   const text=get('.hand-effect-text')
   text.style.fontSize=h.font+'px'
   keywords(text,h)
+  composeCard(c,h.composition,h.land,h.sky)
   price(c,h)
   face.onclick=()=>{
    list.forEach(x=>{if(x!==c)x.classList.remove('lifted')})
    c.classList.toggle('lifted')
   }
  })
+ measureHand(hand)
 }
 export function board(p,r){
  const w=p.wheel,grid=q('#reels')

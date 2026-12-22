@@ -13,6 +13,7 @@ import {art,coin,header,heart,lineupExport,spellArt,sword,tagArt,tagBadge} from 
 import {renderReels} from './reels.ts';
 import {tooltip} from './tooltip.ts';
 import './shop.css';
+import {composeCard,measureHand} from './card-art.ts';
 
 function rosterButton(
   unit:{id:string;kind:Kind;personalName?:string;tag?:AppliedTag},attack:number,health:number,armor:number,ally:boolean,aura=0,
@@ -185,11 +186,13 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
   root.querySelector('#hand-title')!.textContent=tags.length?'手牌':offers.length?'商店':'商品已售出';
   const middle=(cards.length-1)/2;
   cards.forEach((card,index)=>{
+    if(live)composeCard(card,liveFace.composition,liveFace.land,liveFace.sky);
     if(live&&card.dataset.cardType!=='held-tag')renderPrice(card,livePrice);
     const arc=(index-middle)/Math.max(1,middle);
     card.style.setProperty('--card-tilt',(arc*(live?liveFace.angle:8))+'deg');
     card.style.setProperty('--card-rise',((live?liveFace.rise:1.3)*(1-arc*arc))+'dvh');
   });
+  if(live)measureHand(hand);
   if(mode==='freeze'){
     for(const card of hand.querySelectorAll('.hand-card[data-frozen]'))card.classList.add('hand-frost-in');
   }

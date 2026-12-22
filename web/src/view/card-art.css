@@ -1,0 +1,74 @@
+.hand-card[data-family]::before {
+  background-color:var(--affinity);background-blend-mode:multiply;
+  box-shadow:inset 0 0 0 2px #302333;clip-path:var(--hand-outline)
+}
+.hand-card[data-family] .hand-portrait {position:relative;isolation:isolate;border:2px solid var(--affinity)}
+.hand-card .card-scene {position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}
+.hand-card[data-family] .hand-portrait>.sprite {filter:drop-shadow(1px 2px 0 #271a2c70)}
+.hand-card[data-family] .hand-effect {background:color-mix(in srgb,var(--affinity) 22%,#debe96)}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-face {
+  --label-room:clamp(19px,14cqw,32px);
+  grid-template-rows:minmax(0,1fr) var(--label-room) minmax(0,auto);
+  padding:4.8cqw 4.2cqw 5cqw;gap:0;
+}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-portrait {
+  grid-row:1;position:relative;clip-path:polygon(9% 0,91% 0,100% 10%,100% 100%,0 100%,0 10%)
+}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-heading {
+  grid-row:2;display:block;min-width:0;padding:0;z-index:2;
+}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-name {
+  display:block;text-align:center;line-height:calc(var(--label-room) - 2px);
+  margin-inline:-2.8cqw;padding-inline:6cqw;color:#fff3cf;
+  background:#392632;border-block:1px solid var(--affinity,#dcac60);box-shadow:inset 0 -3px #251a2e;
+  clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%);
+  font-size:clamp(10px,8.3cqw,17px);white-space:nowrap;
+}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-name>span{display:inline}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-name small{margin-left:.3em}
+body:not([data-game]) .hand-card[data-composition] .hand-name small {display:inline}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-effect {
+  grid-row:3;margin:0;padding:3px 4px;min-height:30cqw;max-height:40cqw;align-self:stretch;
+  border:1px solid #694639;border-top:0;border-radius:0 0 4px 4px;justify-content:center;
+}
+.hand-card[data-composition]:not([data-composition="0"])[data-card-type="unit"] .hand-effect{
+  margin-bottom:8.7cqw;min-height:27cqw;
+}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-stats {
+  position:absolute;display:flex;justify-content:space-between;left:6%;width:77%;bottom:2.6%;z-index:3;
+}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-stats>span {
+  min-width:24cqw;justify-content:center;border-radius:0;padding:1.8cqw 3cqw;
+  gap:1cqw;border-block:1px solid #fcc76b;clip-path:polygon(0 25%,16% 0,84% 0,100% 25%,100% 75%,84% 100%,16% 100%,0 75%);
+  font-size:clamp(10px,var(--ts,9cqw),18px);font-variant-numeric:tabular-nums;
+  box-shadow:inset 0 -2px #291b3480,inset 0 2px #efd8a233;
+}
+.hand-card[data-composition]:not([data-composition="0"])[data-stats="4"] .hand-stats {display:none}
+.hand-card[data-composition]:not([data-composition="0"]) :is(.card-grade,.rank){
+  top:2%;left:auto;right:4%;font-size:clamp(9px,8.4cqw,16px);
+  border:1px solid #e7c57b;color:#ffdd9b;line-height:1;padding:3px 4px;border-radius:0
+}
+.hand-card[data-composition]:not([data-composition="0"]) .hand-price{
+  position:absolute;left:6%;top:5%;padding:3px 5px;background:#36283c;border:1px solid #bf92cc
+}
+#shop-hand .hand-card[data-composition="2"] .hand-face {grid-template-rows:var(--label-room) minmax(0,1fr) minmax(0,auto)}
+#shop-hand .hand-card[data-composition="2"] .hand-portrait {grid-row:2}
+#shop-hand .hand-card[data-composition="2"] .hand-heading {grid-row:1}
+#shop-hand .hand-card[data-composition="2"] .hand-name {padding-inline:16cqw 3cqw;font-size:clamp(9px,7.5cqw,15px)}
+.card-motif,.hand-ghost .card-scene {display:none}
+#shop-hand:is([data-overlap=half],[data-overlap=dense]) .hand-card[data-composition="1"]:not(:hover,:focus-within,:last-child,.lifted) .hand-name {
+  text-align:left;padding-left:5cqw;
+}
+#shop-hand[data-overlap=dense] .hand-card:not(:hover,:focus-within,:last-child,.lifted) .card-motif {
+  display:block;position:absolute;left:0;top:37%;width:24cqw;height:26cqw;object-fit:contain;
+  padding:1px;background:#241c32df;border:1px solid var(--affinity);image-rendering:pixelated
+}
+#shop-hand[data-overlap=dense] .hand-card[data-composition="1"]:not(:hover,:focus-within,:last-child,.lifted) .rb-cost {
+  --unit:clamp(.8px,.76cqw,1.45px)!important
+}
+#shop-hand .hand-card[data-composition="1"]:is(:hover,:focus-within,:last-child,.lifted) .hand-stats {width:88%}
+/* Keep manually selected price and stat placements usable in the editor. */
+#shop-hand .hand-card[data-composition="1"][data-stats="2"] .hand-stats{left:50%;bottom:38%}
+#shop-hand .hand-card[data-composition="1"][data-stats="3"] .hand-stats{top:42%;bottom:auto;left:4%;width:92%}
+#shop-hand .hand-card[data-composition="1"] .hand-heading.priced {display:flex;align-items:center}
+#shop-hand .hand-card[data-composition="1"] .hand-heading.priced .hand-name {flex:1}

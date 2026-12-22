@@ -1,3 +1,4 @@
+import {entryPlayer,illuminate} from './view/entry.ts';
 import {mountCamp,mountBackdrop} from './view/scenery.ts';
 import './style.css';
 import {renderFinale} from './view/finale.ts';
@@ -57,10 +58,11 @@ let replayIndex:number|undefined,resumeAfterDialog=false;
 let settlingBattle=false;
 let battleTotals:BattleTotals|undefined=run.phase==='battle'&&!run.history.length?new Map():undefined;
 const mirrorLoads=new WeakMap<Run,Promise<void>>();
+const entryFX=entryPlayer(app);
 const clearShopHand=bindShopHand(app,playHandCard,face=>{
   const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
   return info?cardDetails(info):undefined;
-});
+},entryFX);
 portraitPhone.addEventListener('change',()=>{
   clearShopHand();
   cancelFightConfirmation();
@@ -371,6 +373,7 @@ async function spinShop(){
   const host=app.querySelector<HTMLElement>('#reels')!;
   const message=app.querySelector('#spin-event')!;
   clearShopHand();
+  entryFX.stop();
   host.setAttribute('aria-busy','true');
   paintShopControls(app,run,'spinning');
   if(teaching)coach(app,run,true);
@@ -625,8 +628,10 @@ function render(){
   dismissTooltip();
   cancelFightConfirmation();
   clearShopHand();
+  entryFX.stop();
   if(run.phase==='shop'){
     renderShop(app,run);
+    illuminate(app);
     if(teaching){lessonHeader(app,run);coach(app,run);}
     mountCamp(app,run.stage);
     showSearch();
@@ -655,13 +660,13 @@ function playHandCard(card:HandCard,target:HandTarget){
   if(run.phase!=='shop'||spinController)return;
   cancelFightConfirmation();
   const focused=app.contains(document.activeElement);
-  if(card.type==='offer')buyFromHand(card.index,card.kind==='spell'?target.slot:undefined);
-  else markFromHand(card,target.unitId);
+  const applied=card.type==='offer'?buyFromHand(card.index,card.kind==='spell'?target.slot:undefined):markFromHand(card,target.unitId);
   if(focused&&document.activeElement===document.body){
     const next=app.querySelector<HTMLElement>('.hand-face:enabled')??
       app.querySelector<HTMLElement>('[data-act="refresh"]:enabled')??app.querySelector<HTMLElement>('[data-act="roster"]');
     next?.focus({preventScroll:true});
   }
+  return applied;
 }
 
 function buyFromHand(index:number,slot?:number){
@@ -683,7 +688,7 @@ function buyFromHand(index:number,slot?:number){
   if(offer.type==='spell'){
     const visible=run.shop.board.some(symbol=>symbol?.id===newSpells[0].id);
     shopNotice(offer.title+(visible?'已上盘，转动轮盘抽到时释放。':'已加入待抽取法术，暂无可用格。'));
-    return;
+    return true;
   }
   const bonusSpells=hasRace(offer.kinds[0],'human')?newSpells.filter(spell=>spell.kind==='surge').length:0;
   const pacts=newSpells.filter(spell=>spell.kind==='demonPact').length;
@@ -703,6 +708,7 @@ function buyFromHand(index:number,slot?:number){
     (bonusSpells?'，获得'+spells.surge.name+' ×'+bonusSpells:'')+
     (rewardTags.length?'，获得'+rewardTags.join('、'):'');
   shopNotice('已招募 '+recruits.map(unit=>unitNames(unit).label).join('、')+extras+' · '+placement+growth+'。');
+  return true;
 }
 
 function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
@@ -738,6 +744,7 @@ function markFromHand(card:Extract<HandCard,{type:'tag'}>,id?:string){
     (result.rangerReward?(result.removed?'森林游侠额外获得 2 金。':'森林游侠获得 +3 攻击力和 2 金。'):'')+
     (result.copiedTag?'获得 1 枚'+magicTags[result.copiedTag].name+'标签。':'');
   shopNotice((offerIndex===undefined?'':'已扣 '+run.shop.offers[offerIndex].price+' 金。')+message+reward);
+  return true;
 }
 
 function cancelFightForOtherAction(event:Event){

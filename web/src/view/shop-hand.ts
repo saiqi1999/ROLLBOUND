@@ -1,3 +1,4 @@
+import type {entryPlayer} from './entry.ts';
 import {badge} from '../../atelier/price.js';
 import {livePrice} from './selection.ts';
 import {neighborSlots} from '../shop/wheel.ts';
@@ -46,8 +47,9 @@ function dropTarget(zone:HTMLElement):HandTarget{
 
 export function bindShopHand(
   root:HTMLElement,
-  commit:(card:HandCard,target:HandTarget)=>void,
+  commit:(card:HandCard,target:HandTarget)=>boolean|undefined,
   describe:(face:HTMLButtonElement)=>CardDetails|undefined,
+  effects:ReturnType<typeof entryPlayer>,signal?:AbortSignal,
 ){
   const coarsePointer=window.matchMedia('(pointer: coarse)');
   let gesture:Gesture|undefined;
@@ -161,6 +163,17 @@ export function bindShopHand(
       card.kind==='unit'?'点轮盘招募':'选择轮盘上的位置');
   }
 
+  function release(face:HTMLButtonElement,card:HandCard,zone:HTMLElement,event?:MouseEvent){
+    const bounds=zone.getBoundingClientRect();
+    const x=event?event.clientX:bounds.left+bounds.width/2;
+    const y=event?event.clientY:bounds.top+bounds.height/2;
+    const image=face.querySelector<HTMLImageElement>('.hand-portrait img')!;
+    const slot=card.type==='tag'?Number(zone.closest<HTMLElement>('[data-wheel-slot]')?.dataset.wheelSlot):undefined;
+    const play=effects.capture({x,y,image},slot);
+    clear();
+    if(commit(card,dropTarget(zone)))play?.();
+  }
+
   function drawDrag(){
     frame=0;
     if(!gesture||!overlay)return;
@@ -201,19 +214,19 @@ export function bindShopHand(
     if(!tile||(!fromInfo&&handTile(event.relatedTarget)===tile))return;
     const face=tile.querySelector<HTMLButtonElement>('.hand-face')!;
     schedulePreview(face,hoverDelay);
-  });
+  },{signal});
   root.addEventListener('pointerout',event=>{
     const tile=handTile(event.target);
     if(event.pointerType==='mouse'&&!gesture&&tile&&handTile(event.relatedTarget)!==tile)hidePreview();
-  });
+  },{signal});
   root.addEventListener('focusin',event=>{
     const face=handTile(event.target)?.querySelector<HTMLButtonElement>('.hand-face');
     if(!gesture&&face===event.target&&face?.matches(':focus-visible'))showPreview(face);
-  });
+  },{signal});
   root.addEventListener('focusout',event=>{
     if(event.target===previewFace)hidePreview();
-  });
-  document.addEventListener('pointerdown',hidePreview,true);
+  },{signal});
+  document.addEventListener('pointerdown',hidePreview,{signal,capture:true});
   root.addEventListener('pointerdown',event=>{
     suppressClick=false;
     if(!event.isPrimary||event.button!==0||gesture)return;
@@ -224,7 +237,7 @@ export function bindShopHand(
     const pointer:Gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId,previewed:false};
     gesture=pointer;
     if(event.pointerType!=='mouse')schedulePreview(face,holdDelay,()=>{pointer.previewed=true;});
-  });
+  },{signal});
 
   document.addEventListener('pointermove',event=>{
     if(!gesture&&selected?.dataset.handTag==='midasBomb'){
@@ -247,12 +260,14 @@ export function bindShopHand(
       overlay.setAttribute('aria-hidden','true');
       overlay.className=card.type==='tag'?'hand-arrow':'hand-ghost';
       if(card.type==='offer')overlay.append(face.querySelector('.hand-portrait')!.cloneNode(true));
+      const styles=face.closest<HTMLElement>('.shop')!.style;
+      for(const k of ['--play-zone','--play-glow'])overlay.style.setProperty(k,styles.getPropertyValue(k));
       document.body.append(overlay);
       playSound('pickup');
     }
     queueDragFrame();
     event.preventDefault();
-  },{passive:false});
+  },{signal,passive:false});
 
   document.addEventListener('pointerup',event=>{
     if(!gesture||event.pointerId!==gesture.pointerId)return;
@@ -265,29 +280,29 @@ export function bindShopHand(
     }
     suppressClick=true;
     const target=dropZone(card,document.elementFromPoint(event.clientX,event.clientY));
-    clear();
-    if(target)commit(card,dropTarget(target));
-  });
+    if(target)release(gesture.face,card,target,event);
+    else clear();
+  },{signal});
 
   const cancel=(event:PointerEvent)=>{if(gesture?.pointerId===event.pointerId)clear();};
-  document.addEventListener('pointercancel',cancel);
-  root.addEventListener('lostpointercapture',cancel);
+  document.addEventListener('pointercancel',cancel,{signal});
+  root.addEventListener('lostpointercapture',cancel,{signal});
   root.addEventListener('dragstart',event=>{
     // Folding the hand can expose a wheel portrait beneath the pointer.
     if(gesture||handTile(event.target))event.preventDefault();
-  });
+  },{signal});
   root.addEventListener('contextmenu',event=>{
     if(handTile(event.target)&&(gesture||(event as PointerEvent).pointerType==='touch'))event.preventDefault();
-  });
-  window.addEventListener('resize',hidePreview);
+  },{signal});
+  window.addEventListener('resize',hidePreview,{signal});
   window.addEventListener('scroll',()=>{
     hidePreview();
     if(overlay)queueDragFrame();
-  },{passive:true});
-  window.addEventListener('blur',clear);
+  },{signal,passive:true});
+  window.addEventListener('blur',clear,{signal});
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape')hidePreview();
-  });
+  },{signal});
 
   root.addEventListener('click',event=>{
     if(suppressClick&&event.detail!==0){
@@ -337,11 +352,10 @@ export function bindShopHand(
     const card=handCard(selected);
     const zone=dropZone(card,element);
     if(zone){
-      clear();
-      commit(card,dropTarget(zone));
+      release(selected,card,zone,event.detail?event:undefined);
       event.stopImmediatePropagation();
     }else if(!element.closest('#wheel-panel'))clear();
-  },true);
+  },{signal,capture:true});
 
   root.addEventListener('keydown',event=>{
     if(!selected)return;
@@ -350,10 +364,11 @@ export function bindShopHand(
       const card=handCard(selected);
       if(card.type==='tag')return;
       event.preventDefault();
-      clear();
-      commit(card,{});
+      release(selected,card,event.target as HTMLElement);
     }
-  });
+  },{signal});
 
+  window.addEventListener('resize',effects.stop,{signal});
+  signal?.addEventListener('abort',()=>{clear();preview.remove();effects.stop();},{once:true});
   return clear;
 }

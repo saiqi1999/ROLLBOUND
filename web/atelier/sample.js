@@ -1,3 +1,4 @@
+import {entranceDemo} from './entrance.js'
 import '../src/style.css'
 import '../src/view/game-theme.css'
 import {liveSpin,liveTeam} from './live-spin.js'
@@ -22,7 +23,7 @@ import './pieces.css'
 import './sample.css'
 
 const q=s=>document.querySelector(s),root=q('#app')
-let current,live
+let current,live,entry
 const sampleTags=['shield','growth','double','lifesteal','team','lock']
 function mock(scene,count,h){
  const r=newRun(801)
@@ -128,9 +129,11 @@ function finale(r,e,loss){
 }
 function draw(p,s){
  live?.close();live=null
+ entry?.close();entry=null
  const native=s.page==='wheel'&&(s.base||p.wheel.native)
- document.body.toggleAttribute('data-game',native||s.page==='hand'&&s.base)
+ document.body.toggleAttribute('data-game',native||s.page==='entry'||s.page==='hand'&&s.base)
  stop();current=p;root.replaceChildren();root.removeAttribute("style");delete root.dataset.skin
+ if(s.page==='entry'){entry=entranceDemo(root,p.entry,s.scene);return []}
  const id=s.page==='ui'?s.screen:''
  const r=native?liveTeam(p.wheel.density):mock(s.scene,s.page==='end'?p.end[s.outcome].count:p.wheel.density,p.hand)
  if(s.page==='end'&&s.base)r.roster.length=Math.min(12,r.roster.length)
@@ -161,6 +164,7 @@ function draw(p,s){
  return []
 }
 window.preview={draw,action(name,value){
+ if(entry)return entry.action(name,value)
  if(live){
   if(name==='pause'||name==='seek')return live.control(name,value)
   if(name==='stop')return live.stop()

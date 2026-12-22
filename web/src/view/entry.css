@@ -1,0 +1,57 @@
+.entry-layer{position:fixed;inset:0;z-index:15;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+[data-wheel-slot][data-in-flight]>.cell{opacity:0}
+.shop[data-edge] .wheel-portrait,.shop[data-edge] .cell.spell>.sprite{transform-origin:50% 95%}
+.shop[data-edge] .hand-card:has(.hand-face:disabled)>.rb-cost{filter:grayscale(.9) brightness(.8)!important}
+.shop[data-edge]:not([data-edge="0"]) :is(.hand-card:has(.hand-face:enabled),.shop-tool:enabled,.spin-button:enabled,[data-act="fight"]:enabled:not([data-fight-stage])) {
+  --edge-color:var(--play-ink);
+  --edge-opacity:var(--play-power);
+}
+.shop[data-edge]:not([data-edge="0"]) .hand-card:has(.hand-face:enabled) {
+  filter:drop-shadow(0 0 var(--play-glow) color-mix(in srgb,var(--play-ink) calc(var(--play-power) * 70%),transparent));
+}
+.shop[data-edge]:not([data-edge="0"]) .hand-card:has(.hand-face:enabled) .hand-face::after {
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:5;opacity:var(--edge-opacity);
+  background:var(--edge-color);padding:var(--play-width);clip-path:var(--hand-outline);
+  mask:linear-gradient(black 0 0) content-box,linear-gradient(black 0 0);mask-composite:exclude;
+}
+.shop[data-edge="2"]:not([data-edge="0"]) .hand-card:has(.hand-face:enabled) .hand-face::after{
+  background:linear-gradient(90deg,var(--edge-color) 23%,transparent 23% 77%,var(--edge-color) 77%) top/100% 18% no-repeat,
+    linear-gradient(90deg,var(--edge-color) 23%,transparent 23% 77%,var(--edge-color) 77%) bottom/100% 18% no-repeat;
+}
+.shop[data-edge="3"]:not([data-edge="0"]) .hand-card:has(.hand-face:enabled) .hand-face::after{
+  background:none;mask:none;border:var(--play-width) solid var(--edge-color);
+  outline:1px solid #fffae4;outline-offset:calc(-3px - var(--play-width));box-shadow:inset 0 0 var(--play-glow) var(--edge-color)
+}
+.shop[data-edge]:not([data-edge="0"]) :is(.shop-tool:enabled,.spin-button:enabled,[data-act="fight"]:enabled:not([data-fight-stage])):not(.lesson-focus){
+  outline:var(--play-width) solid color-mix(in srgb,var(--edge-color) calc(var(--edge-opacity) * 70%),transparent);outline-offset:-3px
+}
+.shop[data-edge]:not([data-edge="0"]) .hand-card:has(.hand-face:enabled:is(:hover,:focus-visible,[aria-pressed=true])){
+  --edge-opacity:1;--edge-color:var(--play-zone)
+}
+@keyframes entry-pulse{from{opacity:calc(var(--edge-opacity) * .56)}to{opacity:var(--edge-opacity)}}
+@media(prefers-reduced-motion:no-preference){
+  .shop[data-pulse] .hand-card:has(.hand-face:enabled) .hand-face::after{animation:entry-pulse calc(var(--play-pulse) / 2) ease-in-out infinite alternate}
+}
+#app:is([data-hand-aiming="unit"],[data-hand-aiming="spell"]) .shop[data-edge]:not([data-edge="0"]) .reel-panel::after {
+  inset:-3px;border:calc(var(--play-width) + 1px) solid var(--play-zone);
+  box-shadow:0 0 var(--play-glow) var(--play-zone),inset 0 0 var(--play-glow) var(--play-zone);
+}
+#app[data-hand-aiming] .shop[data-edge]:not([data-edge="0"]) .reel-panel:is(.hand-target,:has(.hand-target))::after{
+  border-color:#fffbdc;box-shadow:0 0 calc(var(--play-glow) * 2) var(--play-zone),inset 0 0 calc(var(--play-glow) * 2) var(--play-zone)
+}
+#app[data-hand-aiming="tag"] .shop[data-edge] .wheel-board .unit{outline-color:var(--play-zone)}
+body:has(.shop[data-edge]) .hand-ghost {
+  border:none;background:transparent;filter:drop-shadow(0 3px 1px #261831bf);opacity:1;
+}
+body:has(.shop[data-edge]) .hand-ghost.on-target {
+  filter:drop-shadow(0 2px 0 #341425) drop-shadow(0 0 var(--play-glow,4px) var(--play-zone,#fff4ac));
+}
+
+#app[data-hand-aiming] .shop[data-edge="0"] .reel-panel::after{display:none}
+#app:is([data-hand-aiming="unit"],[data-hand-aiming="spell"]) .shop[data-edge="2"] .reel-panel::after {
+  mask:linear-gradient(black 0 0) left top,linear-gradient(black 0 0) right top,linear-gradient(black 0 0) left bottom,linear-gradient(black 0 0) right bottom;
+  mask-size:21% 25%;mask-repeat:no-repeat;
+}
+#app:is([data-hand-aiming="unit"],[data-hand-aiming="spell"]) .shop[data-edge="3"] .reel-panel::after {
+  border-style:double;border-width:calc(2 * var(--play-width) + 2px);
+}

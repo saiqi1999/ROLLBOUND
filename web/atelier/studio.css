@@ -64,3 +64,16 @@
 #gallery2 .swatches button:has(.price-strip){padding-inline:2px}
 #gallery2 button.live-reset {width:100%;margin-top:8px;font-size:13px;background:#16252a}
 #gallery2 button.live-reset.active {color:#ffdc94;border-color:#ab8346;background:#302530}
+.entry-looks {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 7px}
+#cues {background:var(--panel);padding:5px 9px;border:1px solid var(--edge);border-radius:8px}
+#cues button {width:100%;display:grid;align-items:center;gap:9px;grid-template-columns:3em minmax(0,1fr) 92px;
+  background:transparent;padding:4px;border:none;color:#d4e1eb;font-size:12px}
+#cues button:hover {background:#51667a40}
+#cues span {width:100%;position:relative;height:14px;background:repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px 10%) #0d161e}
+#cues i {position:absolute;height:5px;border-radius:2px}
+#cues small {text-align:right;font:11px monospace;color:var(--gold)}
+.phase-links{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;position:sticky;top:-15px;padding:10px 0;background:var(--panel);z-index:2}
+.studio .phase-links button{font-size:12px;padding:6px 0;color:#a4ddd7}
+#cues span:after{content:'';position:absolute;left:var(--cursor,-1px);inset-block:-1px;width:1px;background:#fff3d5;box-shadow:0 0 3px #fff}
+@media(max-width:810px) and (orientation:portrait){.phase-links{position:static}}
+@media(orientation:landscape) and (max-height:560px){.phase-links{top:-10px}}

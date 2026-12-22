@@ -1,3 +1,5 @@
+import {timing,liveEntry} from '../src/view/entry-plan.ts'
+import {presets} from './entrance-options.js'
 import {liveWheel,livePrice,liveFace} from '../src/view/selection.ts'
 import {priceNames,prices,links} from './looks.js'
 import {badge} from './price.js'
@@ -68,9 +70,10 @@ function paint(){
 }
 let replayTimer
 const act=(name,value)=>{clearTimeout(replayTimer);frame.contentWindow.preview?.action(name,value)}
+let entryMode='single'
 function replay(spin=false){
  clearTimeout(replayTimer)
- replayTimer=setTimeout(()=>{if(page==='wheel'&&!base)act(spin?'spin':'link')},140)
+ replayTimer=setTimeout(()=>{if(page==='entry'&&!base)act(entryMode);else if(page==='wheel'&&!base)act(spin?'spin':'link')},140)
 }
 function edited(){clearTimeout(replayTimer);base=false;$('compare').textContent='看原版';save();paint()}
 function refresh(){edited();render()}
@@ -110,6 +113,12 @@ function group(type,obj){
    edited()
    if(type==='tag'&&k!=='note')tagList()
    if(type==='hand')markChoice()
+   if(type==='entry'){
+    gallery.querySelectorAll('.entry-looks button').forEach(el=>el.classList.remove('active'))
+    if(k==='interval')entryMode='streak'
+    cues()
+    if(!['edge','edgeColor','edgeWidth','edgePower','pulse','edgeGlow','zoneColor','loop'].includes(k))replay()
+   }
    if(type==='wheel'){
     if(k==='native'){render();replay();return}
     markChoice()
@@ -137,7 +146,22 @@ function panel(){
    for(const t of tagIds)Object.assign(plan.tags[t],look)
    refresh()
   })
- }else group(page,page==='end'?plan.end[outcome]:plan[page])
+ }else{
+  group(page,page==='end'?plan.end[outcome]:plan[page])
+  if(page==='entry'){
+   const links=document.createElement('div')
+   links.className='phase-links'
+   controls.querySelectorAll('h3').forEach((heading,i)=>{
+    btn(links,['高亮','松手','飞行','落地','波及','节奏'][i],()=>{
+     const aside=document.querySelector('aside')
+     if(aside.scrollHeight>aside.clientHeight)
+      aside.scrollTop+=heading.getBoundingClientRect().top-links.getBoundingClientRect().bottom-10
+     else window.scrollBy(0,heading.getBoundingClientRect().top-document.querySelector('.monitor').getBoundingClientRect().height-48)
+    })
+   })
+   controls.prepend(links)
+  }
+ }
 }
 function tagList(){
  gallery.replaceChildren()
@@ -217,25 +241,73 @@ function choices(){
 window.timeline=(t,end,paused)=>{
  const seek=$('seek')
  if(!seek)return
+ const strip=$('cues')
+ if(strip)strip.style.setProperty('--cursor',end?(t/end*100)+'%':'-1px')
  seek.disabled=!end;seek.value=end?Math.round(1000*t/end):0
  $('elapsed').textContent=(t/1000).toFixed(2)+' / '+(end/1000).toFixed(2)+' s'
  $('pauseFX').textContent=paused?'播放':'暂停'
 }
 function timeline(){
  const bar=document.createElement('div');bar.className='playbar'
- const pause=btn(bar,'播放',()=>act($('seek').disabled?'link':'pause'));pause.id='pauseFX'
+ const pause=btn(bar,'播放',()=>act($('seek').disabled?(page==='entry'?entryMode:'link'):'pause'));pause.id='pauseFX'
  const seek=document.createElement('input')
  seek.id='seek';seek.type='range';seek.min=0;seek.max=1000;seek.value=0;seek.disabled=true
- seek.ariaLabel='联动时间轴';seek.oninput=()=>act('seek',+seek.value/1000)
+ seek.ariaLabel=page==='entry'?'入场时间轴':'联动时间轴';seek.oninput=()=>act('seek',+seek.value/1000)
  const out=document.createElement('output');out.id='elapsed';out.textContent='0.00 / 0.00 s'
  bar.append(seek,out);quick.append(bar)
 }
 const shortScreen=matchMedia('(max-height:600px) and (orientation:landscape)')
 function placeChoices(){
- if(shortScreen.matches&&['hand','wheel'].includes(page))controls.before(gallery)
+ if(shortScreen.matches&&['hand','wheel','entry'].includes(page))controls.before(gallery)
  else $('guide').before(gallery)
 }
 shortScreen.onchange=placeChoices
+function cues(){
+ const p=base?liveEntry:plan.entry,{hit,end}=timing(p)
+ const strip=$('cues')
+ if(!strip)return
+ strip.replaceChildren()
+ const total=end+(entryMode==='streak'?3*p.interval:0)
+ for(const [title,start,len,color] of [
+  ['松手',0,p.release?p.burst:0,p.releaseColor],
+  ['飞行',p.lead,p.flight,p.trailColor],
+  ['落地',hit,Math.max(p.impact?Math.max(p.ring,p.flash):0,p.rebound),p.hitColor],
+  ['波及',hit,p.shake?p.decay+(p.shake===2?0:p.range*p.wave):0,p.edgeColor]
+ ]){
+  const line=btn(strip,title,()=>{
+   act(entryMode)
+   act('seek',(start+len*(title==='飞行'?p.apex/100:.16))/total)
+  })
+  line.disabled=!len
+  line.title='定位到'+title
+  const track=document.createElement('span')
+  for(let i=0;i<(entryMode==='streak'?4:1);i++){
+   const bar=document.createElement('i')
+   Object.assign(bar.style,{background:color,left:(start+i*p.interval)*100/total+'%',width:len*100/total+'%',top:i*3+'px'})
+   track.append(bar)
+  }
+  const stamp=document.createElement('small')
+  stamp.textContent=len?start+' – '+(start+len)+' ms':'关闭'
+  line.append(track,stamp)
+ }
+}
+function entryPanel(){
+ const run=mode=>{entryMode=mode;cues();act(mode)}
+ btn(quick,'单次入场',()=>run('single')).className='gold'
+ btn(quick,'连续购买 ×4',()=>run('streak'))
+ btn(quick,'重置试买',()=>act('reset'))
+ btn(quick,'收起 / 展开',()=>act('fold'))
+ timeline()
+ const row=document.createElement('div')
+ row.className='entry-looks'
+ gallery.append(row)
+ for(const [name,patch] of presets)btn(row,name,()=>{
+  record();plan.entry={...liveEntry,...patch};refresh();replay()
+ },Object.entries({...liveEntry,...patch}).every(([key,value])=>plan.entry[key]===value))
+ const strip=document.createElement('div')
+ strip.id='cues';gallery.append(strip)
+ cues()
+}
 function render(){
  page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'wheel'
  placeChoices();nav(page);quick.replaceChildren();gallery.replaceChildren()
@@ -251,9 +323,12 @@ function render(){
   for(const n of [4,9,16])btn(quick,n+' 枚',()=>{record();plan.wheel.density=n;refresh()},plan.wheel.density===n)
   timeline()
  }
+ if(page==='entry')entryPanel()
  if(page==='hand'){
   choices()
   for(const n of [1,4,7,9,12])btn(quick,n+' 张',()=>{record();plan.hand.count=n;refresh()},plan.hand.count===n)
+  btn(quick,'底角攻血',()=>{record();Object.assign(plan.hand,{composition:1,anchor:1,priceX:-4,priceY:-4});refresh()},plan.hand.composition===1)
+  btn(quick,'原版牌头',()=>{record();Object.assign(plan.hand,{composition:0,anchor:4,priceX:9,priceY:-44});refresh()},plan.hand.composition===0)
   btn(quick,'价签归位',()=>{record();Object.assign(plan.hand,{anchor:0,priceX:0,priceY:0,priceAngle:0,priceSize:100,priceCoin:100,priceFont:100});refresh()})
   btn(quick,'套用试玩牌面',()=>{
    record()
@@ -287,6 +362,7 @@ function render(){
  }
  $('guide').textContent={
  wheel:plan.wheel.native?'正式版 · 使用游戏真实结算与动画。点击棋子单独播放，选彩色预设切换到实验效果。':'点棋子指定起点，选联动预设预览节奏。拖动时间轴可逐帧看传播。含起点格数设为 1 可单看激活。',
+ entry:'拖牌到轮盘，或点牌再点轮盘。点色条定格第一张的各个阶段，拖时间轴反复查看。刷新补牌，试买不会写入存档。',
  hand:'点样图切换价格造型和原配色。点卡牌置顶，再点还原。可模拟两位数价格或冻结检查遮挡。',
  tags:magicTags[tag].text+' 点击预览中的造型可换款。一次性标签仅作尺寸对照，实际不会留在棋子上。',
  ui:'先从下拉框选择窗口。开启拖动排版后拖动虚线框，或从元素列表精调、隐藏和恢复。全局画风在元素参数下方。预览按钮仅作展示。',
@@ -302,18 +378,18 @@ window.moveRegion=(id,x,y,phase)=>{
 }
 window.variant=i=>{record();plan.tags[tag].variant=i;refresh()}
 $('scene').onchange=e=>{if(page==='end'){record();plan.end[outcome].scene=e.target.selectedIndex;edited()}else{scene=e.target.selectedIndex;paint()}}
-$('compare').onclick=()=>{base=!base;$('compare').textContent=base?'回到方案':'看原版';paint()}
+$('compare').onclick=()=>{base=!base;$('compare').textContent=base?'回到方案':'看原版';if(page==='entry')cues();paint()}
 $('clear').onclick=()=>{if(confirm('重置本页全部参数？可以撤销。')){record();plan[page]=defaults()[page];if(page==='ui')plan.layout={};refresh()}}
 $('back').onclick=()=>{if(history.length){plan=JSON.parse(history.pop());last=null;refresh()}}
 function transfer(){$('code').value=pack();$('error').textContent='';$('transfer').showModal();$('code').select()}
 async function copy(){
- try{await navigator.clipboard.writeText(pack());notice('已复制五页方案');$('transfer').close()}
+ try{await navigator.clipboard.writeText(pack());notice('已复制六页方案');$('transfer').close()}
  catch{if(!$('transfer').open)transfer();$('code').select();$('error').textContent='请长按全选并复制'}
 }
 $('copy').onclick=$('copy2').onclick=copy
 $('data').onclick=transfer;$('dismiss').onclick=()=>$('transfer').close()
 $('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pack()],{type:'application/json'}));a.download='ROLLBOUND-RB2.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
-$('paste').onclick=()=>{try{const next=parse($('code').value);record();plan=next;$('transfer').close();refresh();notice('五页方案已导入')}catch{$('error').textContent='无法导入，请检查 RB2 五页方案是否完整。'}}
+$('paste').onclick=()=>{try{const next=parse($('code').value);record();plan=next;$('transfer').close();refresh();notice('六页方案已导入')}catch{$('error').textContent='无法导入，请检查 RB2 六页方案是否完整。'}}
 window.onhashchange=()=>{document.querySelector('aside').scrollTop=0;base=false;$('compare').textContent='看原版';render();window.scrollTo(0,0)}
 frame.onload=paint
 resize();render()
