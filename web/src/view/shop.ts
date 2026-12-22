@@ -186,7 +186,7 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
   root.querySelector('#hand-title')!.textContent=tags.length?'手牌':offers.length?'商店':'商品已售出';
   const middle=(cards.length-1)/2;
   cards.forEach((card,index)=>{
-    if(live)composeCard(card,liveFace.composition,liveFace.land,liveFace.sky);
+    if(live)composeCard(card,liveFace);
     if(live&&card.dataset.cardType!=='held-tag')renderPrice(card,livePrice);
     const arc=(index-middle)/Math.max(1,middle);
     card.style.setProperty('--card-tilt',(arc*(live?liveFace.angle:8))+'deg');

@@ -1,4 +1,5 @@
 import {unitRaces,type Kind} from '../data.ts';
+import type {liveFace} from './selection.ts';
 import './card-art.css';
 
 // Distant sky, horizon, sun, far relief, silhouette, and trim. Each family
@@ -84,14 +85,16 @@ function landscape(family:keyof typeof palettes,key:string){
   for(let j=0;j<17;j++)block(rand(80),rand(9)+46,rand(12)+2,1,far);
   scenes.set(key,canvas);return canvas;
 }
-export function composeCard(card:HTMLElement,layout:number,land:number,brightness:number){
+export function composeCard(card:HTMLElement,{composition:layout,land,sky:brightness,scale}:Pick<typeof liveFace,'composition'|'land'|'sky'|'scale'>){
   card.dataset.composition=String(layout);
   const type=card.dataset.cardType!;
   const kind=card.querySelector<HTMLElement>('[data-kind]')?.dataset.kind as Kind|undefined;
   const family=kind?(unitRaces(kind)[0]??'neutral'):type==='held-tag'?'owned':type==='tag'?'tag':'spell';
   const portrait=card.querySelector<HTMLElement>('.hand-portrait')!;
+  const art=portrait.querySelector('img')!;
+  card.style.setProperty('--portrait-zoom',String(scale/100));
   if(land){
-    const key=kind??type+'-'+portrait.querySelector('img')?.getAttribute('src');
+    const key=kind??type+'-'+art.getAttribute('src');
     card.dataset.family=family;
     const tint=palettes[family][5];
     card.style.setProperty('--affinity',tint);
@@ -109,13 +112,14 @@ export function composeCard(card:HTMLElement,layout:number,land:number,brightnes
     const shift=[...key].reduce((hash,k)=>(hash*37+k.charCodeAt(0))%47,0)-23;
     canvas.style.filter='brightness('+brightness+'%) hue-rotate('+shift+'deg)';
     portrait.append(canvas);
-    if(layout){
-      const mark=portrait.querySelector('img')!.cloneNode() as HTMLImageElement;
-      mark.removeAttribute('style');
-      mark.className='card-motif';
-      mark.alt='';
-      portrait.append(mark);
-    }
+  }
+  // The small identifier belongs to the overlapping hand, regardless of scenery.
+  if(layout){
+    const mark=art.cloneNode() as HTMLImageElement;
+    mark.removeAttribute('style');
+    mark.className='card-motif';
+    mark.alt='';
+    portrait.append(mark);
   }
 }
 

@@ -61,7 +61,7 @@ body:not([data-game]) .hand-card[data-composition] .hand-name small {display:inl
 }
 #shop-hand[data-overlap=dense] .hand-card:not(:hover,:focus-within,:last-child,.lifted) .card-motif {
   display:block;position:absolute;left:0;top:37%;width:24cqw;height:26cqw;object-fit:contain;
-  padding:1px;background:#241c32df;border:1px solid var(--affinity);image-rendering:pixelated
+  padding:1px;background:#241c32df;border:1px solid var(--affinity,var(--hand-trim));image-rendering:pixelated
 }
 #shop-hand[data-overlap=dense] .hand-card[data-composition="1"]:not(:hover,:focus-within,:last-child,.lifted) .rb-cost {
   --unit:clamp(.8px,.76cqw,1.45px)!important

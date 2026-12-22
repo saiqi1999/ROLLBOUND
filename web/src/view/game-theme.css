@@ -15,8 +15,6 @@ body[data-game] #shop-hand {
   --fan-overlap:calc(var(--card-width) * .13);
 }
 body[data-game] .hand-card :is(.hand-name small,.hand-info) {display:none}
-body[data-game] .hand-card .hand-portrait .sprite {scale:1.755}
-body[data-game] .hand-card .hand-portrait .tag-icon {scale:2.925}
 body[data-game] .hand-stats span {
   background:#214c65;color:white;padding:2px 4px;border-radius:5px;font-size:12px;
 }

@@ -71,7 +71,6 @@ export function cards(r,p){
   if(!h.info)get('.hand-info').hidden=true
   if(!h.names)get('.hand-name small')?.remove()
   const portrait=get('.hand-portrait')
-  portrait.firstElementChild.style.scale=h.scale/100*(id?2.5:1.5)
   if(id)emblem(get('.tag-icon'),p.tags[id])
   if(h.corner)portrait.insertAdjacentHTML('beforeend','<i class="corner-art">'+portrait.firstElementChild.outerHTML+'</i>')
   if(k&&h.rank)portrait.insertAdjacentHTML('beforeend','<b class="rank">'+['','★'.repeat(rank),['','I','II','III','IV'][rank],rank+' 级','◆'.repeat(rank)][h.rank]+'</b>')
@@ -79,7 +78,7 @@ export function cards(r,p){
   const text=get('.hand-effect-text')
   text.style.fontSize=h.font+'px'
   keywords(text,h)
-  composeCard(c,h.composition,h.land,h.sky)
+  composeCard(c,h)
   price(c,h)
   face.onclick=()=>{
    list.forEach(x=>{if(x!==c)x.classList.remove('lifted')})

@@ -715,14 +715,14 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   background: linear-gradient(#2922325e, #36293238), url('./pixel/cavern.png') center / cover;
 }
 .hand-card .hand-portrait .sprite {
-  scale: 1.5;
+  scale: calc(1.5 * var(--portrait-zoom, 1));
   width: min(100%, calc(var(--piece-width) * var(--hand-art-scale)));
   height: var(--hand-art-height);
   max-height: 100%;
 }
 .hand-card[data-card-type='spell'] .hand-portrait .sprite { width: min(100%, var(--hand-art-height)); }
 .hand-card .hand-portrait .tag-icon {
-  scale: 2.5;
+  scale: calc(2.5 * var(--portrait-zoom, 1));
   width: calc(var(--tag-icon-size) * var(--hand-art-scale));
   height: calc(var(--tag-icon-size) * var(--hand-art-scale));
   max-height: 100%;

@@ -64,7 +64,7 @@
 #gallery2 .swatches button:has(.price-strip){padding-inline:2px}
 #gallery2 button.live-reset {width:100%;margin-top:8px;font-size:13px;background:#16252a}
 #gallery2 button.live-reset.active {color:#ffdc94;border-color:#ab8346;background:#302530}
-.entry-looks {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 7px}
+.entry-looks {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:10px 0 7px}
 #cues {background:var(--panel);padding:5px 9px;border:1px solid var(--edge);border-radius:8px}
 #cues button {width:100%;display:grid;align-items:center;gap:9px;grid-template-columns:3em minmax(0,1fr) 92px;
   background:transparent;padding:4px;border:none;color:#d4e1eb;font-size:12px}

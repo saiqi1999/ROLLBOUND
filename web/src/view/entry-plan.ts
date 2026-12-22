@@ -1,11 +1,11 @@
 // All times are in milliseconds at 100% playback speed.
 // Lengths use the height of one reel cell, so mobile and desktop share a cue sheet.
 export const liveEntry={
-  edge:1,edgeColor:'#a4f799',edgeWidth:2,edgeGlow:6,edgePower:70,pulse:1060,zoneColor:'#ffdb77',
-  release:1,releaseColor:'#ffdb84',burst:155,burstSize:58,burstPower:90,rays:10,
-  path:1,lead:42,flight:255,lift:95,apex:43,curve:1,enlarge:154,tilt:13,trail:7,trailColor:'#fff1a9',
-  impact:1,hitColor:'#ffb249',flash:85,hitPower:100,radius:102,ring:305,dust:14,squash:19,rebound:175,
-  shake:3,force:9,wave:42,range:2,decay:225,kicks:2,board:3,
+  edge:1,edgeColor:'#00ffff',edgeWidth:1,edgeGlow:11,edgePower:70,pulse:1060,zoneColor:'#ffdb77',
+  release:3,releaseColor:'#ffdb84',burst:155,burstSize:58,burstPower:90,rays:10,
+  path:1,lead:88,flight:825,lift:161,apex:43,curve:1,enlarge:154,tilt:6,trail:7,trailColor:'#fff1a9',
+  impact:1,hitColor:'#ffffff',flash:190,hitPower:45,radius:77,ring:410,dust:6,squash:27,rebound:360,
+  shake:3,force:16,wave:42,range:2,decay:225,kicks:2,board:6,
   speed:100,interval:175,loop:false,hold:560,
 };
 export type EntryPlan=typeof liveEntry;

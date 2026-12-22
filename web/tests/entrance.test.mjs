@@ -42,7 +42,7 @@ test('shock passes successive rings of cells without touching unselected ones',(
  assert.equal(waveAt(p,3*p.wave+8,3),0)
  for(const distance of [0,1,2,3])assert.equal(waveAt(p,timing(p).end-timing(p).hit,distance),0)
  assert.equal(waveAt({...p,shake:0},80,0),0)
- assert.deepEqual(timing({...p,impact:0,shake:0,rebound:0}),{hit:297,end:297})
+ assert.deepEqual(timing({...p,impact:0,shake:0,rebound:0}),{hit:913,end:913})
 })
 test('all card compositions preserve their setting when passed back to the workshop',()=>{
  for(const composition of [0,1,2])for(const land of [0,1,2]){
@@ -50,4 +50,16 @@ test('all card compositions preserve their setting when passed back to the works
   Object.assign(plan.hand,{composition,land,sky:96})
   assert.deepEqual(parse(JSON.stringify(plan)),plan)
  }
+})
+
+test('live ripple lands after 913 ms and four overlapping purchases finish independently',()=>{
+ const p=defaults()
+ const {entry,hand}=p
+ assert.deepEqual(timing(entry),{hit:913,end:1323})
+ assert.deepEqual([0,1,2,3].map(i=>i*entry.interval+timing(entry).hit),[913,1088,1263,1438])
+ assert.deepEqual([entry.edgeColor,entry.edgeWidth,entry.edgeGlow,entry.release,entry.hitColor],['#00ffff',1,11,3,'#ffffff'])
+ assert.deepEqual([hand.land,hand.priceFont,hand.shine],[0,110,53])
+ assert.deepEqual(parse(JSON.stringify(p)),p)
+ p.layout={}
+ assert.deepEqual(parse(JSON.stringify(p)).layout,{})
 })

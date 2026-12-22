@@ -26,9 +26,15 @@ export const entryFields=[
  '06　预览节奏',
  f('speed','播放速度 %',10,200,5),f('interval','连购间隔 ms',50,900,5),f('loop','循环预览'),f('hold','循环停留 ms',100,2500,20)
 ]
+// Keep the previous workshop looks independent of the latest live selection.
+const gold={
+ edgeColor:'#a4f799',edgeWidth:2,edgeGlow:6,release:1,lead:42,flight:255,lift:95,tilt:13,
+ hitColor:'#ffb249',flash:85,hitPower:100,radius:102,ring:305,dust:14,squash:19,rebound:175,force:9,board:3
+}
 export const presets=[
- ['轻快', {edge:2,lead:8,flight:165,lift:50,trail:4,burst:95,impact:2,ring:185,shake:1,force:6,dust:6,hitColor:'#86e6bd',trailColor:'#c1ffe1'}],
- ['金焰',{}],
- ['霜陨',{edge:3,edgeColor:'#86dbff',release:2,releaseColor:'#b0f6ff',path:2,lift:200,lead:90,flight:330,trail:11,tilt:-9,impact:2,hitColor:'#67ddff',trailColor:'#95dfed',radius:140,dust:23,board:6,force:17,decay:315}],
- ['紫星', {edge:2,edgeColor:'#e2adff',release:3,releaseColor:'#ee9cff',path:3,flight:420,apex:60,tilt:26,enlarge:185,trail:13,trailColor:'#d995ff',impact:3,hitColor:'#cf79ff',ring:460,range:3,wave:68}],
+ ['正式版',{}],
+ ['轻快', {...gold,edge:2,lead:8,flight:165,lift:50,trail:4,burst:95,impact:2,ring:185,shake:1,force:6,dust:6,hitColor:'#86e6bd',trailColor:'#c1ffe1'}],
+ ['金焰',gold],
+ ['霜陨',{...gold,edge:3,edgeColor:'#86dbff',release:2,releaseColor:'#b0f6ff',path:2,lift:200,lead:90,flight:330,trail:11,tilt:-9,impact:2,hitColor:'#67ddff',trailColor:'#95dfed',radius:140,dust:23,board:6,force:17,decay:315}],
+ ['紫星', {...gold,edge:2,edgeColor:'#e2adff',release:3,releaseColor:'#ee9cff',path:3,flight:420,apex:60,tilt:26,enlarge:185,trail:13,trailColor:'#d995ff',impact:3,hitColor:'#cf79ff',ring:460,range:3,wave:68}],
 ]

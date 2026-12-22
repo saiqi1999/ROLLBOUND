@@ -379,7 +379,7 @@ window.moveRegion=(id,x,y,phase)=>{
 window.variant=i=>{record();plan.tags[tag].variant=i;refresh()}
 $('scene').onchange=e=>{if(page==='end'){record();plan.end[outcome].scene=e.target.selectedIndex;edited()}else{scene=e.target.selectedIndex;paint()}}
 $('compare').onclick=()=>{base=!base;$('compare').textContent=base?'回到方案':'看原版';if(page==='entry')cues();paint()}
-$('clear').onclick=()=>{if(confirm('重置本页全部参数？可以撤销。')){record();plan[page]=defaults()[page];if(page==='ui')plan.layout={};refresh()}}
+$('clear').onclick=()=>{if(confirm('重置本页全部参数？可以撤销。')){record();plan[page]=defaults()[page];if(page==='ui')plan.layout=defaults().layout;refresh()}}
 $('back').onclick=()=>{if(history.length){plan=JSON.parse(history.pop());last=null;refresh()}}
 function transfer(){$('code').value=pack();$('error').textContent='';$('transfer').showModal();$('code').select()}
 async function copy(){

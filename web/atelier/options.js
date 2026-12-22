@@ -35,7 +35,18 @@ export const fields={
 export const defs=group=>Object.fromEntries(fields[group].filter(Array.isArray).map(([k,,v,d])=>[k,Array.isArray(v)?d??0:v]))
 export const allTags=()=>Object.fromEntries(tagIds.map(id=>[id,defs('tag')]))
 export function defaults(){
- return {version:'RB2',entry:defs('entry'),wheel:{...defs('wheel'),...liveWheel},hand:{...defs('hand'),...livePrice,...liveFace,count:7,deck:0,hero:32},tags:allTags(),ui:defs('ui'),layout:{},end:outcomes.map((title,i)=>({...defs('end'),scene:finaleScenes[i],title:i?'远征失败':'远征凯旋'}))}
+ const tags=allTags()
+ tags.corner.note='标签外框和其他像素标签统一，比如吸血护盾的外框，他们自带的有一个'
+ return {
+  version:'RB2',entry:defs('entry'),
+  wheel:{...defs('wheel'),...liveWheel,strength:17,beam:0,target:'#a9ff84',scatter:0,travel:0,pause:0,sparks:0,
+   edge:0,metal:'#b0925f',rim:6,inside:0,alpha:33,grid:2,gap:5,radius:7,size:132,strip:0,numbers:145},
+  hand:{...defs('hand'),...livePrice,...liveFace,count:7,deck:0,hero:32},tags,
+  ui:{...defs('ui'),skin:0,keep:false,weight:800,radius:16,line:4,shadow:7},
+  layout:{shop:{轮盘:{...defs('region'),font:98,align:3}}},
+  end:outcomes.map((_,i)=>({...defs('end'),scene:finaleScenes[i],title:i?'远征失败':'远征凯旋',
+   layout:2,showReport:false,count:15,rows:1,size:142,lift:13,spacing:74,height:44,sky:98,mirror:false,cols:8,font:10}))
+ }
 }
 // Import only values from the published control schema. Notes are plain text.
 export function parse(raw){
@@ -58,6 +69,7 @@ export function parse(raw){
  if(a.entry!==undefined)b.entry=read('entry',a.entry)
  if(a.wheel.native===undefined)b.wheel.native=false
  for(const t of tagIds)b.tags[t]=read('tag',a.tags[t])
+ b.layout={}
  for(const [key,parts] of Object.entries(a.layout))if(Object.hasOwn(screens,key)){
   b.layout[key]={}
   for(const [id,data] of Object.entries(parts))if(/^[\u4e00-\u9fffA-Za-z0-9 ]{1,28}$/.test(id))b.layout[key][id]=read('region',data)
