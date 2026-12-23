@@ -1,3 +1,4 @@
+import type {TableHand} from '../tabletop/game.js';
 import type {entryPlayer} from './entry.ts';
 import {badge} from '../../atelier/price.js';
 import {livePrice} from './selection.ts';
@@ -49,7 +50,7 @@ export function bindShopHand(
   root:HTMLElement,
   commit:(card:HandCard,target:HandTarget)=>boolean|undefined,
   describe:(face:HTMLButtonElement)=>CardDetails|undefined,
-  effects:ReturnType<typeof entryPlayer>,signal?:AbortSignal,
+  effects:ReturnType<typeof entryPlayer>,signal?:AbortSignal,table?:()=>TableHand|undefined,
 ){
   const coarsePointer=window.matchMedia('(pointer: coarse)');
   let gesture:Gesture|undefined;
@@ -169,9 +170,12 @@ export function bindShopHand(
     const y=event?event.clientY:bounds.top+bounds.height/2;
     const image=face.querySelector<HTMLImageElement>('.hand-portrait img')!;
     const slot=card.type==='tag'?Number(zone.closest<HTMLElement>('[data-wheel-slot]')?.dataset.wheelSlot):undefined;
-    const play=effects.capture({x,y,image},slot);
+    const drop=table?.()?.release(x,y,card.type==='tag');
+    const play=drop?.play??effects.capture({x,y,image},slot);
     clear();
-    if(commit(card,dropTarget(zone)))play?.();
+    const target=dropTarget(zone);
+    if(drop)target.slot=drop.slot;
+    if(commit(card,target))play?.();
   }
 
   function drawDrag(){
@@ -301,7 +305,7 @@ export function bindShopHand(
   },{signal,passive:true});
   window.addEventListener('blur',clear,{signal});
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape')hidePreview();
+    if(event.key==='Escape'){if(selected||gesture)clear();else hidePreview();}
   },{signal});
 
   root.addEventListener('click',event=>{
@@ -315,7 +319,8 @@ export function bindShopHand(
     if(shop&&!shop.querySelector('#reels[aria-busy="true"]')){
       const collapsed=shop.hasAttribute('data-hand-collapsed');
       const reopen=element.closest('.hand-reopen');
-      if(reopen||((collapsed||selected)&&element.closest('#shop-hand .hand-card'))){
+      if(reopen||((collapsed||selected)&&element.closest('#shop-hand .hand-card'))||
+        (table?.()&&collapsed&&!element.closest('button,#wheel-panel,summary'))){
         clear();
         shop.removeAttribute('data-hand-collapsed');
         if(reopen&&event.detail===0){
@@ -326,7 +331,8 @@ export function bindShopHand(
         return;
       }
       const touchTap=event.detail!==0&&(coarsePointer.matches||('pointerType' in event&&event.pointerType==='touch'));
-      if(touchTap&&!collapsed&&!selected&&element.closest('#wheel-panel')&&shop.querySelector('#shop-hand .hand-face')){
+      const showBoard=touchTap||(table?.()&&!element.closest('.cell.unit,.cell.spell'));
+      if(showBoard&&!collapsed&&!selected&&element.closest('#wheel-panel')&&shop.querySelector('#shop-hand .hand-face')){
         hidePreview();
         shop.setAttribute('data-hand-collapsed','');
         event.stopImmediatePropagation();

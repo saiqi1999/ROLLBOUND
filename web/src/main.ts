@@ -1,3 +1,4 @@
+import type {TableView} from './tabletop/game.js';
 import {entryPlayer,illuminate} from './view/entry.ts';
 import {mountCamp,mountBackdrop} from './view/scenery.ts';
 import './style.css';
@@ -51,7 +52,8 @@ let run:Run=teaching?tutorialRun():loaded??newRun(getSeed());
 let spinController:AbortController|undefined;
 const fightDelayMs=1250;
 let fightConfirmation:AbortController|undefined;
-let arena:typeof Arena|undefined,arenaReady=false,arenaToken=0,arenaWait=0;
+let table:TableView|undefined;
+let arena:typeof Arena|TableView|undefined,arenaReady=false,arenaToken=0,arenaWait=0;
 let timer=0,startedAt=0,remaining=0,paused=false,speed=1;
 let frames:PlaybackFrame[]=[],frameIndex=0,pending:BattleWindow|undefined,playbackStart:Battle|undefined;
 let replayIndex:number|undefined,resumeAfterDialog=false;
@@ -62,7 +64,7 @@ const entryFX=entryPlayer(app);
 const clearShopHand=bindShopHand(app,playHandCard,face=>{
   const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
   return info?cardDetails(info):undefined;
-},entryFX);
+},entryFX,undefined,()=>table?.hand);
 portraitPhone.addEventListener('change',()=>{
   clearShopHand();
   cancelFightConfirmation();
@@ -380,13 +382,17 @@ async function spinShop(){
   paintShopGold(app,run.gold-cost);
   message.textContent='转动中…';
   try{
-    await afterNextPaint();
+    if(table?.hand)await table.hand.fold();else await afterNextPaint();
     const previous=wheelFrame(run.shop.board,run.roster,[...shopReservations(run).keys()]);
     const result=resolveSpin(run);
     if(!result)return;
     save();
     shopSpend(cost,.76);
-    await playShopSpin(host,previous,result,controller.signal,event=>{message.textContent=event.text;});
+    table?.hand?.roll(result);
+    await playShopSpin(host,previous,result,controller.signal,event=>{
+      table?.hand?.link(event);
+      message.textContent=event.text;
+    });
   }catch(error){
     console.error('Unable to play the shop reels',error);
     paintShopBoard(app,run);
@@ -397,6 +403,7 @@ async function spinShop(){
       paintShopControls(app,run);
       if(teaching)coach(app,run);
       paintSpinSummary(app,run);
+      table?.hand?.finish();
       showSearch();
       const spin=app.querySelector<HTMLElement>('[data-act="spin"]:enabled');
       if(document.activeElement===document.body)spin?.focus({preventScroll:true});
@@ -592,7 +599,7 @@ function mountBattle(){
   arenaReady=false;
   const host=renderBattle(app,run,replayIndex!==undefined);
   if(teaching)lessonHeader(app,run);
-  const backdrop=mountBackdrop(app.querySelector<HTMLElement>('.arena-backdrop')!,run.stage);
+
   window.scrollTo(0,0);
   const notice=app.querySelector<HTMLElement>('#arena-notice')!;
   const ready=(message?:string)=>{
@@ -608,6 +615,22 @@ function mountBattle(){
     }
     schedule();
   };
+  if(table){
+    try{
+      const approach=table.mountBattle(run,currentState());
+      arena=table;
+      notice.hidden=true;
+      remaining=approach;
+      arenaReady=true;
+      paint();
+      schedule();
+      return;
+    }catch(error){
+      table.closeArena();table=undefined;arena=undefined;
+      console.warn('Table unavailable',error);
+    }
+  }
+  const backdrop=mountBackdrop(app.querySelector<HTMLElement>('.arena-backdrop')!,run.stage);
   arenaWait=window.setTimeout(()=>ready('画面仍在加载，战斗继续进行。'),ARENA_ART_WAIT_MS);
   void import('./arena.ts').then(module=>{
     if(token!==arenaToken)return;
@@ -631,9 +654,12 @@ function render(){
   entryFX.stop();
   if(run.phase==='shop'){
     renderShop(app,run);
-    illuminate(app);
     if(teaching){lessonHeader(app,run);coach(app,run);}
-    mountCamp(app,run.stage);
+    if(table){
+      try{table.mountShop(run);}
+      catch(error){table.closeArena();table=undefined;console.warn('Table unavailable',error);}
+    }
+    if(!table){illuminate(app);mountCamp(app,run.stage);}
     showSearch();
   }else if(run.phase==='battle'){
     mountBattle();
@@ -660,7 +686,7 @@ function playHandCard(card:HandCard,target:HandTarget){
   if(run.phase!=='shop'||spinController)return;
   cancelFightConfirmation();
   const focused=app.contains(document.activeElement);
-  const applied=card.type==='offer'?buyFromHand(card.index,card.kind==='spell'?target.slot:undefined):markFromHand(card,target.unitId);
+  const applied=card.type==='offer'?buyFromHand(card.index,table||card.kind==='spell'?target.slot:undefined):markFromHand(card,target.unitId);
   if(focused&&document.activeElement===document.body){
     const next=app.querySelector<HTMLElement>('.hand-face:enabled')??
       app.querySelector<HTMLElement>('[data-act="refresh"]:enabled')??app.querySelector<HTMLElement>('[data-act="roster"]');
@@ -886,10 +912,34 @@ window.addEventListener('online',()=>{
   flushPlaytestRun();
   void prepareMirrors();
 });
-render();
-bindGameAudio(()=>paintAudioButtons(app));
-void prepareMirrors();
-if(run.phase==='shop')void import('./arena.ts').catch(()=>{/* Battle startup can still use its fallback. */});
+function recoverTable(error:unknown){
+  console.warn('Switching to the flat view',error);
+  if(arena===table){stopTimer();arena=undefined;arenaReady=false;}
+  table=undefined;
+  if(spinController){
+    spinController.abort();
+    illuminate(app);
+    mountCamp(app,run.stage);
+  }else if(replayIndex!==undefined)mountBattle();
+  else render();
+}
+
+async function boot(){
+  app.innerHTML='<p role="status" class="table-loading">正在布置远征桌…</p>';
+  let timeout=0;
+  try{
+    const setup=import('./tabletop/game.js').then(module=>module.createTable(app,recoverTable));
+    table=await Promise.race([setup,new Promise<undefined>(resolve=>{
+      timeout=window.setTimeout(()=>resolve(undefined),8000);
+    })]);
+  }catch(error){console.warn('Table unavailable',error);}
+  finally{window.clearTimeout(timeout);}
+  render();
+  bindGameAudio(()=>paintAudioButtons(app));
+  void prepareMirrors();
+  if(!table&&run.phase==='shop')void import('./arena.ts').catch(()=>{/* Battle startup can still use its fallback. */});
+}
+void boot();
 if(!loaded)save();
 else if(!teaching){
   queueLineup(run);

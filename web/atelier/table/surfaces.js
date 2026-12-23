@@ -91,7 +91,7 @@ export function walnut(){
 export const tile=i=>[(i%8*256+4)/2048,(Math.floor(i/8)*336+4)/2048,(i%8*256+244)/2048,(Math.floor(i/8)*336+324)/2048]
 export const face=k=>tile(heroes.indexOf(k))
 export const price=k=>unitOffer(k).price
-export function paint(atlas,p,money,locked){
+export function paint(atlas,p,money,locked,live){
  const c=atlas.getContext('2d'),rand=random(41)
  c.clearRect(0,0,2048,2048);c.textAlign='center';c.textBaseline='middle'
  function cell(i,paint){
@@ -124,30 +124,61 @@ export function paint(atlas,p,money,locked){
   disk(0,0,5,col);c.restore()
  }
  const ink=p.ink,paper=p.paper,gold='#edb756'
- heroes.forEach((k,i)=>cell(i,()=>{
-  box(0,0,240,320,paper)
+ const cards=live?.cards??heroes.map((kind,tile)=>({kind,tile,name:units[kind].name,grade:unitGrade(kind),
+  price:price(kind),attack:units[kind].atk,hp:scaledHealth(units[kind].hp)}))
+ cards.forEach(card=>cell(card.tile,()=>{
+  box(0,0,240,320,card.tint??paper)
   const shade=c.createRadialGradient(113,133,32,113,133,201)
   shade.addColorStop(0,'#fff1bc2b');shade.addColorStop(1,'#61200467')
   box(0,0,240,320,shade)
   edge(ink)
   box(10,61,220,4,ink);box(10,241,220,4,ink)
-  text(units[k].name,98,39,32,ink,146)
+  const cost=card.count?'×'+card.count:card.price
+  text(card.name,cost==null?120:98,39,34,ink,cost==null?202:146)
+  if(cost!=null){
   disk(200,38,26,ink);disk(200,38,21,gold);disk(200,38,17,'#d78d37')
-  text(price(k),200,39,33,ink)
+  text(cost,200,39,33,ink,42)
+  }
   c.globalAlpha=.17;crest(120,151,87,ink)
   for(let r=0;r<36;r++){
    c.save();c.translate(120,151);c.rotate(r*Math.PI/18)
    box(-1,65,2,18+rand()*9,ink);c.restore()
   }
   c.globalAlpha=1
-  const grade=unitGrade(k)
+  const grade=card.grade
   for(let a=0;a<grade;a++)disk(24,79+a*12,4,ink)
+  if(card.kind){
   path('M25 289L43 263L55 258L52 270L30 294Z M25 274L42 288L38 292L21 278Z',ink,0,true)
   path('M164 294Q139 277 147 265Q153 257 164 268Q175 256 182 266Q189 276 164 294Z','#831e20',0,true)
-  text(units[k].atk,69,280,43,ink,45);text(scaledHealth(units[k].hp),201,279,37,ink,40)
-  crest(122,278,29,ink)
+  const wide=String(card.attack).length+String(card.hp).length>5
+  if(wide)box(16,249,208,54,paper)
+  text(card.attack,wide?62:72,280,43,card.aura?'#226457':ink,wide?91:56)
+  text(card.hp,wide?177:202,279,41,'#831e20',wide?91:46)
+  if(!wide)crest(122,278,27,ink)
+  if(card.charge!=null){
+   box(14,178,58,57,card.full?'#854226':'#443045')
+   text('⌛'+card.charge,43,207,31,'#ffdb80',52)
+  }
+  if(card.aura)text('+'+card.aura,49,147,30,'#11615e',62)
+  if(card.badge)c.drawImage(card.badge,162,171,65,65)
+  }else{
+   if(card.icon)c.drawImage(card.icon,47,76,146,146)
+   text(card.caption,120,278,36,ink,197)
+  }
+  if(card.frozen){
+   c.strokeStyle='#92edff';c.lineWidth=11;c.strokeRect(6,6,228,308)
+   text('❄',199,97,55,'#155287',58)
+  }
   c.globalAlpha=p.fiber
-  for(let j=0;j<4900;j++)box(rand()*240,rand()*320,rand()*3+1,rand()*3,rand()<.62?'#3c1b0b47':'#ffecd354')
+  if(live&&atlas.grain)c.drawImage(atlas.grain,0,0)
+  else{
+   const dest=live?(atlas.grain=page(240,320)).getContext('2d'):c
+   for(let j=0;j<4900;j++){
+    const x=rand()*240,y=rand()*320,w=rand()*3+1,h=rand()*3
+    dest.fillStyle=rand()<.62?'#3c1b0b47':'#ffecd354';dest.fillRect(x,y,w,h)
+   }
+   if(live)c.drawImage(atlas.grain,0,0)
+  }
  }))
  cell(16,()=>{edge('#cd9851');crest(120,158,71,'#c18b43')
   for(const y of [41,276]){box(49,y,142,3,gold);disk(120,y,8,gold)}
@@ -156,12 +187,12 @@ export function paint(atlas,p,money,locked){
   path('M120 28L219 161L120 294L21 161Z',gold)
   c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(16,16,208,288)
  })
- ;['转动','刷新',locked?'解冻':'冻结','开战',money+' 金'].forEach((s,i)=>cell(24+i,()=>{
+ ;(live?.labels??['转动','刷新',locked?'解冻':'冻结','开战',money+' 金']).forEach((s,i)=>cell(24+i,()=>{
   box(0,0,240,320,['#58402a','#294842',locked?'#2472a2':'#2c4254','#852f23','#41251a'][i])
   c.scale(1,3)
   c.strokeStyle=gold;c.lineWidth=3;c.strokeRect(5,5,230,96)
   for(const x of [17,223]){disk(x,54,6,gold);disk(x,54,3,ink)}
-  text(s,120,56,60,'#ffe4a2',176)
+  text(s,120,56,live?56:60,live?.disabled[i]?'#ab9f99':'#ffe4a2',187)
  }))
  cell(30,()=>{disk(120,160,118,'#b07228');disk(120,160,106,'#ffd971');disk(120,160,94,'#dd9831');crest(120,160,85,'#975220')})
  atlas.dirty=true

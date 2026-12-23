@@ -32,8 +32,9 @@ export function scene(canvas,atlas,art,wood){
  function render(p,s,clock,w,h){
   const t=s.t,{deploy,charge,hit}=timing(p)
   cam=camera(p,t,s.orbit);aspect=w/h
-  const newInk=[s.money,s.locked,p.ink,p.paper,p.fiber].join('/')
-  if(ink!==newInk){ink=newInk;paint(atlas,p,s.money,s.locked)}
+  const live=s.live
+  const newInk=[live?.revision,s.money,s.locked,p.ink,p.paper,p.fiber].join('/')
+  if(ink!==newInk||atlas.live!==live){atlas.live=live;ink=newInk;paint(atlas,p,s.money,s.locked,live)}
   const normalizedTime=t>0?t:clock
   const onTable=ease(t/p.move),clear=ease((t-deploy+.52)/1.45)
   const gold=rgb(p.gold),key=rgb(p.key),flame=rgb(p.flame)
@@ -58,16 +59,19 @@ export function scene(canvas,atlas,art,wood){
   }
   function card(k,center,axis,r,id,raised=false){
    const W=p.width*r,H=p.length*r,thick=p.thick*r
-   const highlighted=id&&(s.hover===id||id==='h'+s.chosen)
+   const highlighted=id&&(s.hover===id||id==='h'+s.chosen||live?.lit.has(id))
+   const tint=k.disabled?.68:highlighted?1.16:1
    const front=add(center,axis[2],thick*.5+.003)
    if(highlighted)box(center,W+.055,H+.055,thick,axis,[1,.75,.26],8)
    box(center,W,H,thick,axis,[.52,.29,.104])
-   panel(front,W,H,axis,mul(white,highlighted?1.16:1),raised?3:10,face(k))
-   if(id&&!t&&(raised||(!s.drag&&s.spinAt<0)))m.targets.push([id,front,W,H,axis])
+   panel(front,W,H,axis,mul(white,tint),raised?3:10,live?tile(k.tile):face(k))
+   if(id&&!t&&(live||raised||(!s.drag&&s.spinAt<0)))m.targets.push([id,front,W,H,axis])
    const foot=add(add(front,axis[1],-H*.227),axis[2],.009)
-   const b=art.frames[k].bounds
+   const kind=live?k.kind:k
+   if(!kind)return
+   const b=art.frames[kind].bounds
    const scale=Math.min(.514*H/b.h,.77*W/b.w)*p.icon
-   if(!raised)portrait(k,foot,axis,scale,'card',0)
+   if(!raised)portrait(kind,foot,axis,scale,'card',0)
    return {foot,scale}
   }
   const team=[]
@@ -78,7 +82,7 @@ export function scene(canvas,atlas,art,wood){
    panel(pos,W,H,flat,mul(white,(mark?1.84:1.14)*mix(1,p.trace,clear)),5,tile(16))
    if(!k){if(!t)m.targets.push([id,pos,W,H,flat]);continue}
    const end=resting(p,i),slide=s.slides.get(i)
-   if(slide){
+   if(slide&&(!live||slide.id===k.id)){
     const u=(clock-slide.start)*1000/p.slide
     if(u<1){
      const pose=slidePose(slide.pose,end,u)
@@ -90,12 +94,18 @@ export function scene(canvas,atlas,art,wood){
    }
    const r=ease((t-p.delay-Math.floor(i/WHEEL_WIDTH)*p.stagger)/p.rise)
    const lean=ease((t-deploy+.12)/.86)
-   const center=add(end.center,up,-.36*clear+s.bump)
+   const center=add(end.center,up,-.36*clear+s.bump+(live?.lit.has(id)?.093:0))
    const basis=spin(end.axis,s.spin*2*Math.PI)
    const painted=card(k,center,basis,boardScale,id,true)
+   if(!painted)continue
    const foot=add(painted.foot,up,.36*clear-p.thick*boardScale*lean)
    if(clear<.28)contact([pos[0],.018,pos[2]],W*1.5,H*1.45,.8*(1-clear))
-   team.push({i,k,r,foot,basis,scale:painted.scale})
+   if(live?.lit.has(id)&&!t){
+    const a=live.turn*2*Math.PI
+    foot[0]+=.084*Math.sin(a);foot[2]+=.084*(Math.cos(a)-1)
+    glow(add(foot,up,.026),1.65,1.49,flat,[.52,1,.67],.65)
+   }
+   team.push({i,k:live?k.kind:k,unitId:k.id,r,foot,basis,scale:painted.scale})
   }
   // Keep each figure attached at its boots. Rotate first, then walk to formation.
   const attackAge=t-hit,approach=ease((t-charge)/p.rush)
@@ -152,8 +162,13 @@ export function scene(canvas,atlas,art,wood){
     }
    }
   }
-  team.forEach((a,i)=>fighter(a.k,i,false,a))
-  if(t>deploy-.48)foes.forEach((k,i)=>fighter(k,i,true))
+  if(live){
+   if(live.battle)live.battle({m,p,cam,t,team,art,portrait,clock:normalizedTime})
+   else for(const a of team)portrait(a.k,a.foot,a.basis,a.scale,'card',0)
+  }else{
+   team.forEach((a,i)=>fighter(a.k,i,false,a))
+   if(t>deploy-.48)foes.forEach((k,i)=>fighter(k,i,true))
+  }
   poses.length=0
   if(t<.68){
    s.handCards.forEach((k,i)=>{
@@ -181,6 +196,7 @@ export function scene(canvas,atlas,art,wood){
    glow(center,size*2,size*2,cam.basis,[1,.72,.34],.6+.51*Math.sin(i+normalizedTime*1.8))
   }
   draw(m.finish(),cam,light,p,w,h)
+  live?.project?.(m.targets,cam)
  }
  return {render,dropInfo,handPose:i=>poses[i],pick:(x,y)=>cam&&m.pick(x,y,cam,aspect)}
 }

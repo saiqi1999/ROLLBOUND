@@ -68,7 +68,7 @@ export function desk(m,p,s,cam,time,clock){
    if(i===c-1)panel(add(pos,[0,.073*k,0]),.56*k,.56*k,flat,white,3,tile(30))
   }
  }
- stack(-4.29,.61,Math.max(1,Math.ceil(s.money/3)));stack(-5.05,.49,4);stack(-4,1.24,2);stack(-5.22,1.27,1)
+ stack(-4.29,.61,Math.min(12,Math.max(1,Math.ceil(s.money/3))));stack(-5.05,.49,4);stack(-4,1.24,2);stack(-5.22,1.27,1)
  // A brass-stoppered ink bottle and scattered mineral counters.
  function bottle(x,z,size,c){
   const p=[x,0,z]
@@ -108,15 +108,17 @@ export function desk(m,p,s,cam,time,clock){
  const away=ease(time/.85)
  function button(i,x,z,base,r){
   const selected=s.hover==='b'+i||s.pressed==='b'+i
+  const cue=i===3&&s.live?.cue
   const height=p.buttonY*(s.pressed==='b'+i?.37:selected?1.19:1)
   const center=[x,.044,z],w=2.11*r,h=.94*r
   contact([x,.016,z],w*1.56,h*1.78,.85)
+  if(cue&&!time)box(center,w+.19,h+.19,.079,flat,[.44,.96,.63],8)
   box(center,w+.13,h+.13,.086,flat,mul(gold,.78),2)
   box([x,.085+height*.5,z],w,h,height,flat,base,1)
   box([x,.092+height,z],w,h,.038,flat,gold,2)
   const top=[x,.115+height,z]
-  panel(top,w-.068,h-.063,flat,mul(white,selected?1.72:1.35-away*.88),3,tile(24+i))
-  if(i<4&&!time)m.targets.push(['b'+i,top,w,h,flat])
+  panel(top,w-.068,h-.063,flat,mul(white,(s.live?(s.live.disabled[i]?1.05:selected?2.55:2.02):selected?1.72:1.35)*(1-away*.65)),3,tile(24+i))
+  if((i<4||s.live)&&!time)m.targets.push(['b'+i,top,w,h,flat])
  }
  for(let i=0;i<4;i++)button(i,p.buttonX,(i-1.5)*1.41,leather,p.buttons)
  button(4,-4.52,.02+2.31,leather,.87*p.buttons)

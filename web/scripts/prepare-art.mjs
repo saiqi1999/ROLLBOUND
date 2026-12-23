@@ -1,3 +1,4 @@
+import {writeTableAtlas} from './table-atlas.mjs';
 import {copyFile, readFile, writeFile, mkdir} from 'node:fs/promises';
 import {verifyAttackSheet} from '../src/battle/attack-presentation.ts';
 import {fileURLToPath} from 'node:url';
@@ -174,6 +175,7 @@ if(height!==100||width%100)throw Error('Invalid fireball effects sheet');
 manifest.fx.fireball=width/100;
 await writeBattleSheet('fx-fireball',fireball);
 
+await writeTableAtlas(bundled,manifest,battleSheets);
 await writeFile(path.join(dest,'frames.json'),JSON.stringify(manifest));
 await writeFile(path.join(bundled,'arena-sprites.ts'),
   'export const arenaSprites: Record<string,string> = '+JSON.stringify(battleSheets)+';\n'+

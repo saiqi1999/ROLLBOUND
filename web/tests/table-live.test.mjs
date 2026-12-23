@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {newRun,startBattle,simulateBattleWindow} from '../src/engine.ts'
+import {unitOffer,spellOffer,units} from '../src/data.ts'
+import {tagIds} from '../src/magic-tags.ts'
+import {scaledHealth} from '../src/health.ts'
+import {buy,resolveSpin} from '../src/shop/rules.ts'
+import {playbackFrames} from '../src/playback.ts'
+import {camera,parse,timing,fields} from '../atelier/table/plan.js'
+import {slot} from '../atelier/table/board.js'
+import {fanPose} from '../atelier/table/fan.js'
+import {cardsFor,closestOpen,project,corners} from '../src/tabletop/model.js'
+import {combat} from '../src/tabletop/combat.js'
+
+const source=readFileSync(new URL('../src/tabletop/plan.json',import.meta.url),'utf8')
+const p=parse(source)
+const lens=camera(p,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+const rect={width:926,height:398,left:0,top:32}
+test('live table uses the complete approved workshop preset',()=>{
+ assert.deepEqual(JSON.parse(source).table,p)
+ assert.equal(Object.keys(p).length,fields.length)
+ assert.deepEqual([p.foldMs,p.edge,p.slide,p.center,p.fire,p.key,p.stain,p.paper],[155,5,190,.6,2.1,'#98d7ff','#a5bace','#dad0b5'])
+})
+test('projected touch targets round-trip across the whole 4×4 wheel and skip occupied and reserved slots',()=>{
+ const run=newRun(1)
+ for(let i=0;i<16;i++)assert.equal(closestOpen(p,lens,rect,run,...project(lens,rect,slot(p,i))),i)
+ const bottom=project(lens,rect,slot(p,15))
+ run.shop.offers=[unitOffer('archer'),spellOffer('surge')]
+ assert.ok(buy(run,0,closestOpen(p,lens,rect,run,...bottom)))
+ assert.equal(run.shop.board[15].kind,'archer')
+ assert.equal(closestOpen(p,lens,rect,run,...bottom),14)
+ run.roster[0].tag='lock';run.roster[0].lockedSlot=14
+ assert.equal(closestOpen(p,lens,rect,run,...bottom),11)
+ assert.ok(buy(run,1,11))
+ assert.equal(run.shop.board[11].kind,'surge')
+ assert.equal(closestOpen(p,lens,rect,run,1,1),-1)
+ run.shop.board.fill(run.shop.board[11])
+ assert.equal(closestOpen(p,lens,rect,run,...bottom),-1)
+})
+test('live cards retain prices, stacks, spell art and distinct per-unit stats without changing a run',()=>{
+ const run=newRun(43)
+ run.shop.offers=[unitOffer('wizard'),unitOffer('wizard'),spellOffer('surge'),unitOffer('archer')]
+ buy(run,0,1);buy(run,1,5);buy(run,2,9)
+ Object.assign(run.roster[0],{gainedAttack:6,gainedHealth:3,charge:1,tag:'shield'})
+ const copy=structuredClone(run)
+ const {slots,handCards}=cardsFor(run,{shield:'blue',surge:'spell'},[3])
+ assert.equal(slots[1].attack,String(units.wizard.atk+6))
+ assert.equal(slots[1].hp,String(scaledHealth(units.wizard.hp+3)))
+ assert.equal(slots[1].charge,1);assert.equal(slots[1].badge,'blue')
+ assert.equal(slots[5].attack,String(units.wizard.atk))
+ assert.equal(slots[9].icon,'spell')
+ assert.equal(handCards.at(-1).frozen,true)
+ assert.deepEqual(run,copy)
+ run.tagInventory=Object.fromEntries(tagIds.map(t=>[t,2]))
+ run.shop.offers=newRun(43).shop.offers
+ const packed=cardsFor(run,{}).handCards
+ assert.equal(packed.length,tagIds.length+4)
+ assert.equal(packed[0].count,2)
+ const pages=new Set([16,17,24,25,26,27,28,30])
+ for(const card of packed){
+  assert.ok(card.tile>=18&&card.tile<48&&!pages.has(card.tile))
+  pages.add(card.tile)
+ }
+})
+test('table combat presents actual fighters, handles pause, speed, fresh summons and deaths without editing battle snapshots',()=>{
+ const run=newRun(2)
+ run.gold=100
+ run.shop.offers=['headlessKnight','archer','guard','wizard'].map(unitOffer)
+ run.shop.offers.forEach((_,i)=>buy(run,i,i))
+ resolveSpin(run)
+ startBattle(run)
+ const mock=new Proxy({},{get:()=>()=>{}})
+ const hud={getContext:()=>mock,remove(){}}
+ const viewer=combat(run.battle,p,{addEventListener(){},removeEventListener(){},width:926,height:398},hud,false)
+ assert.equal(viewer.approach,Math.round(timing(p).hit*1000))
+ viewer.playback(2,false)
+ assert.equal(viewer.tick(.5,rect),1)
+ viewer.playback(2,true)
+ assert.equal(viewer.tick(.5,rect),1)
+ viewer.playback(1,false)
+ viewer.tick(3,rect)
+ const visible=new Set(),draw=t=>viewer.draw({m:mock,p,t,team:[],cam:camera(p,t),art:{frames:new Proxy({},{get:()=>({bounds:{h:30}})})},
+  portrait(kind,point,basis,size,action,sec){assert.ok([...point,...basis.flat(),size,sec].every(Number.isFinite));visible.add(kind)}})
+ draw(4)
+ assert.deepEqual(visible,new Set(run.battle.units.filter(u=>u.field).map(u=>u.kind)))
+ const window=simulateBattleWindow(run.battle),prev=structuredClone(window)
+ for(const frame of playbackFrames(window)){
+  viewer.set(frame.state,frame,1,false)
+  draw(viewer.tick(frame.duration/1000,rect))
+ }
+ assert.deepEqual(window,prev)
+ viewer.close()
+})
+
+test('a full fan of tags leaves the gold and fight controls exposed on phones and tablets',()=>{
+ for(const aspect of [1.33,1.78,2.33]){
+  const rect={width:aspect*400,height:400,top:0,left:0}
+  const widen=Math.max(1,1.92/aspect)
+  const lens=camera({...p,fov:360/Math.PI*Math.atan(Math.tan(p.fov*Math.PI/360)*widen)},0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+  const left=project(lens,rect,[-4.52,.26,2.33])[0],right=project(lens,rect,[p.buttonX,.26,2.11])[0]
+  for(const count of [4,5,8,20])for(let i=0;i<count;i++){
+   const {center,axis,size}=fanPose(p,lens,aspect,count,i,0,0,0)
+   const area=corners(lens,rect,['hand',center,p.width*size,p.length*size,axis])
+   assert.ok(area.every(([x])=>x>left+16&&x<right-16))
+  }
+ }
+})

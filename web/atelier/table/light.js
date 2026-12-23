@@ -85,7 +85,7 @@ void main(){
   albedo=mix(mono,albedo,chroma);
   lights=mix(lights,max(lights,vec3(.99,.86,.78)),id==4?.86:.52);
   if(id==4){
-   float a=texture(sprites,tex+vec2(-1.,-1.)/2048.).a;
+   float a=texture(sprites,tex+vec2(-1.,-1.)/vec2(textureSize(sprites,0))).a;
    spec+=vec3(1.,.72,.27)*(1.-a)*rim;
   }
  }
