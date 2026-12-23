@@ -4,8 +4,7 @@ export const groups={
  '机位与构图':[
   ['top','俯视角',67,32,89,1,'°'],['distance','俯视距离',11.6,7,20,.1],
   ['yaw','桌面偏角',0,-45,45,1,'°'],['center','桌面取景前移',0.65,-3,4,.05],
-  ['fov','垂直视野',40,25,64,1,'°'],['low','看牌俯角',46,8,65,1,'°'],
-  ['near','看牌距离',11.4,6,16,.1],['fanDepth','手牌离镜头',5.25,2.6,8,.05],
+  ['fov','垂直视野',40,25,64,1,'°'],
   ['angle','战斗俯角',17,7,58,1,'°'],['azimuth','战斗偏角',0,-65,65,1,'°'],
   ['dolly','战斗距离',10.7,5,18,.1],['aim','战斗对焦高度',0.2,-.3,2.6,.02],
   ['track','追随幅度',0,0,2,.02],
@@ -28,6 +27,8 @@ export const groups={
   ['spread','手牌展开',1.25,.34,1.35,.01],['fan','每张夹角',5,0,23,1,'°'],
   ['handY','手牌升降',-0.16,-1.6,1.6,.02],['tilt','手牌后仰',8,-22,38,1,'°'],
   ['front','桌面手牌前移',4.34,2.7,6,.02],
+  ['foldMs','收放时间',155,60,450,5,'ms'],['edge','收起露边',5,0,10,1,'%'],
+  ['lift','悬停抬高',.26,0,.75,.01],['enlarge','悬停放大',114,100,150,1,'%'],
   ['slide','直线上盘',190,70,500,10,'ms']],
  '木桌与器物':[
   ['wood','木材',2,['胡桃木','红酸枝','烟熏橡木','蜜色松木']],['stain','木蜡油色','#c39169'],
@@ -87,13 +88,13 @@ export function axes(yaw,pitch){
  const h=yaw*rad,v=pitch*rad,c=Math.cos(h),s=Math.sin(h),u=Math.cos(v),w=Math.sin(v)
  return [[c,0,-s],[-s*w,u,-c*w],[s*u,w,c*u]]
 }
-export function camera(p,time,hand,orbit=[0,0,1]){
+export function camera(p,time,orbit=[0,0,1]){
  const {charge,hit}=timing(p),t=ease(time/p.move),rush=ease((time-charge)/p.rush)
  const j=time-hit,shake=j<0?0:p.punch*Math.exp(-6*j)*Math.sin(j*49)
- const angle=mix(mix(p.top,p.low,hand),p.angle,t)+orbit[1]
+ const angle=mix(p.top,p.angle,t)+orbit[1]
  const yaw=mix(p.yaw,p.azimuth,t)+p.arc*Math.sin(t*Math.PI)+orbit[0]+2*rush
  const basis=axes(yaw,Math.max(4,Math.min(89,angle)))
  const center=[shake-p.track*Math.sin(Math.PI*rush),mix(0,p.aim,t)+shake*.4,mix(p.center,0,t)]
- const d=(mix(mix(p.distance,p.near,hand),p.dolly,t)-p.track*rush)*orbit[2]
+ const d=(mix(p.distance,p.dolly,t)-p.track*rush)*orbit[2]
  return {basis,eye:add(center,basis[2],d),d,f:1/Math.tan(p.fov*rad*.5)}
 }

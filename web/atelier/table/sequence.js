@@ -1,9 +1,10 @@
 import {WHEEL_WIDTH,WHEEL_SIZE} from '../../src/shop/wheel.ts'
 import {slot,scale as boardScale,held,resting,twist,slidePose,nearest,tablePoint} from './board.js'
 import {mix,clamp,ease,rad,axes,camera,timing,add,mul} from './plan.js'
-import {flat,spin,tilt,vertexStream,white} from './geometry.js'
+import {flat,spin,vertexStream,white} from './geometry.js'
 import {tile,face,foes,heroes,paint,random} from './surfaces.js'
 import {rgb,renderer} from './light.js'
+import {fanPose} from './fan.js'
 import {desk,lamp} from './desk.js'
 
 const lerp=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t))
@@ -24,13 +25,13 @@ export function scene(canvas,atlas,art,wood){
  let cam,aspect,ink=''
  const poses=[]
  function dropInfo(p,s,pointer){
-  const lens=camera(p,0,0,s.orbit)
+  const lens=camera(p,0,s.orbit)
   const target=nearest(p,s.slots,tablePoint(lens,pointer))
   return {target,pose:held(p,lens,pointer)}
  }
  function render(p,s,clock,w,h){
-  const t=s.t,hand=ease(s.look),{deploy,charge,hit}=timing(p)
-  cam=camera(p,t,hand,s.orbit);aspect=w/h
+  const t=s.t,{deploy,charge,hit}=timing(p)
+  cam=camera(p,t,s.orbit);aspect=w/h
   const newInk=[s.money,s.locked,p.ink,p.paper,p.fiber].join('/')
   if(ink!==newInk){ink=newInk;paint(atlas,p,s.money,s.locked)}
   const normalizedTime=t>0?t:clock
@@ -42,8 +43,8 @@ export function scene(canvas,atlas,art,wood){
    colors:{source:[p.kx,p.ky,p.kz],key:mul(key,p.power),ambient:mul(rgb(p.sky),p.ambient),
     candle:lamp(p),flame:mul(flame,p.fire*flick)},
    bars:ease(t/p.curtain)*p.bars/100,
-   dof:p.dof*mix(.09,1,Math.max(onTable,hand)),
-   focus:mix(cam.d,p.fanDepth,hand)+p.focus
+   dof:p.dof*mix(.09,1,onTable),
+   focus:cam.d+p.focus
   }
   m.reset()
   desk(m,p,s,cam,t,normalizedTime)
@@ -57,12 +58,12 @@ export function scene(canvas,atlas,art,wood){
   }
   function card(k,center,axis,r,id,raised=false){
    const W=p.width*r,H=p.length*r,thick=p.thick*r
-   const highlighted=s.hover===id||s.chosen>=0&&id==='h'+s.chosen
+   const highlighted=id&&(s.hover===id||id==='h'+s.chosen)
    const front=add(center,axis[2],thick*.5+.003)
    if(highlighted)box(center,W+.055,H+.055,thick,axis,[1,.75,.26],8)
    box(center,W,H,thick,axis,[.52,.29,.104])
    panel(front,W,H,axis,mul(white,highlighted?1.16:1),raised?3:10,face(k))
-   if(id&&!t&&(!s.drag||raised))m.targets.push([id,front,W,H,axis])
+   if(id&&!t&&(raised||(!s.drag&&s.spinAt<0)))m.targets.push([id,front,W,H,axis])
    const foot=add(add(front,axis[1],-H*.227),axis[2],.009)
    const b=art.frames[k].bounds
    const scale=Math.min(.514*H/b.h,.77*W/b.w)*p.icon
@@ -154,21 +155,11 @@ export function scene(canvas,atlas,art,wood){
   team.forEach((a,i)=>fighter(a.k,i,false,a))
   if(t>deploy-.48)foes.forEach((k,i)=>fighter(k,i,true))
   poses.length=0
-  if(t<.8){
-   const cards=s.handCards
-   cards.forEach((k,i)=>{
-    const f=i-(cards.length-1)/2,active=s.chosen===i,hover=s.hover==='h'+i
-    const id='h'+i,r=p.size,fall=ease(t/.67)
-    const front=hand
-    const axis=tilt(spin(cam.basis,-p.fan*f*rad),p.tilt*rad)
-    const wide=p.width*r*p.spread
-    const x=f*wide*(1-.29*front)
-    const lift=(active?.53:hover?.27:0)-Math.abs(f)*.105-3.2*fall+p.handY
-    const overview=add([x,.85+lift,p.front],cam.basis[2],i*.115)
-    const zoom=active||hover&&!s.handCards[s.chosen]
-    const close=add(add(add(cam.eye,cam.basis[2],-p.fanDepth+i*.085+(zoom?.52:0)),cam.basis[0],x*(active?.83:1)),cam.basis[1],-.27+lift-(active?.21:0))
-    const center=lerp(overview,close,front)
-    const pose=s.drag&&active?held(p,cam,s.drag):{center,axis,size:r*(active?1.125:1)}
+  if(t<.68){
+   s.handCards.forEach((k,i)=>{
+    const id='h'+i
+    const pose=s.drag&&s.chosen===i?held(p,cam,s.drag):
+     fanPose(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,t,s.chosen===i)
     if(!pose)return
     poses[i]=pose
     card(k,pose.center,pose.axis,pose.size,id)

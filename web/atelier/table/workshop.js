@@ -1,8 +1,9 @@
 import '../style.css'
 import './workshop.css'
 import {nav} from '../nav.js'
-import {groups,initial,encode,parse,timing,clamp} from './plan.js'
+import {groups,initial,encode,parse,timing} from './plan.js'
 import {load,walnut,pages,price,heroes} from './surfaces.js'
+import {updateFan,updateTurn} from './fan.js'
 import {rotate} from './board.js'
 import {scene,initialShop} from './sequence.js'
 
@@ -12,26 +13,21 @@ document.querySelector('nav [aria-current]').scrollIntoView({block:'nearest',inl
 const key='rollbound.table.1',undo=[]
 let p={...initial}
 try{const data=localStorage.getItem(key);if(data)p=parse(data)}catch{$('saved').textContent='本机草稿不可读'}
-let view,clock=0,stamp=0,spinAt=-1,infoUntil=0,dirty=true
-const s={...initialShop(),orbit:[0,0,1],hand:false,look:0,hover:null,pressed:null,t:0,play:false,spin:0,bump:0}
+let view,clock=0,stamp=0,infoUntil=0,dirty=true
+const s={...initialShop(),orbit:[0,0,1],fold:0,raised:[],spinAt:-1,hover:null,pressed:null,t:0,play:false,spin:0,bump:0}
 let lastPaint=0
 function frame(now){
  const step=stamp?Math.min(.15,(now-stamp)*.001):0
  clock+=step;stamp=now
- const animating=s.play||s.look!==+s.hand||spinAt>=0||s.slides.size>0
+ const animating=updateFan(s,p,step)||s.play||s.spinAt>=0||s.slides.size>0
  if(s.play){
-  if(!s.look)s.t+=step*p.speed
+  s.t+=step*p.speed
   if(s.t>=timing(p).total){
    if($('loop').checked)s.t=0
    else{s.t=timing(p).total;s.play=false}
   }
  }
- if(s.look!==+s.hand)s.look=clamp(s.look+step*2.45*(s.hand?1:-1))
- if(spinAt>=0){
-  const u=clamp((clock-spinAt)/.58)
-  s.bump=.36*Math.sin(u*Math.PI);s.spin=ease(u)
-  if(u===1){s.spin=s.bump=0;spinAt=-1}
- }
+ updateTurn(s,clock)
  const box=canvas.getBoundingClientRect(),scale=Math.min(window.devicePixelRatio||1,p.limit/Math.max(box.width,box.height))/p.pixel
  const w=Math.max(1,Math.round(box.width*scale)),h=Math.max(1,Math.round(box.height*scale))
  if(dirty||animating||(!s.t&&now-lastPaint>41)||canvas.width!==w||canvas.height!==h){
@@ -46,20 +42,21 @@ function update(){
  $('time').value=s.t
  $('readout').textContent=s.t.toFixed(2)+' / '+ts.total.toFixed(2)+' s'
  $('play').textContent=s.play?'Ⅱ 暂停':s.t&&s.t<ts.total?'▶ 继续':'▶ 开战'
- const id=s.hand?'hand':!s.t?'shop':s.t<ts.charge?'stand':'battle'
+ const id=!s.t?'shop':s.t<ts.charge?'stand':'battle'
  for(const btn of $('shots').children)btn.classList.toggle('active',id===btn.id)
- $('cue').textContent=s.hand?'看牌':!s.t?'整备':s.t<ts.deploy?'起身':s.t<ts.charge?'列阵':s.t<ts.hit?'冲锋':'交战'
- if(clock>infoUntil)$('status').textContent=s.t?'拖动时间轴查看起身和对攻，点「回桌」重新整备。':s.hand?'点牌选中，再点同一张牌回桌，或直接拖到轮盘。':'拖牌到轮盘松手，滑入最近空位。也可以点牌选中后点轮盘。'
+ $('cue').textContent=s.spinAt>=0?'转动':s.chosen>=0?'放牌':!s.t?'整备':s.t<ts.deploy?'起身':s.t<ts.charge?'列阵':s.t<ts.hit?'冲锋':'交战'
+ if(clock>infoUntil)$('status').textContent=s.t?'拖动时间轴查看起身和对攻，点「回桌」重新整备。':
+  s.drag?'在轮盘上松手，放入最近空位。':s.chosen>=0?'选中后点轮盘放牌，点空白处取消。':'点牌后点轮盘，或直接拖牌。放牌和转动时手牌自动收起。'
 }
 function seek(t,play=false){
- s.t=Math.min(timing(p).total,t);s.play=play;s.hand=false
- if(!play||s.t>0)s.look=0
- s.chosen=-1;s.hover=null;s.drag=null;s.target=-1;s.slides.clear();dirty=true;spinAt=-1;s.spin=s.bump=0
+ s.t=Math.min(timing(p).total,t);s.play=play
+ if(s.spinAt===0)s.slots=rotate(s.slots)
+ s.fold=0;s.raised=[];s.spinAt=-1;s.spin=s.bump=0
+ s.chosen=-1;s.hover=null;s.drag=null;s.target=-1;s.slides.clear();dirty=true;infoUntil=0
 }
 $('shop').onclick=$('home').onclick=()=>seek(0)
 $('battle').onclick=()=>seek(timing(p).hit+.39)
 $('stand').onclick=()=>seek(p.delay+p.rise*.68+p.stagger*1.5)
-$('hand').onclick=()=>{seek(0);s.hand=true}
 $('time').oninput=e=>seek(+e.target.value)
 $('play').onclick=()=>seek(s.t>=timing(p).total?0:s.t,!s.play)
 function cues(){
@@ -73,12 +70,12 @@ async function start(){
  const art=await load()
  view=scene(canvas,pages(),art,walnut())
  const shot=location.hash.slice(1)
- if(['hand','stand','battle','play'].includes(shot))$(shot).click()
+ if(['stand','battle','play'].includes(shot))$(shot).click()
  $('loading').hidden=true
  requestAnimationFrame(frame)
 }
-function message(text){
- $('status').textContent=text;infoUntil=clock+2.8
+function message(text,duration=1.4){
+ $('status').textContent=text;infoUntil=clock+duration
 }
 function record(){
  const data=encode(p)
@@ -169,7 +166,10 @@ $('expand').onclick=()=>{$('player').classList.add('big');dirty=true}
 $('leave').onclick=()=>{$('player').classList.remove('big');dirty=true}
 window.addEventListener('keydown',e=>{
  if($('transfer').open)return
- if(e.key==='Escape')$('leave').click()
+ if(e.key==='Escape'){
+  if(s.chosen>=0){s.chosen=s.target=-1;s.drag=null;drag=null;infoUntil=0;dirty=true}
+  else $('leave').click()
+ }
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();$('play').click()}
 })
 function rememberView(){
@@ -185,19 +185,19 @@ function buy(i,pointer,dragged){
  if(!kind||s.play||s.t)return
  const {target,pose}=view.dropInfo(p,s,pointer)
  if(target<0){
+  s.chosen=-1;infoUntil=0
   if(!s.slots.includes(null))message('轮盘已满，未购买')
-  if(dragged)s.chosen=-1
   return
  }
- if(s.money<price(kind)){message('金币不足');return}
+ if(s.money<price(kind)){s.chosen=-1;message('金币不足');return}
  // Reserve immediately, so the next card cannot pick the same destination.
  const from=dragged?pose:view.handPose(i)
  s.money-=price(kind);s.slots[target]=kind;s.handCards.splice(i,1)
  if(from)s.slides.set(target,{pose:from,start:clock})
- s.chosen=-1;s.hand=false;message('棋子已放到桌上')
+ s.chosen=-1;message('棋子已放到桌上')
 }
 function activate(id,pointer){
- if(s.t||s.play)return
+ if(s.t||s.play||s.spinAt>=0)return
  if(id?.[0]==='b'){
   if(id==='b3'){seek(0,true);return}
   if(id==='b2'){s.locked=!s.locked;message(s.locked?'已冻结当前手牌':'已解除冻结');return}
@@ -206,20 +206,15 @@ function activate(id,pointer){
   s.money--;s.chosen=-1
   if(id==='b0'){
    s.slides.clear()
-   s.slots=rotate(s.slots)
-   spinAt=clock;message('演示轮盘转动')
+   s.spinAt=0;message('手牌收起，轮盘转动',p.foldMs/1000+.58)
   }else{
    s.cycles++;s.handCards=Array.from({length:4},(_,i)=>heroes[(5+4*s.cycles+i)%heroes.length])
    message('已刷新手牌')
   }
  }else if(id?.[0]==='h'){
   const index=+id[1]
-  if(s.hand&&s.chosen===index){s.hand=false;message('点轮盘，牌会滑入最近空位');return}
-  s.hand=true;s.chosen=index;s.hover=null
-  message('再点这张牌回到桌面，也可以直接拖放')
- }else if(s.hand){
-  s.hand=false
-  if(s.chosen>=0)message('点击轮盘放下手牌')
+  s.chosen=s.chosen===index?-1:index
+  s.hover=null;infoUntil=0
  }else if(s.chosen>=0)buy(s.chosen,pointer,false)
  else s.chosen=-1
 }
@@ -241,11 +236,11 @@ function zoom(size){s.orbit[2]=Math.round(100*Math.min(1.65,Math.max(.62,size)))
 let zoomEnd
 canvas.onwheel=e=>{e.preventDefault();zoom(s.orbit[2]*Math.exp(e.deltaY*.001));clearTimeout(zoomEnd);zoomEnd=setTimeout(rememberView,180)}
 canvas.onpointerdown=e=>{
- if(!view||e.button!==0)return
+ if(!view||e.button!==0||s.spinAt>=0)return
  canvas.setPointerCapture(e.pointerId)
  const x=e.clientX,y=e.clientY
  pointers.set(e.pointerId,{x,y})
- if(pointers.size>1){s.target=-1;drag=null;s.drag=s.pressed=null;pinch=gap();return}
+ if(pointers.size>1){s.target=s.chosen=-1;drag=null;s.drag=s.pressed=null;pinch=gap();return}
  const id=hit(x,y)
  drag={x,y,id,orbit:[...s.orbit]};s.pressed=id;dirty=true
 }
@@ -258,14 +253,14 @@ canvas.onpointermove=e=>{
   if(Math.hypot(dx,dy)>6)drag.moved=true
   if(!drag.moved)return
   if(drag.id?.[0]==='h'){
-   s.hand=false;s.look=0;s.chosen=+drag.id[1]
-   s.drag=pointer(x,y)
+   s.chosen=+drag.id[1];infoUntil=0
+   s.drag=pointer(x,y);dirty=true
   }else{
    s.orbit[0]=Math.round(((drag.orbit[0]-dx*.27)%360+540)%360-180)
    s.orbit[1]=Math.round(Math.max(-65,Math.min(75,drag.orbit[1]+dy*.21)));dirty=true
   }
  }
- s.target=s.chosen>=0&&!s.hand&&view?view.dropInfo(p,s,pointer(x,y)).target:-1
+ s.target=s.chosen>=0&&view?view.dropInfo(p,s,pointer(x,y)).target:-1
  s.hover=hit(x,y)
  canvas.style.cursor=s.hover?'pointer':drag?'grabbing':'grab'
 }
@@ -276,6 +271,7 @@ function release(e){
   if(!drag.moved)activate(drag.id,pos)
   else if(s.drag)buy(s.chosen,pos,true)
  }
+ if(e.type==='pointercancel')s.chosen=-1
  if(!pointers.size)rememberView()
  s.target=-1;drag=null;s.pressed=s.drag=s.hover=null;dirty=true
 }

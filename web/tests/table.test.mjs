@@ -20,7 +20,7 @@ test('last row finishes standing and the camera settles before the charge',()=>{
   assert.ok(seq.deploy>seq.up&&seq.charge>p.move)
   assert.ok(seq.charge>seq.deploy&&seq.hit>seq.charge&&seq.total>seq.hit)
   for(const time of [0,seq.up,seq.deploy,seq.charge,seq.hit,seq.total]){
-   const {basis,eye}=camera(p,time,0)
+   const {basis,eye}=camera(p,time)
    assert.ok(eye[1]>0)
    for(let i=0;i<3;i++)for(let j=0;j<3;j++)assert.ok(Math.abs(dot(basis[i],basis[j])-Number(i===j))<1e-6)
   }
@@ -28,7 +28,7 @@ test('last row finishes standing and the camera settles before the charge',()=>{
 })
 test('ray picks the closest physical surface in front of a perspective lens',()=>{
  const stream=vertexStream()
- const cam=camera(initial,0,0)
+ const cam=camera(initial,0)
  const pos=add(cam.eye,cam.basis[2],-cam.d)
  stream.targets.push(['hand',add(cam.eye,cam.basis[2],-4),1,2,cam.basis],['card',pos,1,2,flat],['hidden',add(cam.eye,cam.basis[2],3),4,5,axes(0,0)])
  assert.equal(stream.pick(0,0,cam,1.9),'hand')
@@ -39,7 +39,7 @@ test('ray picks the closest physical surface in front of a perspective lens',()=
 test('a rotated and zoomed preview can be saved and recreated',()=>{
  const p={...initial,orbitYaw:-35,orbitPitch:12,orbitZoom:.83}
  const q=parse(encode(p))
- const view=a=>camera(a,2.2,0,[a.orbitYaw,a.orbitPitch,a.orbitZoom])
+ const view=a=>camera(a,2.2,[a.orbitYaw,a.orbitPitch,a.orbitZoom])
  assert.deepEqual(view(p),view(q))
 })
 
@@ -51,7 +51,7 @@ test('camera and wheel agree on all sixteen positions, including the corners',()
  const empty=Array(WHEEL_SIZE).fill(null)
  assert.equal(WHEEL_SIZE,16)
  for(const orbit of [[p.orbitYaw,p.orbitPitch,p.orbitZoom],[28,-20,1.2],[-55,14,.7]]){
-  const cam=camera(p,0,0,orbit)
+  const cam=camera(p,0,orbit)
   for(let i=0;i<WHEEL_SIZE;i++){
    const rel=add(slot(p,i),cam.eye,-1)
    const xy=cam.basis.slice(0,2).map(axis=>-dot(rel,axis)*cam.f/dot(rel,cam.basis[2]))
@@ -78,7 +78,7 @@ test('an occupied drop chooses the closest available slot and never replaces an 
  assert.deepEqual(rotate(rotate(rotate(rotate(cards)))),cards)
 })
 test('the entire placement follows one line, slows down and ends on the tabletop',()=>{
- const cam=camera(initial,0,0),end=resting(initial,15)
+ const cam=camera(initial,0),end=resting(initial,15)
  const start=held(initial,cam,[-.2,.3])
  let prev=-1
  for(let i=0;i<=20;i++){
@@ -89,4 +89,81 @@ test('the entire placement follows one line, slows down and ends on the tabletop
   prev=t
  }
  assert.equal(prev,1)
+})
+
+import {fanPose,updateFan} from '../atelier/table/fan.js'
+
+test('hand overlays row four at rest and clears every cell during a drag or spin',()=>{
+ const p=initial,cam=camera(p,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+ const screenY=point=>{
+  const ray=add(point,cam.eye,-1)
+  return .5+.5*cam.f*dot(ray,cam.basis[1])/dot(ray,cam.basis[2])
+ }
+ const nearRow=slot(p,13)
+ const bottom=screenY(add(nearRow,[0,0,1],.75*p.length/2))
+ const s={chosen:-1,spinAt:-1,fold:0,handCards:[0,1,2,3],raised:[],slides:new Map()}
+ const topEdge=i=>{
+  const pose=fanPose(p,cam,1.91,4,i,s.fold,0,0,s.chosen===i)
+  return screenY(add(pose.center,pose.axis[1],p.length*pose.size/2))
+ }
+ for(const reason of ['chosen','spinAt']){
+  s[reason]=0
+  assert.ok(topEdge(1)<screenY(nearRow))
+  updateFan(s,p,p.foldMs/2000)
+  assert.equal(s.fold,.5)
+  updateFan(s,p,p.foldMs/2000)
+  assert.equal(s.fold,1)
+  for(let i=0;i<4;i++)assert.ok(topEdge(i)>bottom&&topEdge(i)<1)
+  s[reason]=-1
+  updateFan(s,p,p.foldMs/1000)
+  assert.equal(s.fold,0)
+ }
+})
+test('raising one hand card does not shift the other cards or change the shop lens',()=>{
+ const p=initial,cam=camera(p,0),before=structuredClone(cam)
+ const pose=i=>fanPose(p,cam,1.91,4,i,0,0,0)
+ const next=pose(1),original=pose(2)
+ const raised=fanPose(p,cam,1.91,4,2,0,1,0)
+ assert.ok(raised.size>original.size)
+ assert.ok(dot(add(raised.center,original.center,-1),cam.basis[1])>0)
+ assert.deepEqual(pose(1),next)
+ assert.deepEqual(cam,before)
+})
+test('slider reversals are continuous and the fan stays down until the last slide ends',()=>{
+ const s={chosen:2,spinAt:-1,fold:0,handCards:[0,1,2],raised:[],slides:new Map()}
+ const dt=initial.foldMs/4000
+ updateFan(s,initial,dt)
+ s.chosen=-1
+ s.slides.set(7,{});s.slides.set(8,{})
+ updateFan(s,initial,dt)
+ assert.equal(s.fold,.5)
+ s.slides.delete(7)
+ updateFan(s,initial,dt)
+ assert.equal(s.fold,.75)
+ s.slides.clear()
+ updateFan(s,initial,dt)
+ assert.equal(s.fold,.5)
+})
+
+import {updateTurn} from '../atelier/table/fan.js'
+
+test('the workshop waits for a clear wheel, turns once and then restores the cards',()=>{
+ const slots=Array.from({length:WHEEL_SIZE},(_,i)=>i)
+ const s={slots,fold:0,spinAt:0,chosen:-1,handCards:[1,2,3,4],raised:[],slides:new Map()}
+ let clock=3
+ const tick=dt=>{clock+=dt;updateFan(s,initial,dt);updateTurn(s,clock)}
+ tick(.08)
+ assert.deepEqual(s.slots,slots)
+ tick(.08)
+ assert.equal(s.fold,1)
+ assert.deepEqual(s.slots,rotate(slots))
+ tick(.29)
+ assert.ok(Math.abs(s.spin-.5)<1e-5)
+ assert.equal(s.fold,1)
+ tick(.3)
+ assert.equal(s.spinAt,-1)
+ assert.equal(s.spin,0)
+ tick(.16)
+ assert.equal(s.fold,0)
+ assert.deepEqual(s.slots,rotate(slots))
 })

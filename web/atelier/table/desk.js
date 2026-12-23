@@ -116,7 +116,7 @@ export function desk(m,p,s,cam,time,clock){
   box([x,.092+height,z],w,h,.038,flat,gold,2)
   const top=[x,.115+height,z]
   panel(top,w-.068,h-.063,flat,mul(white,selected?1.72:1.35-away*.88),3,tile(24+i))
-  if(i<4&&!time&&!s.hand)m.targets.push(['b'+i,top,w,h,flat])
+  if(i<4&&!time)m.targets.push(['b'+i,top,w,h,flat])
  }
  for(let i=0;i<4;i++)button(i,p.buttonX,(i-1.5)*1.41,leather,p.buttons)
  button(4,-4.52,.02+2.31,leather,.87*p.buttons)
