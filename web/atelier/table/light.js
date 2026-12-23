@@ -1,0 +1,232 @@
+// World space geometry, a directional shadow pass, then depth-aware lens effects.
+// Packed into one stream so each pass only needs one draw call for solid objects.
+const vertex=`#version 300 es
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 uv;
+layout(location=3) in vec3 tint;
+layout(location=4) in vec2 mat;
+uniform mat3 basis,sun;
+uniform vec3 eye;
+uniform vec2 proj;
+uniform bool casting;
+out vec3 P,N,C,L;
+out vec2 tex;
+flat out vec2 type;
+void main(){
+ P=pos;N=normal;C=tint;tex=uv;type=mat;
+ L=(pos*sun)/vec3(11.,11.,-22.);
+ vec3 q=(pos-eye)*basis;
+ gl_Position=casting?vec4(L,1.):vec4(q.xy*proj,-q.z*1.004008-.240481,-q.z);
+}`
+const fragment=`#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+in vec3 P,N,C,L;
+in vec2 tex;
+flat in vec2 type;
+out vec4 outColor;
+uniform sampler2D paper,grain,sprites;
+uniform sampler2DShadow shade;
+uniform bool casting;
+uniform vec3 eye,source,key,ambient,candle,flame;
+uniform float fill,battle,metal,rough,frequency,relief,contrast,shadow,rim,chroma;
+vec3 torch(vec3 D,vec3 n,vec3 v,float gloss){
+ vec3 l=normalize(D);
+ float s=pow(max(dot(n,normalize(v+l)),0.),24.);
+ return flame*(.1+max(dot(n,l),0.)+s*gloss*2.)/(.72+dot(D,D)*.42);
+}
+void main(){
+ int id=int(type.x+.5);
+ vec4 texel=vec4(1.);
+ if(id==3||id==5||id==10)texel=texture(paper,tex,-.91);
+ if(id==4||id==9)texel=texture(sprites,tex);
+ if(texel.a<.45)discard;
+ if(casting){if(id==5||id==7)discard;outColor=vec4(1.);return;}
+ if(id==6||id==7){
+   float r=length(tex*2.-1.);
+   float a=id==7?max(0.,1.-r*r):max(0.,1.-r);
+   outColor=vec4(C,type.y*a*a);return;
+ }
+ if(id==8){outColor=vec4(C,1.);return;}
+ vec3 n=normalize(N),v=normalize(eye-P),albedo=texel.rgb*C;
+ float gloss=id==2?.2+metal*1.5:.065;
+ float exponent=32.;
+ if(id==1){
+  vec2 coord=(P.xz+vec2(P.y*.08,P.y*.44))*vec2(.093,.295)*frequency;
+  vec3 w=texture(grain,coord).rgb;
+  albedo*=clamp(.72+(w.r-.5)*contrast*1.65,.16,1.26);
+  n=normalize(n+vec3(w.g-.5,0.,w.b-.5)*relief);
+  gloss=.058+.33*(1.-rough);
+  exponent=8.+pow(1.-rough,2.)*156.;
+ }
+ vec3 l=normalize(source);
+ vec3 uv=L*.5+.5;
+ uv.z-=.00068+.0014*(1.-abs(dot(n,l)));
+ float vis=1.;
+ if(max(abs(L.x),abs(L.y))<.995){
+   vec2 s=vec2(.00063,.00063);
+   vis=.25*(texture(shade,uv+vec3(s,0))+texture(shade,uv+vec3(-s,0))
+    +texture(shade,uv+vec3(s.x,-s.y,0))+texture(shade,uv+vec3(-s.x,s.y,0)));
+ }
+ float d=length(P.xz-source.xz*.15);
+ float att=(1.-shadow*(1.-vis))/(1.+d*d*.032);
+ float shine=pow(max(0.,dot(normalize(l+v),n)),exponent)*gloss;
+ vec3 lights=ambient*(.68+.32*max(n.y,0.))+key*att*max(0.,dot(l,n));
+ lights+=torch(candle-P,n,v,gloss)+torch(vec3(5.,2.,-4.6)-P,n,v,gloss)*.78;
+ vec3 spec=key*att*shine;
+ if(id==2){
+  float edge=pow(1.-abs(dot(n,v)),3.);
+  lights+=vec3(.55,.43,.32)*metal*(edge+.7*pow(max(0.,n.y),8.));
+  spec*=C;
+ }
+ if(id==4||id==9){
+  vec3 mono=vec3(.99,.71,.4)*dot(albedo,vec3(.28,.57,.15));
+  albedo=mix(mono,albedo,chroma);
+  lights=mix(lights,max(lights,vec3(.99,.86,.78)),id==4?.86:.52);
+  if(id==4){
+   float a=texture(sprites,tex+vec2(-1.,-1.)/2048.).a;
+   spec+=vec3(1.,.72,.27)*(1.-a)*rim;
+  }
+ }
+ if(id==9)lights=max(lights,vec3(.99,.84,.65));
+ float pool=.53+.47*(1.-smoothstep(1.2,7.8,length(P.xz)));
+ vec3 rgb=(albedo*lights+spec)*(id==4?1.:pool);
+ if(id==5)rgb+=albedo*.24;
+ if(id==9||id==10){
+   float lit=id==10?1.:smoothstep(.16,.43,P.y);
+   rgb=mix(rgb,albedo*(ambient*.48+key*.71+vec3(.14,.11,.1))*fill,lit);
+ }
+ if(id==1||id==2||id==3)rgb*=1.-battle*.43*smoothstep(3.,5.,abs(P.x));
+ if(id==1)rgb+=albedo*battle*vec3(.41,.31,.19)*max(0.,1.-.071*dot(P.xz,P.xz));
+ if(id==4)rgb+=vec3(.78,.58,.22)*type.y;
+ // Soft shoulder for highlights on pale paper and brass.
+ outColor=vec4(min(rgb,vec3(.76))+.24*(1.-exp(-max(rgb-.76,vec3(0.))*4.)),1.);
+}`
+const screen=`#version 300 es
+out vec2 uv;
+void main(){
+ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`
+const lens=`#version 300 es
+precision highp float;
+in vec2 uv;
+out vec4 color;
+uniform sampler2D frame,z;
+uniform float focus,dof,glow,vignette,exposure,bars;
+void main(){
+ if(min(uv.y,1.-uv.y)<bars){color=vec4(.007,.006,.009,1.);return;}
+ float depth=.1202405/(1.002004-texture(z,uv).r);
+ float blur=smoothstep(.11,.68,abs(focus-depth)/max(depth,1.))*dof;
+ vec2 px=vec2(1./float(textureSize(frame,0).x),1./float(textureSize(frame,0).y));
+ vec2 size=px/px.y;
+ vec3 source=texture(frame,uv).rgb;
+ vec3 c=source,bloom=vec3(0.);
+ vec2 rot=vec2(.86,.51);
+ for(int i=0;i<12;i++){
+  vec2 delta=rot*size*sqrt(float(i)+.5);
+  if(blur>.012)c+=texture(frame,uv+delta*blur*.0047).rgb;
+  bloom+=max(texture(frame,uv+delta*.006).rgb-.71,vec3(0.));
+  rot=mat2(-.737,.676,-.676,-.737)*rot;
+ }
+ if(blur>.012)c/=13.;
+ c=(c+glow*bloom*.18)*exposure;
+ vec2 edge=(uv-.5)*vec2(1.6,1.36);
+ c*=max(.05,1.-vignette*smoothstep(.08,1.17,dot(edge,edge)));
+ c+=vec3(.013,.006,.01);
+ color=vec4(c,1.);
+}`
+export const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+export function renderer(canvas,atlas,roster,wood){
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})
+ if(!gl)throw Error('立体桌面需要 WebGL 2。请开启浏览器硬件加速，或换用支持 WebGL 2 的浏览器。')
+ function program(v,f){
+  const id=gl.createProgram()
+  for(const [src,kind] of [[v,gl.VERTEX_SHADER],[f,gl.FRAGMENT_SHADER]]){
+   const sh=gl.createShader(kind)
+   gl.shaderSource(sh,src);gl.compileShader(sh)
+   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+   gl.attachShader(id,sh);gl.deleteShader(sh)
+  }
+  gl.linkProgram(id)
+  if(!gl.getProgramParameter(id,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(id))
+  const uniforms={}
+  for(let i=0;i<gl.getProgramParameter(id,gl.ACTIVE_UNIFORMS);i++){
+   const {name}=gl.getActiveUniform(id,i)
+   uniforms[name]=gl.getUniformLocation(id,name)
+  }
+  return {use:()=>gl.useProgram(id),u:uniforms}
+ }
+ const world=program(vertex,fragment),post=program(screen,lens)
+ const tex=(unit,linear=false,repeat=false)=>{
+  const t=gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)
+  for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,linear?gl.LINEAR:gl.NEAREST)
+  for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE)
+ }
+ const upload=(unit,img,mips=false)=>{
+  gl.activeTexture(gl.TEXTURE0+unit)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+  if(mips){
+   gl.generateMipmap(gl.TEXTURE_2D)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  }
+ }
+ tex(0,true);tex(1);upload(1,roster);tex(2,true,true);upload(2,wood,true)
+ const depth=(w,h)=>gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
+ const attach=slot=>gl.framebufferTexture2D(gl.FRAMEBUFFER,slot,gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),0)
+ const shadow=gl.createFramebuffer(),view=gl.createFramebuffer()
+ gl.bindFramebuffer(gl.FRAMEBUFFER,shadow)
+ const res=matchMedia('(pointer: coarse)').matches?768:1024
+ tex(3,true);const map=gl.getParameter(gl.TEXTURE_BINDING_2D);depth(res,res);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+ attach(gl.DEPTH_ATTACHMENT);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+ gl.bindFramebuffer(gl.FRAMEBUFFER,view)
+ tex(4,true);attach(gl.COLOR_ATTACHMENT0)
+ tex(5);attach(gl.DEPTH_ATTACHMENT)
+ const buf=gl.createBuffer()
+ gl.bindBuffer(gl.ARRAY_BUFFER,buf)
+ for(const [i,n,off] of [[0,3,0],[1,3,3],[2,2,6],[3,3,8],[4,2,11]]){
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,52,off*4)
+ }
+ world.use()
+ const u=world.u
+ for(const [i,k] of ['paper','sprites','grain','shade'].entries())gl.uniform1i(u[k],i)
+ post.use();gl.uniform1i(post.u.frame,4);gl.uniform1i(post.u.z,5)
+ let width=0,height=0
+ return (mesh,cam,light,p,w,h)=>{
+  if(w!==width||h!==height){
+   width=canvas.width=w;height=canvas.height=h
+   gl.activeTexture(gl.TEXTURE4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+   gl.activeTexture(gl.TEXTURE5);depth(w,h)
+  }
+  if(atlas.dirty){upload(0,atlas,true);atlas.dirty=false}
+  gl.bufferData(gl.ARRAY_BUFFER,mesh.data.subarray(0,mesh.count),gl.DYNAMIC_DRAW)
+  world.use()
+  gl.uniformMatrix3fv(u.basis,false,cam.basis.flat())
+  gl.uniformMatrix3fv(u.sun,false,light.axes.flat())
+  gl.uniform2f(u.proj,cam.f*h/w,cam.f)
+  for(const [key,value] of Object.entries({eye:cam.eye,...light.colors}))gl.uniform3fv(u[key],value)
+  for(const [key,v] of Object.entries({fill:p.fill,battle:light.battle,frequency:p.freq,contrast:p.grain,relief:p.relief,metal:p.metal,rough:p.rough,shadow:p.shadow,rim:p.rim,chroma:p.saturation}))gl.uniform1f(u[key],v)
+  gl.enable(gl.DEPTH_TEST)
+  // Do not sample the depth texture while it is attached to the shadow FBO.
+  gl.activeTexture(gl.TEXTURE3)
+  gl.bindTexture(gl.TEXTURE_2D,null)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,shadow);gl.viewport(0,0,res,res)
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(u.casting,1)
+  gl.drawArrays(gl.TRIANGLES,0,mesh.opaque/13)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,view);gl.bindTexture(gl.TEXTURE_2D,map)
+  gl.viewport(0,0,w,h);gl.clearColor(.026,.017,.027,1)
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1i(u.casting,0)
+  gl.drawArrays(gl.TRIANGLES,0,mesh.opaque/13)
+  gl.enable(gl.BLEND);gl.depthMask(false)
+  for(const [start,end,mode] of [[mesh.opaque,mesh.shaded,gl.ONE_MINUS_SRC_ALPHA],[mesh.shaded,mesh.count,gl.ONE]]){
+   gl.blendFunc(gl.SRC_ALPHA,mode);gl.drawArrays(gl.TRIANGLES,start/13,(end-start)/13)
+  }
+  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+  post.use()
+  for(const k of ['dof','glow','vignette','exposure','bars','focus'])gl.uniform1f(post.u[k],light[k]??p[k])
+  gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+}

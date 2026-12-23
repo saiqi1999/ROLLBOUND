@@ -1,0 +1,97 @@
+// Metres are arbitrary. Angles are stored in degrees, times in seconds.
+export const groups={
+ '机位与构图':[
+  ['top','俯视角',66,32,89,1,'°'],['distance','俯视距离',11.8,7,20,.1],
+  ['yaw','桌面偏角',0,-45,45,1,'°'],['center','桌面取景前移',.77,-3,4,.05],
+  ['fov','垂直视野',40,25,64,1,'°'],['low','看牌俯角',21,8,65,1,'°'],
+  ['near','看牌距离',10,6,16,.1],['fanDepth','手牌离镜头',5.4,2.6,8,.05],
+  ['angle','战斗俯角',27,7,58,1,'°'],['azimuth','战斗偏角',-9,-65,65,1,'°'],
+  ['dolly','战斗距离',9.9,5,18,.1],['aim','战斗对焦高度',.62,-.3,2.6,.02],
+  ['track','追随幅度',.46,0,2,.02],
+  ['orbitYaw','整体环绕',0,-180,180,1,'°'],['orbitPitch','俯仰偏移',0,-65,75,1,'°'],
+  ['orbitZoom','距离倍率',1,.62,1.65,.01,'×']],
+ '转场与交战':[
+  ['bars','上下黑边',10,0,22,1,'%'],['curtain','收幅时间',.9,.1,3,.05,'s'],
+  ['move','运镜时间',3.65,1,8,.05,'s'],['arc','运镜绕行',12,-45,45,1,'°'],
+  ['delay','起身前等待',.5,0,3,.05,'s'],['rise','起身用时',1.95,.35,5,.05,'s'],
+  ['stagger','逐排间隔',.19,0,.65,.01,'s'],['height','棋子高度',1.15,.6,2.7,.02],
+  ['split','两阵距离',4.3,2.8,7.8,.1],['gap','队列间距',1.54,.7,2,.05],
+  ['rush','冲锋时间',1.28,.4,3,.02,'s'],['punch','击中震感',.065,0,.24,.005],
+  ['sparks','火花强度',.72,0,2,.02],['trace','牌面残影',.18,0,1,.01],['speed','播放速度',1,.2,2,.05,'×']],
+ '卡牌与手牌':[
+  ['width','牌宽',1.59,.94,2.3,.01],['length','牌长',2.02,1.25,2.95,.01],
+  ['thick','牌厚',.046,.012,.2,.002],['padding','牌间距',.21,.04,.8,.01],
+  ['paper','纸张底色','#eeb670'],['ink','印墨颜色','#351918'],
+  ['fill','手牌补光',1.05,.3,1.8,.01],['fiber','纸纹深度',.51,0,1,.01],['saturation','棋子原色',.77,0,1,.01],
+  ['icon','画像大小',1,.6,1.4,.01],['size','手牌大小',1.04,.65,1.7,.01],
+  ['spread','手牌展开',.86,.34,1.35,.01],['fan','每张夹角',7,0,23,1,'°'],
+  ['handY','手牌升降',0,-1.6,1.6,.02],['tilt','手牌后仰',5,-22,38,1,'°'],
+  ['front','桌面手牌前移',4.5,2.7,6,.02]],
+ '木桌与器物':[
+  ['wood','木材',0,['胡桃木','红酸枝','烟熏橡木','蜜色松木']],['stain','木蜡油色','#c39169'],
+  ['grain','纹理深度',1.04,0,1.6,.01],['freq','木纹密度',1,.35,3,.05],
+  ['relief','凹凸强度',.52,0,1.6,.02],['rough','表面粗糙',.58,.05,1,.01],
+  ['boards','木板宽度',1.65,.65,3.6,.05],['tableW','桌宽',19,14,28,.5],
+  ['tableD','桌深',14,11,21,.5],['slab','桌板厚度',.68,.16,1.6,.02],
+  ['gold','铜饰颜色','#d99b45'],['metal','铜饰反光',.52,0,1,.01],
+  ['buttons','按键尺寸',1,.65,1.4,.01],['buttonX','按键距离',4.6,3.2,7,.05],
+  ['buttonY','按键高度',.22,.08,.7,.01],['props','摆件大小',1,.45,1.5,.01]],
+ '烛火与打光':[
+  ['power','主光强度',1.06,0,3,.02],['key','主光颜色','#ffdb9e'],
+  ['kx','主光左右',-2.5,-10,10,.1],['ky','主光高度',7.6,2,14,.1],
+  ['kz','主光前后',1.35,-10,10,.1],['sky','环境颜色','#98b6d3'],
+  ['ambient','环境亮度',.32,.04,1.3,.01],['fire','烛火强度',1.65,0,4,.05],
+  ['flame','烛火颜色','#ff9d43'],['candleX','主烛距离',4.47,2.8,7.4,.05],
+  ['candleZ','主烛前后',-1.85,-5,3,.05],['candleH','主烛高度',2.08,.6,3,.02],
+  ['flicker','摇曳幅度',.11,0,.7,.01],['shadow','阴影浓度',.78,0,1,.01],
+  ['rim','棋子轮廓光',.68,0,1.8,.02]],
+ '景深与画质':[
+  ['dof','景深强度',.74,0,2.5,.02],['focus','焦点偏移',0,-6,6,.05],
+  ['glow','光晕强度',.46,0,2,.02],['vignette','暗角',.88,0,1.2,.02],
+  ['exposure','曝光',1.04,.35,2,.02],['motes','金尘密度',.66,0,1,.01],
+  ['pixel','像素颗粒',1,1,4,.25],['limit','渲染长边',1536,640,2560,64,'px']]
+}
+export const fields=Object.values(groups).flat()
+export const initial=Object.fromEntries(fields.map(([k,,v])=>[k,v]))
+export const encode=p=>JSON.stringify({version:'RB3D-1',table:p})
+export function parse(text){
+ const obj=JSON.parse(text)
+ if(obj?.version!=='RB3D-1'||!obj.table)throw Error('请导入 RB3D-1 方案')
+ const plan={...initial}
+ for(const [k,label,v,a,b] of fields){
+  const x=obj.table[k]
+  if(x===undefined)continue
+  const ok=typeof v==='string'?/^#[a-f0-9]{6}$/i.test(x)&&typeof x==='string':
+   Array.isArray(a)?Number.isInteger(x)&&x>=0&&x<a.length:Number.isFinite(x)&&x>=a&&x<=b
+  if(!ok)throw Error(label+' 超出范围')
+  plan[k]=x
+ }
+ return plan
+}
+export const clamp=x=>Math.max(0,Math.min(1,x))
+export const mix=(a,b,t)=>a+(b-a)*t
+export function ease(x){x=clamp(x);return x*x*(3-2*x)}
+export function timing(p){
+ const up=p.delay+p.rise+p.stagger*2
+ const deploy=Math.max(up+.1,p.move-.55,p.curtain)
+ const charge=deploy+1.38,hit=charge+p.rush
+ return {up,deploy,charge,hit,total:hit+4.65}
+}
+export const rad=Math.PI/180
+export const add=(a,b,t=1)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t]
+export const mul=(a,t)=>[a[0]*t,a[1]*t,a[2]*t]
+export const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+export function axes(yaw,pitch){
+ const h=yaw*rad,v=pitch*rad,c=Math.cos(h),s=Math.sin(h),u=Math.cos(v),w=Math.sin(v)
+ return [[c,0,-s],[-s*w,u,-c*w],[s*u,w,c*u]]
+}
+export function camera(p,time,hand,orbit=[0,0,1]){
+ const {charge,hit}=timing(p),t=ease(time/p.move),rush=ease((time-charge)/p.rush)
+ const j=time-hit,shake=j<0?0:p.punch*Math.exp(-6*j)*Math.sin(j*49)
+ const angle=mix(mix(p.top,p.low,hand),p.angle,t)+orbit[1]
+ const yaw=mix(p.yaw,p.azimuth,t)+p.arc*Math.sin(t*Math.PI)+orbit[0]+2*rush
+ const basis=axes(yaw,Math.max(4,Math.min(89,angle)))
+ const center=[shake-p.track*Math.sin(Math.PI*rush),mix(0,p.aim,t)+shake*.4,mix(p.center,0,t)]
+ const d=(mix(mix(p.distance,p.near,hand),p.dolly,t)-p.track*rush)*orbit[2]
+ return {basis,eye:add(center,basis[2],d),d,f:1/Math.tan(p.fov*rad*.5)}
+}
