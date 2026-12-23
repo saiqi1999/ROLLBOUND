@@ -42,3 +42,51 @@ test('a rotated and zoomed preview can be saved and recreated',()=>{
  const view=a=>camera(a,2.2,0,[a.orbitYaw,a.orbitPitch,a.orbitZoom])
  assert.deepEqual(view(p),view(q))
 })
+
+import {WHEEL_SIZE,WHEEL_WIDTH} from '../src/shop/wheel.ts'
+import {slot,nearest,tablePoint,rotate,slidePose,resting,held} from '../atelier/table/board.js'
+
+test('camera and wheel agree on all sixteen positions, including the corners',()=>{
+ const p=initial
+ const empty=Array(WHEEL_SIZE).fill(null)
+ assert.equal(WHEEL_SIZE,16)
+ for(const orbit of [[p.orbitYaw,p.orbitPitch,p.orbitZoom],[28,-20,1.2],[-55,14,.7]]){
+  const cam=camera(p,0,0,orbit)
+  for(let i=0;i<WHEEL_SIZE;i++){
+   const rel=add(slot(p,i),cam.eye,-1)
+   const xy=cam.basis.slice(0,2).map(axis=>-dot(rel,axis)*cam.f/dot(rel,cam.basis[2]))
+   assert.equal(nearest(p,empty,tablePoint(cam,xy)),i)
+  }
+ }
+ const seq=timing(p)
+ assert.ok(Math.abs(seq.up-1.96)<1e-6)
+ assert.ok(seq.deploy>p.delay+p.rise+(WHEEL_WIDTH-1)*p.stagger)
+})
+test('an occupied drop chooses the closest available slot and never replaces an earlier purchase',()=>{
+ const slots=Array(WHEEL_SIZE).fill(null)
+ const target=add(slot(initial,5),[.1,0,0])
+ for(const expected of [5,6,4]){
+  const i=nearest(initial,slots,target)
+  assert.equal(i,expected)
+  slots[i]='guard'
+ }
+ assert.equal(nearest(initial,slots,[6,0,6]),-1)
+ assert.equal(nearest(initial,slots,null),-1)
+ assert.equal(nearest(initial,slots.fill('guard'),target),-1)
+ const cards=Array.from(slots.keys())
+ assert.equal(rotate(cards)[3],0)
+ assert.deepEqual(rotate(rotate(rotate(rotate(cards)))),cards)
+})
+test('the entire placement follows one line, slows down and ends on the tabletop',()=>{
+ const cam=camera(initial,0,0),end=resting(initial,15)
+ const start=held(initial,cam,[-.2,.3])
+ let prev=-1
+ for(let i=0;i<=20;i++){
+  const {center}=slidePose(start,end,i/20)
+  const t=(center[0]-start.center[0])/(end.center[0]-start.center[0])
+  assert.ok(t>=prev&&t<=1)
+  for(let j=0;j<3;j++)assert.ok(Math.abs(center[j]-start.center[j]-t*(end.center[j]-start.center[j]))<1e-9)
+  prev=t
+ }
+ assert.equal(prev,1)
+})

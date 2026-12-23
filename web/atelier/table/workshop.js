@@ -3,6 +3,7 @@ import './workshop.css'
 import {nav} from '../nav.js'
 import {groups,initial,encode,parse,timing,clamp} from './plan.js'
 import {load,walnut,pages,price,heroes} from './surfaces.js'
+import {rotate} from './board.js'
 import {scene,initialShop} from './sequence.js'
 
 const $=id=>document.getElementById(id), canvas=$('stage')
@@ -17,7 +18,7 @@ let lastPaint=0
 function frame(now){
  const step=stamp?Math.min(.15,(now-stamp)*.001):0
  clock+=step;stamp=now
- const animating=s.play||s.look!==+s.hand||spinAt>=0
+ const animating=s.play||s.look!==+s.hand||spinAt>=0||s.slides.size>0
  if(s.play){
   if(!s.look)s.t+=step*p.speed
   if(s.t>=timing(p).total){
@@ -48,16 +49,16 @@ function update(){
  const id=s.hand?'hand':!s.t?'shop':s.t<ts.charge?'stand':'battle'
  for(const btn of $('shots').children)btn.classList.toggle('active',id===btn.id)
  $('cue').textContent=s.hand?'看牌':!s.t?'整备':s.t<ts.deploy?'起身':s.t<ts.charge?'列阵':s.t<ts.hit?'冲锋':'交战'
- if(clock>infoUntil)$('status').textContent=s.t?'拖动时间轴查看起身和对攻，点「回桌」重新整备。':s.hand?'点一张手牌选中，再点空位放下。':'点手牌近看或直接拖到空位。桌上按键可用，演示独立于正式游戏。'
+ if(clock>infoUntil)$('status').textContent=s.t?'拖动时间轴查看起身和对攻，点「回桌」重新整备。':s.hand?'点牌选中，再点同一张牌回桌，或直接拖到轮盘。':'拖牌到轮盘松手，滑入最近空位。也可以点牌选中后点轮盘。'
 }
 function seek(t,play=false){
  s.t=Math.min(timing(p).total,t);s.play=play;s.hand=false
  if(!play||s.t>0)s.look=0
- s.chosen=-1;s.hover=null;s.drag=null;dirty=true;spinAt=-1;s.spin=s.bump=0
+ s.chosen=-1;s.hover=null;s.drag=null;s.target=-1;s.slides.clear();dirty=true;spinAt=-1;s.spin=s.bump=0
 }
 $('shop').onclick=$('home').onclick=()=>seek(0)
 $('battle').onclick=()=>seek(timing(p).hit+.39)
-$('stand').onclick=()=>seek(p.delay+p.rise*.68+p.stagger)
+$('stand').onclick=()=>seek(p.delay+p.rise*.68+p.stagger*1.5)
 $('hand').onclick=()=>{seek(0);s.hand=true}
 $('time').oninput=e=>seek(+e.target.value)
 $('play').onclick=()=>seek(s.t>=timing(p).total?0:s.t,!s.play)
@@ -133,7 +134,7 @@ if(matchMedia('(orientation:landscape) and (max-height:600px)').matches)
 function apply(obj){
  record();p={...p,...obj};save();sync()
 }
-$('reset').onclick=()=>{apply(initial);resetView()}
+$('reset').onclick=()=>apply(initial)
 $('undo').onclick=()=>{if(undo.length){p=parse(undo.pop());save();sync()}}
 const looks=[
  {},
@@ -176,17 +177,26 @@ function rememberView(){
  if(p.orbitYaw===orbitYaw&&p.orbitPitch===orbitPitch&&p.orbitZoom===orbitZoom)return
  apply({orbitYaw,orbitPitch,orbitZoom})
 }
-function resetView(){s.orbit=[0,0,1];rememberView();dirty=true}
+function resetView(){s.orbit=[initial.orbitYaw,initial.orbitPitch,initial.orbitZoom];rememberView();dirty=true}
 $('resetview').onclick=resetView
 $('restart').onclick=()=>{Object.assign(s,initialShop());seek(0);message('演示阵容已还原')}
-function buy(i,j){
+function buy(i,pointer,dragged){
  const kind=s.handCards[i]
- if(!kind||s.slots[j])return
+ if(!kind||s.play||s.t)return
+ const {target,pose}=view.dropInfo(p,s,pointer)
+ if(target<0){
+  if(!s.slots.includes(null))message('轮盘已满，未购买')
+  if(dragged)s.chosen=-1
+  return
+ }
  if(s.money<price(kind)){message('金币不足');return}
- s.money-=price(kind);s.slots[j]=kind;s.handCards.splice(i,1)
+ // Reserve immediately, so the next card cannot pick the same destination.
+ const from=dragged?pose:view.handPose(i)
+ s.money-=price(kind);s.slots[target]=kind;s.handCards.splice(i,1)
+ if(from)s.slides.set(target,{pose:from,start:clock})
  s.chosen=-1;s.hand=false;message('棋子已放到桌上')
 }
-function activate(id){
+function activate(id,pointer){
  if(s.t||s.play)return
  if(id?.[0]==='b'){
   if(id==='b3'){seek(0,true);return}
@@ -195,8 +205,8 @@ function activate(id){
   if(s.money<1){message('金币不足');return}
   s.money--;s.chosen=-1
   if(id==='b0'){
-   const slots=s.slots.slice()
-   for(let i=0;i<9;i++)s.slots[(i%3)*3+2-Math.floor(i/3)]=slots[i]
+   s.slides.clear()
+   s.slots=rotate(s.slots)
    spinAt=clock;message('演示轮盘转动')
   }else{
    s.cycles++;s.handCards=Array.from({length:4},(_,i)=>heroes[(5+4*s.cycles+i)%heroes.length])
@@ -204,17 +214,21 @@ function activate(id){
   }
  }else if(id?.[0]==='h'){
   const index=+id[1]
-  if(s.hand&&s.chosen===index){s.hand=false;message('请选择桌面空位');return}
+  if(s.hand&&s.chosen===index){s.hand=false;message('点轮盘，牌会滑入最近空位');return}
   s.hand=true;s.chosen=index;s.hover=null
   message('再点这张牌回到桌面，也可以直接拖放')
  }else if(s.hand){
   s.hand=false
-  if(s.chosen>=0)message('选择空位放下手牌')
- }else if(id?.[0]==='s'&&s.chosen>=0)buy(s.chosen,+id[1])
+  if(s.chosen>=0)message('点击轮盘放下手牌')
+ }else if(s.chosen>=0)buy(s.chosen,pointer,false)
  else s.chosen=-1
 }
 const pointers=new Map()
 let drag,pinch
+function pointer(x,y){
+ const r=canvas.getBoundingClientRect()
+ return [(2*(x-r.left)-r.width)/r.height,1-2*(y-r.top)/r.height]
+}
 function hit(x,y){
  const r=canvas.getBoundingClientRect()
  return view?.pick(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height)
@@ -231,7 +245,7 @@ canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId)
  const x=e.clientX,y=e.clientY
  pointers.set(e.pointerId,{x,y})
- if(pointers.size>1){drag=null;s.drag=s.pressed=null;pinch=gap();return}
+ if(pointers.size>1){s.target=-1;drag=null;s.drag=s.pressed=null;pinch=gap();return}
  const id=hit(x,y)
  drag={x,y,id,orbit:[...s.orbit]};s.pressed=id;dirty=true
 }
@@ -245,28 +259,28 @@ canvas.onpointermove=e=>{
   if(!drag.moved)return
   if(drag.id?.[0]==='h'){
    s.hand=false;s.look=0;s.chosen=+drag.id[1]
-   const r=canvas.getBoundingClientRect()
-   s.drag=[(2*(x-r.left)/r.width-1)*r.width/r.height,1-2*(y-r.top)/r.height]
+   s.drag=pointer(x,y)
   }else{
    s.orbit[0]=Math.round(((drag.orbit[0]-dx*.27)%360+540)%360-180)
    s.orbit[1]=Math.round(Math.max(-65,Math.min(75,drag.orbit[1]+dy*.21)));dirty=true
   }
  }
+ s.target=s.chosen>=0&&!s.hand&&view?view.dropInfo(p,s,pointer(x,y)).target:-1
  s.hover=hit(x,y)
  canvas.style.cursor=s.hover?'pointer':drag?'grabbing':'grab'
 }
 function release(e){
  pointers.delete(e.pointerId)
  if(drag&&e.type==='pointerup'){
-  const id=hit(e.clientX,e.clientY)
-  if(!drag.moved)activate(drag.id)
-  else if(s.drag&&id?.[0]==='s')buy(s.chosen,+id[1])
+  const pos=pointer(e.clientX,e.clientY)
+  if(!drag.moved)activate(drag.id,pos)
+  else if(s.drag)buy(s.chosen,pos,true)
  }
  if(!pointers.size)rememberView()
- drag=null;s.pressed=s.drag=s.hover=null;dirty=true
+ s.target=-1;drag=null;s.pressed=s.drag=s.hover=null;dirty=true
 }
 canvas.onpointerup=canvas.onpointercancel=release
-canvas.onpointerleave=()=>{s.hover=null}
+canvas.onpointerleave=()=>{s.hover=null;s.target=-1}
 canvas.addEventListener('webglcontextlost',e=>{
  e.preventDefault();$('loading').hidden=false;$('loading').textContent='图形设备正在恢复…'
 })

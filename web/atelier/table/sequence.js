@@ -1,3 +1,5 @@
+import {WHEEL_WIDTH,WHEEL_SIZE} from '../../src/shop/wheel.ts'
+import {slot,scale as boardScale,held,resting,twist,slidePose,nearest,tablePoint} from './board.js'
 import {mix,clamp,ease,rad,axes,camera,timing,add,mul} from './plan.js'
 import {flat,spin,tilt,vertexStream,white} from './geometry.js'
 import {tile,face,foes,heroes,paint,random} from './surfaces.js'
@@ -6,17 +8,26 @@ import {desk,lamp} from './desk.js'
 
 const lerp=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t))
 const up=[0,1,0]
-export const initialShop=()=>({
- slots:['archer',null,'wizard',null,'templar',null,'guard',null,'plumeDuelist'],
- handCards:heroes.slice(5,9),money:18,locked:false,chosen:-1,cycles:0
-})
-export function layout(p,i){
- return [(i%3-1)*(p.width+p.padding),.015,(Math.floor(i/3)-1)*(p.length+p.padding)]
+export function initialShop(){
+ const slots=Array(WHEEL_SIZE).fill(null)
+ const middle=WHEEL_WIDTH+1
+ slots[0]='archer'
+ slots[WHEEL_WIDTH-1]='wizard'
+ slots[middle]='templar'
+ slots[WHEEL_SIZE-WHEEL_WIDTH]='guard'
+ slots[WHEEL_SIZE-1]='plumeDuelist'
+ return {slots,handCards:heroes.slice(5,9),money:18,locked:false,chosen:-1,cycles:0,slides:new Map(),target:-1}
 }
 export function scene(canvas,atlas,art,wood){
  const draw=renderer(canvas,atlas,art.roster,wood)
  const m=vertexStream(),{panel,box,contact,glow}=m
  let cam,aspect,ink=''
+ const poses=[]
+ function dropInfo(p,s,pointer){
+  const lens=camera(p,0,0,s.orbit)
+  const target=nearest(p,s.slots,tablePoint(lens,pointer))
+  return {target,pose:held(p,lens,pointer)}
+ }
  function render(p,s,clock,w,h){
   const t=s.t,hand=ease(s.look),{deploy,charge,hit}=timing(p)
   cam=camera(p,t,hand,s.orbit);aspect=w/h
@@ -51,7 +62,7 @@ export function scene(canvas,atlas,art,wood){
    if(highlighted)box(center,W+.055,H+.055,thick,axis,[1,.75,.26],8)
    box(center,W,H,thick,axis,[.52,.29,.104])
    panel(front,W,H,axis,mul(white,highlighted?1.16:1),raised?3:10,face(k))
-   if(!t&&(!s.drag||raised))m.targets.push([id,front,W,H,axis])
+   if(id&&!t&&(!s.drag||raised))m.targets.push([id,front,W,H,axis])
    const foot=add(add(front,axis[1],-H*.227),axis[2],.009)
    const b=art.frames[k].bounds
    const scale=Math.min(.514*H/b.h,.77*W/b.w)*p.icon
@@ -59,32 +70,44 @@ export function scene(canvas,atlas,art,wood){
    return {foot,scale}
   }
   const team=[]
-  for(let i=0;i<9;i++){
-   const pos=layout(p,i),k=s.slots[i],id='s'+i
-   const mark=s.hover===id||s.chosen>=0&&!k
-   panel(pos,p.width,p.length,flat,mul(white,(mark?2.2:1.14)*mix(1,p.trace,clear)),5,tile(16))
-   if(!k){if(!t)m.targets.push([id,pos,p.width,p.length,flat]);continue}
-   const r=ease((t-p.delay-Math.floor(i/3)*p.stagger)/p.rise)
+  for(let i=0;i<WHEEL_SIZE;i++){
+   const pos=slot(p,i),k=s.slots[i],id='s'+i
+   const mark=s.target===i
+   const W=p.width*boardScale,H=p.length*boardScale
+   panel(pos,W,H,flat,mul(white,(mark?1.84:1.14)*mix(1,p.trace,clear)),5,tile(16))
+   if(!k){if(!t)m.targets.push([id,pos,W,H,flat]);continue}
+   const end=resting(p,i),slide=s.slides.get(i)
+   if(slide){
+    const u=(clock-slide.start)*1000/p.slide
+    if(u<1){
+     const pose=slidePose(slide.pose,end,u)
+     card(k,pose.center,pose.axis,pose.size,null)
+     contact([pose.center[0],.018,pose.center[2]],W*1.46,H*1.38,.42)
+     continue
+    }
+    s.slides.delete(i)
+   }
+   const r=ease((t-p.delay-Math.floor(i/WHEEL_WIDTH)*p.stagger)/p.rise)
    const lean=ease((t-deploy+.12)/.86)
-   const twist=(i%2?-.011:.009)+s.spin*2*Math.PI
-   const center=add(pos,up,p.thick*.5+.01-.36*clear+(mark&&!t?.09:0)+s.bump)
-   const basis=spin(flat,twist)
-   const painted=card(k,center,basis,1,id,true)
-   const foot=add(painted.foot,up,.36*clear-.043*lean)
-   if(clear<.28)contact([pos[0],.018,pos[2]],p.width*1.5,p.length*1.45,.8*(1-clear))
+   const center=add(end.center,up,-.36*clear+s.bump)
+   const basis=spin(end.axis,s.spin*2*Math.PI)
+   const painted=card(k,center,basis,boardScale,id,true)
+   const foot=add(painted.foot,up,.36*clear-p.thick*boardScale*lean)
+   if(clear<.28)contact([pos[0],.018,pos[2]],W*1.5,H*1.45,.8*(1-clear))
    team.push({i,k,r,foot,basis,scale:painted.scale})
   }
   // Keep each figure attached at its boots. Rotate first, then walk to formation.
   const attackAge=t-hit,approach=ease((t-charge)/p.rush)
-  const rows=[1,0,2,1,2,0,1,2,0]
-  const priority=[4,0,8,3,2,6,5,1,7]
-  team.sort((a,b)=>priority.indexOf(a.i)-priority.indexOf(b.i))
+  team.sort((a,b)=>Number(b.i===WHEEL_WIDTH+1)-Number(a.i===WHEEL_WIDTH+1))
+  const lanes=[0,-1,1]
   function fighter(k,index,enemy,base){
    const side=enemy?1:-1,b=art.frames[k].bounds
-   const rank=rows[index]-1,line=Math.floor(index/3)
+   const line=Math.floor(index/lanes.length)
+   const rank=lanes[index%lanes.length]
+   const spacing=enemy?1:Math.min(1,2.35/Math.max(1,Math.ceil(team.length/lanes.length)-1))
    const start=deploy+.12*(index%3),arrive=ease((t-start)/1.06)
    const r=enemy?ease((t-deploy+.48)/.83):base.r
-   const form=[side*(p.split/2+line*.93),.06,rank*p.gap+(line===1?.56:0)]
+   const form=[side*(p.split/2+line*.93*spacing),.06,rank*p.gap+(line%2?.56:0)]
    const from=enemy?[3.01+line*.24,.03,rank*p.gap]:base.foot
    const q=lerp(from,form,arrive)
    const beat=attackAge-(index%3)*.19-(enemy?.38:0)
@@ -96,7 +119,7 @@ export function scene(canvas,atlas,art,wood){
    const strike=cycle>=0&&cycle<.84&&attackAge<3.78
    const recent=(beat+(enemy?0:-.74))%1.52
    const flash=!dead&&attackAge<3.84&&recent>=0&&recent<.105
-   const reach=side*(.85+line*1.23+(rank===0?0:.16))
+   const reach=side*(.85+line*1.23*spacing+(rank===0?0:.16))
    const travel=mix(form[0],reach,approach)
    q[0]+=travel-form[0]+side*.21*rank*approach
    if(strike&&!dead)q[0]-=side*Math.sin(cycle/.84*Math.PI)*.51
@@ -104,8 +127,8 @@ export function scene(canvas,atlas,art,wood){
    const scale=mix(enemy?.0001:base.scale,p.height/Math.max(21,b.h)*mix(.84,1,r),r)
    const angle=t===0?0:Math.atan2(cam.basis[2][0],cam.basis[2][2])/rad
    const stand=axes(angle*r,90*(1-r))
-   const axis=enemy?axes(angle,0):spin(stand,(base.i%2?-.011:.009)*(1-r)+s.spin*2*Math.PI)
-   if(r>.01)contact([q[0],mix(p.thick+.036,.031,clear),q[2]],1.64,1.15,.83*r)
+   const axis=enemy?axes(angle,0):spin(stand,twist(base.i)*(1-r)+s.spin*2*Math.PI)
+   if(r>.01)contact([q[0],mix(p.thick*boardScale+.036,.031,clear),q[2]],1.64,1.15,.83*r)
    const action=dead?'death':strike?'attack':moving?'walk':'idle'
    const sec=dead?dying/.84:strike?cycle/.84:normalizedTime+index*.28
    portrait(k,q,axis,scale,r===0?'card':action,action==='idle'&&r<1?0:sec,enemy,flash&&!dead?.92:0)
@@ -130,6 +153,7 @@ export function scene(canvas,atlas,art,wood){
   }
   team.forEach((a,i)=>fighter(a.k,i,false,a))
   if(t>deploy-.48)foes.forEach((k,i)=>fighter(k,i,true))
+  poses.length=0
   if(t<.8){
    const cards=s.handCards
    cards.forEach((k,i)=>{
@@ -144,11 +168,10 @@ export function scene(canvas,atlas,art,wood){
     const zoom=active||hover&&!s.handCards[s.chosen]
     const close=add(add(add(cam.eye,cam.basis[2],-p.fanDepth+i*.085+(zoom?.52:0)),cam.basis[0],x*(active?.83:1)),cam.basis[1],-.27+lift-(active?.21:0))
     const center=lerp(overview,close,front)
-    if(s.drag&&active){
-     const depth=3.2
-     const dragPos=add(add(add(cam.eye,cam.basis[2],-depth),cam.basis[0],s.drag[0]*depth/cam.f),cam.basis[1],s.drag[1]*depth/cam.f+.2)
-     card(k,dragPos,cam.basis,.26,id)
-    }else card(k,center,axis,r*(active?1.125:1),id)
+    const pose=s.drag&&active?held(p,cam,s.drag):{center,axis,size:r*(active?1.125:1)}
+    if(!pose)return
+    poses[i]=pose
+    card(k,pose.center,pose.axis,pose.size,id)
    })
   }
   // Amber pin lights behind the desk stay in world space as the lens moves.
@@ -168,5 +191,5 @@ export function scene(canvas,atlas,art,wood){
   }
   draw(m.finish(),cam,light,p,w,h)
  }
- return {render,pick:(x,y)=>cam&&m.pick(x,y,cam,aspect)}
+ return {render,dropInfo,handPose:i=>poses[i],pick:(x,y)=>cam&&m.pick(x,y,cam,aspect)}
 }

@@ -1,3 +1,4 @@
+import {boardZ,frameSize} from './board.js'
 import {axes,add,mul,rad,ease,mix} from './plan.js'
 import {flat,spin,white} from './geometry.js'
 import {tile,random} from './surfaces.js'
@@ -26,14 +27,14 @@ export function desk(m,p,s,cam,time,clock){
   box([side*(w/2-.44),.014,0],.033,d,.023,flat,gold,2)
  }
  // Brass-inlaid frame stays on the desk during the shot.
- const W=(p.width+p.padding)*3+.15,H=(p.length+p.padding)*3+.15
+ const {w:W,h:H}=frameSize(p)
  for(const side of [-1,1]){
   for(const k of [0,.082]){
-   box([0,.009,side*(H*.5+k)],W+k*2,.022,.01,flat,gold,2)
-   box([side*(W*.5+k),.009,0],.022,H+k*2,.01,flat,gold,2)
+   box([0,.009,boardZ+side*(H*.5+k)],W+k*2,.022,.01,flat,gold,2)
+   box([side*(W*.5+k),.009,boardZ],.022,H+k*2,.01,flat,gold,2)
   }
   for(const end of [-1,1]){
-   const corner=[side*W/2,.024,end*H/2]
+   const corner=[side*W/2,.024,boardZ+end*H/2]
    box(corner,.25,.25,.018,spin(flat,Math.PI/4),gold,2)
    box(add(corner,[0,.015,0]),.125,.125,.02,spin(flat,Math.PI/4),[.18,.44,.38],2)
   }
