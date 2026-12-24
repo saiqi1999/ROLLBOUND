@@ -1,31 +1,35 @@
 import '../style.css'
 import './workshop.css'
 import {nav} from '../nav.js'
-import {groups,initial,encode,parse,timing} from './plan.js'
+import {groups,initial,encode,parse,timeline,moon,cue} from './arrival.js'
 import {load,walnut,pages,price,heroes} from './surfaces.js'
 import {updateFan,updateTurn} from './fan.js'
 import {rotate} from './board.js'
-import {scene,initialShop} from './sequence.js'
+import {initialShop,scene} from './sequence.js'
+import {audience} from './audience.js'
 
 const $=id=>document.getElementById(id), canvas=$('stage')
 nav('table')
 document.querySelector('nav [aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
-const key='rollbound.table.1',undo=[]
+const key='rollbound.table.audience.1',undo=[]
 let p={...initial}
-try{const data=localStorage.getItem(key);if(data)p=parse(data)}catch{$('saved').textContent='本机草稿不可读'}
+try{const data=localStorage.getItem(key)??localStorage.getItem('rollbound.table.1');if(data)p=parse(data)}catch{$('saved').textContent='本机草稿不可读'}
 let view,clock=0,stamp=0,infoUntil=0,dirty=true
-const s={...initialShop(),orbit:[0,0,1],fold:0,raised:[],spinAt:-1,hover:null,pressed:null,t:0,play:false,spin:0,bump:0}
+const s={...initialShop(),orbit:[0,0,1],fold:0,raised:[],spinAt:-1,hover:null,pressed:null,cursor:0,t:0,play:true,entry:true,spin:0,bump:0}
 let lastPaint=0
 function frame(now){
  const step=stamp?Math.min(.15,(now-stamp)*.001):0
  clock+=step;stamp=now
  const animating=updateFan(s,p,step)||s.play||s.spinAt>=0||s.slides.size>0
  if(s.play){
-  s.t+=step*p.speed
-  if(s.t>=timing(p).total){
-   if($('loop').checked)s.t=0
-   else{s.t=timing(p).total;s.play=false}
+  const a=timeline(p)
+  s.cursor+=step*p.speed
+  if(s.entry&&s.cursor>=a.ready){s.cursor=a.ready;s.play=s.entry=false}
+  if(s.cursor>=a.total){
+   if($('loop').checked)s.cursor=0
+   else{s.cursor=a.total;s.play=false}
   }
+  s.t=Math.max(0,s.cursor-a.ready)
  }
  updateTurn(s,clock)
  const box=canvas.getBoundingClientRect(),scale=Math.min(window.devicePixelRatio||1,p.limit/Math.max(box.width,box.height))/p.pixel
@@ -38,39 +42,52 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 function update(){
- const ts=timing(p)
- $('time').value=s.t
- $('readout').textContent=s.t.toFixed(2)+' / '+ts.total.toFixed(2)+' s'
- $('play').textContent=s.play?'Ⅱ 暂停':s.t&&s.t<ts.total?'▶ 继续':'▶ 开战'
- const id=!s.t?'shop':s.t<ts.charge?'stand':'battle'
+ const a=timeline(p),t=s.cursor
+ $('time').value=t
+ $('readout').textContent=t.toFixed(2)+' / '+a.total.toFixed(2)+' s'
+ $('play').textContent=s.play?'Ⅱ 暂停':t===a.ready?'▶ 开战':t<a.total?'▶ 继续':'▶ 重播'
+ $('walk').textContent=s.watch?'退出旁观':'旁观走位'
+ $('walk').classList.toggle('active',s.watch)
+ const id=t<a.seat?'shop':t<=a.ready?'seat':t<a.name?'portrait':t<a.returnAt?'identity':t<a.rise?'':t<a.charge?'stand':'battle'
  for(const btn of $('shots').children)btn.classList.toggle('active',id===btn.id)
- $('cue').textContent=s.spinAt>=0?'转动':s.chosen>=0?'放牌':!s.t?'整备':s.t<ts.deploy?'起身':s.t<ts.charge?'列阵':s.t<ts.hit?'冲锋':'交战'
- if(clock>infoUntil)$('status').textContent=s.t?'拖动时间轴查看起身和对攻，点「回桌」重新整备。':
-  s.drag?'在轮盘上松手，放入最近空位。':s.chosen>=0?'选中后点轮盘放牌，点空白处取消。':'点牌后点轮盘，或直接拖牌。放牌和转动时手牌自动收起。'
+ $('cue').textContent=s.spinAt>=0?'转动':s.chosen>=0?'放牌':cue(p,t)
+ if(clock>infoUntil)$('status').textContent=s.watch?'旁观机位仅供调动作，点「商店」回到玩家视角。':s.t?'拖动时间轴查看各段，点「商店」返回整备。':
+  s.drag?'在轮盘上松手，放入最近空位。':s.chosen>=0?'选中后点轮盘放牌，点空白处取消。':
+  t<a.seat?'留意桌沿的影子与双手。':'点「开战」看对手，点「全段」从入座开始。'
 }
-function seek(t,play=false){
- s.t=Math.min(timing(p).total,t);s.play=play
+function seek(t,play=false,entry=false,watch=false){
+ const a=timeline(p)
+ s.cursor=Math.max(0,Math.min(a.total,t));s.play=play;s.entry=entry
+ s.watch=watch&&s.cursor<=a.ready
+ s.t=Math.max(0,s.cursor-a.ready)
  if(s.spinAt===0)s.slots=rotate(s.slots)
  s.fold=0;s.raised=[];s.spinAt=-1;s.spin=s.bump=0
  s.chosen=-1;s.hover=null;s.drag=null;s.target=-1;s.slides.clear();dirty=true;infoUntil=0
 }
-$('shop').onclick=$('home').onclick=()=>seek(0)
-$('battle').onclick=()=>seek(timing(p).hit+.39)
-$('stand').onclick=()=>seek(p.delay+p.rise*.68+p.stagger*1.5)
-$('time').oninput=e=>seek(+e.target.value)
-$('play').onclick=()=>seek(s.t>=timing(p).total?0:s.t,!s.play)
+$('shop').onclick=()=>seek(0,true,true)
+$('walk').onclick=()=>s.watch?$('seat').click():seek(0,true,true,true)
+$('seat').onclick=()=>seek(timeline(p).ready)
+$('home').onclick=()=>seek(0,true)
+$('portrait').onclick=()=>seek(timeline(p).portrait)
+$('identity').onclick=()=>seek(timeline(p).shown+p.read*.33)
+$('battle').onclick=()=>seek(timeline(p).hit+.39)
+$('stand').onclick=()=>seek(timeline(p).rise+p.rise*.68+p.stagger*1.5)
+$('time').oninput=e=>seek(+e.target.value,false,s.watch&&+e.target.value<timeline(p).ready,s.watch)
+$('play').onclick=()=>seek(s.cursor>=timeline(p).total?0:s.cursor,!s.play,s.entry,s.watch&&s.entry)
 function cues(){
- const ts=timing(p)
- $('time').max=ts.total
- $('cues').innerHTML=[[p.delay,'起身'],[ts.deploy,'列阵'],[ts.charge,'冲锋'],[ts.hit,'接战']].map(([v,k])=>'<span style="left:'+Math.max(5,100*v/ts.total)+'%">'+k+'</span>').join('')
+ const a=timeline(p)
+ $('time').max=a.total
+ const stops=[[p.walk,'落座'],[a.ready,'抬镜'],[a.name,'浮字'],[a.rise,'起身'],[a.hit,'交战']]
+ $('cues').innerHTML=stops.map(([v,k])=>'<span style="left:'+Math.max(5,100*v/a.total)+'%">'+k+'</span>').join('')
  dirty=true
 }
 cues()
 async function start(){
  const art=await load()
- view=scene(canvas,pages(),art,walnut())
+ view=audience(scene(canvas,pages(),art,walnut()),$('visitor-name'),heroes,price)
  const shot=location.hash.slice(1)
- if(['stand','battle','play'].includes(shot))$(shot).click()
+ if(shot==='play')$('home').click()
+ else if(['walk','seat','portrait','identity','stand','battle'].includes(shot))$(shot).click()
  $('loading').hidden=true
  requestAnimationFrame(frame)
 }
@@ -83,10 +100,23 @@ function record(){
  if(undo.length>40)undo.shift()
  $('undo').disabled=false
 }
+// Keep the same beat in frame while a duration slider moves.
+let prior={...p}
+function retime(){
+ const marks=q=>{
+  const {seat,ready,portrait,name,shown,returnAt,rise,deploy,charge,hit,total}=timeline(q)
+  return [0,q.walk,seat,ready,portrait,name,shown,returnAt,rise,deploy,charge,hit,total]
+ }
+ const old=marks(prior),next=marks(p)
+ let i=old.findLastIndex(t=>t<=s.cursor)
+ const u=i===old.length-1?0:(s.cursor-old[i])/(old[i+1]-old[i])
+ s.cursor=next[i]+u*((next[i+1]??next[i])-next[i])
+ s.t=Math.max(0,s.cursor-next[3]);prior={...p}
+}
 function save(){
  try{localStorage.setItem(key,encode(p));$('saved').textContent='已保存至本机'}catch{$('saved').textContent='请复制备份'}
  s.orbit=[p.orbitYaw,p.orbitPitch,p.orbitZoom]
- s.t=Math.min(s.t,timing(p).total)
+ retime()
  cues()
 }
 const inputs=[]
@@ -106,6 +136,7 @@ for(const [title,fields] of Object.entries(groups)){
   row.className='param'
   const el=document.createElement(Array.isArray(a)?'select':'input'),out=document.createElement('output')
   if(el.tagName==='SELECT')a.forEach((name,i)=>el.add(new Option(name,i)))
+  else if(a==='text'){el.type='text';el.maxLength=24;el.autocomplete='off'}
   else if(typeof v==='string')el.type='color'
   else Object.assign(el,{type:'range',min:a,max:b,step})
   el.dataset.key=key;el.setAttribute('aria-label',label)
@@ -120,6 +151,7 @@ for(const [title,fields] of Object.entries(groups)){
    p[key]=typeof v==='string'?el.value:+el.value;show();save()
   }
   el.onchange=()=>{changing=false}
+  if(a==='text')el.onfocus=()=>{if(!s.play&&!s.t)$('identity').click()}
   inputs.push(show)
   row.append(label,el,out);section.append(row)
  }
@@ -134,8 +166,8 @@ function apply(obj){
 $('reset').onclick=()=>apply(initial)
 $('undo').onclick=()=>{if(undo.length){p=parse(undo.pop());save();sync()}}
 const looks=[
- {},
- {wood:2,stain:'#a5bace',paper:'#dad0b5',key:'#98d7ff',ambient:.41,sky:'#929dec',fire:2.1,flame:'#ff9944',gold:'#adbaac',power:.88,vignette:.73},
+ {wood:2,stain:'#c39169',paper:'#eeb670',key:'#dba670',ambient:.32,sky:'#ffff00',fire:.9,flame:'#ff9d43',gold:'#d99b45',power:.52,vignette:.92},
+ moon,
  {wood:1,stain:'#da8748',paper:'#ffc16a',key:'#ffc277',ambient:.21,sky:'#b192b7',fire:2,flame:'#ff9a44',gold:'#ffca67',power:1.35,vignette:.85,saturation:.47,glow:.74}
 ]
 for(const btn of $('looks').children)btn.onclick=()=>{
@@ -177,12 +209,12 @@ function rememberView(){
  if(p.orbitYaw===orbitYaw&&p.orbitPitch===orbitPitch&&p.orbitZoom===orbitZoom)return
  apply({orbitYaw,orbitPitch,orbitZoom})
 }
-function resetView(){s.orbit=[initial.orbitYaw,initial.orbitPitch,initial.orbitZoom];rememberView();dirty=true}
+function resetView(){if(s.watch)$('seat').click();s.orbit=[initial.orbitYaw,initial.orbitPitch,initial.orbitZoom];rememberView();dirty=true}
 $('resetview').onclick=resetView
-$('restart').onclick=()=>{Object.assign(s,initialShop());seek(0);message('演示阵容已还原')}
+$('restart').onclick=()=>{Object.assign(s,initialShop());seek(0,true,true);message('演示阵容已还原')}
 function buy(i,pointer,dragged){
  const kind=s.handCards[i]
- if(!kind||s.play||s.t)return
+ if(!kind||s.play&&!s.entry||s.t)return
  const {target,pose}=view.dropInfo(p,s,pointer)
  if(target<0){
   s.chosen=-1;infoUntil=0
@@ -197,9 +229,10 @@ function buy(i,pointer,dragged){
  s.chosen=-1;message('棋子已放到桌上')
 }
 function activate(id,pointer){
- if(s.t||s.play||s.spinAt>=0)return
+ if(s.t||s.play&&!s.entry||s.spinAt>=0)return
  if(id?.[0]==='b'){
-  if(id==='b3'){seek(0,true);return}
+  if(id==='b4')return
+  if(id==='b3'){seek(s.cursor,true);return}
   if(id==='b2'){s.locked=!s.locked;message(s.locked?'已冻结当前手牌':'已解除冻结');return}
   if(id==='b1'&&s.locked){message('请先解除冻结');return}
   if(s.money<1){message('金币不足');return}
@@ -234,9 +267,9 @@ function gap(){
 }
 function zoom(size){s.orbit[2]=Math.round(100*Math.min(1.65,Math.max(.62,size)))/100;dirty=true}
 let zoomEnd
-canvas.onwheel=e=>{e.preventDefault();zoom(s.orbit[2]*Math.exp(e.deltaY*.001));clearTimeout(zoomEnd);zoomEnd=setTimeout(rememberView,180)}
+canvas.onwheel=e=>{e.preventDefault();if(s.watch)return;zoom(s.orbit[2]*Math.exp(e.deltaY*.001));clearTimeout(zoomEnd);zoomEnd=setTimeout(rememberView,180)}
 canvas.onpointerdown=e=>{
- if(!view||e.button!==0||s.spinAt>=0)return
+ if(s.watch||!view||e.button!==0||s.spinAt>=0)return
  canvas.setPointerCapture(e.pointerId)
  const x=e.clientX,y=e.clientY
  pointers.set(e.pointerId,{x,y})
@@ -245,6 +278,7 @@ canvas.onpointerdown=e=>{
  drag={x,y,id,orbit:[...s.orbit]};s.pressed=id;dirty=true
 }
 canvas.onpointermove=e=>{
+ if(s.watch)return
  const x=e.clientX,y=e.clientY
  if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x,y})
  if(pointers.size>=2){zoom(s.orbit[2]*pinch/gap());pinch=gap();return}

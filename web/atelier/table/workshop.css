@@ -2,7 +2,7 @@
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(294px,25vw,374px);gap:20px;align-items:start}
 #player{min-width:0;position:sticky;top:0}
 #viewport{position:relative;aspect-ratio:1.91;overflow:hidden;isolation:isolate;background:#140f0c;border:1px solid #614529;border-radius:6px}
-#stage{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;image-rendering:pixelated}
+#viewport #stage{position:absolute;z-index:0;inset:0;width:100%;height:100%;touch-action:none;display:block;image-rendering:pixelated}
 #loading{position:absolute;top:50%;left:50%;width:88%;transform:translate(-50%,-50%);color:var(--gold);text-align:center}
 .toolbar,.transport{padding:9px 0;flex-wrap:nowrap}
 #shots,#looks{display:flex;gap:4px}
@@ -63,6 +63,7 @@ details[open] summary::after{content:'−'}
 @media(max-width:740px) and (min-height:630px){
  #player{position:sticky;top:0}
  .under:last-child span{font-size:10px}
+ .under:last-child{flex-wrap:wrap;gap:4px 7px}
  .under{padding:2px 0}
 }
 @media(max-aspect-ratio:3/2){
@@ -88,3 +89,56 @@ details[open] summary::after{content:'−'}
  #player:not(.big) #viewport{max-height:calc(100dvh - 89px)}
 }
 #player.big #viewport{max-height:none}
+
+/* The nameplate is projected off the guest's shoulder by the preview camera. */
+#viewport{container-type:inline-size}
+#visitor-name{
+ position:absolute;transform:translate(-50%,-50%);width:35%;pointer-events:none;
+ color:var(--ink);text-align:center;line-height:1.16;white-space:nowrap;
+ font-family:"Noto Serif CJK SC","Songti SC",serif;filter:drop-shadow(0 2px 3px #050309);
+ text-shadow:0 .06em .06em #17111a,0 0 .65em color-mix(in srgb,var(--seal) 68%,transparent)
+}
+#visitor-name::before{content:'';position:absolute;inset:-35% -20%;z-index:-1;
+ background:radial-gradient(ellipse,#07060ec9,transparent 70%)}
+#visitor-name i{display:block;width:1.05cqw;height:1.05cqw;margin:0 auto 1cqw;
+ transform:rotate(45deg);border:.15cqw solid var(--seal);box-shadow:0 0 1cqw var(--seal);background:var(--ink);
+ outline:1px solid var(--seal);outline-offset:.25cqw}
+#visitor-name strong{
+ display:block;letter-spacing:.088em;text-indent:.088em;font-weight:900;
+ font-size:calc(3.78cqw * var(--font));padding-bottom:.84cqw
+}
+#visitor-name .traits{
+ display:flex;gap:1cqw 1.5cqw;align-items:center;justify-content:center;
+ font-size:calc(min(2.24cqw,max(10px,1.72cqw)) * var(--size));font-weight:700;padding-top:1cqw;
+ flex-wrap:wrap;font-family:"Noto Sans CJK SC",sans-serif;
+ background:linear-gradient(to right,transparent,var(--seal) 24%,var(--ink),var(--seal) 76%,transparent) center top / 86% max(1px,.13cqw) no-repeat
+}
+.traits span{display:flex;gap:.32em;align-items:center}
+.traits b{color:#fff9e6;font:900 1.18em/1 Georgia,serif}
+.traits svg{fill:var(--seal);height:1.04em;width:1.04em;shape-rendering:crispEdges}
+.param input[type=text]{grid-column:2/-1;background:#0b151b;color:var(--gold);border:1px solid var(--edge);border-radius:4px;padding:5px 8px}
+.table-studio #shots{gap:3px}
+#player .toolbar button{font-size:clamp(12px,1.05vw,15px);padding:7px clamp(6px,1vw,14px);white-space:nowrap}
+#player .toolbar{gap:5px}
+#controls details:first-child summary{color:#8eede2}
+@media(max-width:1110px){
+ #player .toolbar button{font-size:12px;padding:6px}
+ #player .toolbar{gap:3px}
+}
+@container (max-width:530px){
+ #visitor-name .traits{column-gap:1cqw}
+ .traits span{gap:.23em}
+ #visitor-name strong{font-size:calc(4cqw * var(--font))}
+}
+@media(max-width:565px){
+ #player .toolbar button{font-size:11px;padding:6px 4px}
+ #player .toolbar,#shots{gap:2px}
+ #player #home{font-size:11px;padding:5px}
+}
+@media(max-width:389px){
+ #player .toolbar{flex-wrap:wrap}
+ #player .toolbar button{flex:auto}
+ #shots{width:100%}
+}
+
+@media(max-width:540px){.under:last-child span{display:none}}
