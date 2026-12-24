@@ -1,13 +1,13 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>立体桌面 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png">  <script type="module" crossorigin src="./assets/table-CzaOymIg.js"></script>
+<title>立体桌面 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png">  <script type="module" crossorigin src="./assets/table-C32i4o89.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
   <link rel="modulepreload" crossorigin href="./assets/style-DBwVWf4g.js">
   <link rel="modulepreload" crossorigin href="./assets/data-ZKD4zJ46.js">
   <link rel="modulepreload" crossorigin href="./assets/wheel-hIS9Uyx_.js">
   <link rel="modulepreload" crossorigin href="./assets/sequence-BTQ9VOkK.js">
   <link rel="stylesheet" crossorigin href="./assets/style-BDgLZCIE.css">
-  <link rel="stylesheet" crossorigin href="./assets/table-Bv7arNev.css">
+  <link rel="stylesheet" crossorigin href="./assets/table-53XDOn6h.css">
 </head>
 <body class="table-studio">
 <header><div class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC" alt=""><div><small>ROLLBOUND</small><h1>场景工坊</h1></div></div>
@@ -15,19 +15,20 @@
 <nav class="studionav" aria-label="工坊页面"></nav>
 <main>
 <section id="player">
-<div class="toolbar"><div id="shots"><button id="shop">商店</button><button id="stand">起身</button><button id="battle">交战</button></div>
+<div class="toolbar"><div id="shots"><button id="shop" title="重播走近和落座，随后停在商店">入座</button><button id="seat">商店</button><button id="portrait">抬镜</button><button id="identity">对手</button><button id="stand">起身</button><button id="battle">交战</button></div>
 <button id="play" class="gold">▶ 开战</button><button id="expand">放大</button></div>
 <div id="viewport">
 <canvas id="stage" aria-label="立体商店与桌面战斗预览"></canvas>
+<div id="visitor-name" hidden><i aria-hidden="true"></i><strong></strong><div class="traits"></div></div>
 <div id="loading">正在铺设木桌与棋子…</div>
 <button id="leave">退出放大</button>
 </div>
-<div class="transport"><button id="home" title="回到开头">回桌</button>
-<div id="scrub"><input type="range" id="time" min="0" max="10" step=".01" value="0" aria-label="开战时间轴"><div id="cues"></div></div>
+<div class="transport"><button id="home" title="从走近到交战，重播全部镜头">↺ 全段</button>
+<div id="scrub"><input type="range" id="time" min="0" max="10" step=".01" value="0" aria-label="入座至开战时间轴"><div id="cues"></div></div>
 <output id="readout"></output><label><input id="loop" type="checkbox">循环</label></div>
 <div class="under"><strong id="cue">整备</strong><span id="status" role="status"></span></div>
-<div class="under"><button id="resetview">机位归位</button><button id="restart">重置牌局</button>
-<span>拖动桌面绕看 · 滚轮或双指缩放</span></div>
+<div class="under"><button id="walk" title="临时拉远镜头，检查走路与落座动作，不写入参数">旁观走位</button><button id="resetview">机位归位</button><button id="restart">重置牌局</button>
+<span>拖动绕看 · 滚轮或双指缩放</span></div>
 </section>
 <aside>
 <div class="head"><h2>桌面参数</h2><button id="reset">全部还原</button></div>
@@ -36,6 +37,6 @@
 </aside>
 </main>
 <dialog id="transfer"><div class="head"><h2>立体桌面 · RB3D-1</h2><button id="close">关闭</button></div>
-<p>粘贴配置即可恢复参数。演示阵容与播放进度不会写入方案。</p>
+<p>粘贴配置即可恢复参数。对手名称、演示阵容和节奏随方案保存，播放进度与手牌操作不保存。</p>
 <textarea id="json" spellcheck="false" aria-label="桌面方案"></textarea>
 <div class="actions"><button id="download">下载 JSON</button><button id="import">导入文本</button><button id="copy2" class="gold">复制</button></div><p role="status" id="error"></p></dialog></body></html>
