@@ -75,12 +75,13 @@ export function pose(p,d){
   tilt:rad*(p.nod+lean*14-4*ease((t-d.a.ready)/p.move)+sway*13)}
 }
 
-export function visitor({m,cam},p,d){
+export function visitor({m,cam},p,d,rig){
  const {x,y,z,lean,beat,walk,sitDown,sway,tilt}=pose(p,d)
  const {triangle,hem,band,tube,cord,gold,robe,gem}=tailor(m,cam,p)
  const S=p.bodyScale,mid=[x,y,z]
  // The shoulders counter-swing and square up to the table before sitting.
  const yaw=(p.entrySide?-1:1)*.56*(1-walk)+.079*Math.sin(beat)*(1-sitDown)
+ const poseAmount=rig?.start(p,d,mid,yaw,tilt)||0
  const sn=Math.sin(yaw),cs=Math.cos(yaw)
  const pt=(a,b,c)=>add(mid,[a*cs+c*sn,b,c*cs-a*sn+Math.max(0,b)*(.12*lean+.041)],S)
  const day=d.t
@@ -105,14 +106,23 @@ export function visitor({m,cam},p,d){
   const wristTarget=[p.seat+side*p.spreadHands*.5,.24*S,-3.94-1.02*S-side*.06]
   const wrist=lerp(pt(side*1.89,-1.2,.42+swing*.9),wristTarget,reach)
   wrist[1]+=1.04*Math.sin(reach*Math.PI)
+  const gesture=side===-1&&(p.gesture===1||p.gesture===2)?poseAmount:0
+  const goal=p.gesture===1?pt(-.69,1.77,1.95):pt(-2.59,2.45,2.23)
+  const aim=p.gesture===1?[.94,.27,.02]:[-.26,.95,.13]
+  for(let j=0;j<3;j++){
+   wrist[j]=mix(wrist[j],goal[j],gesture)
+   elbow[j]=mix(elbow[j],pt(-2.37,.83,1.74)[j],gesture)
+  }
+  const distal=unit(lerp([-.23*side,-(1-reach),.21+.79*reach],aim,gesture))
+  rig?.arm(side,shoulder,elbow,wrist,distal)
+  if(rig?.external)continue
   const rows=[[0,.42*S],[.25,.64*S,.13],[.61,.59*S,.14],[.9,.65*S,.17],[1.08,.51*S,.11]]
   tube(shoulder,elbow,rows,robe,8,16)
   tube(elbow,wrist,[[-.13,.32*S],[.02,.63*S,.14],[.41,.52*S,.18],[.8,.45*S,.11],[1,.411*S,.08],[1.02,.25*S]],robe,8,16)
   for(const a of [.8,.94])tube(elbow,wrist,[[a,.452*S],[a+.023,.45*S]],warmGold,2)
   const shadowAt=[wrist[0],.022,wrist[2]+.12]
-  m.contact(shadowAt,2.05*S,3.15*S,reach*.93)
+  m.contact(shadowAt,2.05*S,3.15*S,reach*.93*(1-Math.min(1,gesture)))
   // Fitted gloves with four independently bent fingers and an opposed thumb.
-  const distal=toward(wrist,add(wrist,[-.23*side,-(1-reach),.21+.79*reach]))
   const palm=add(wrist,distal,.34*S)
   const across=unit(cross(up,distal))
   const raised=unit(cross(distal,across))
@@ -132,7 +142,7 @@ export function visitor({m,cam},p,d){
  // Keep the hands and moving shadow, skip rebuilding thousands of hidden folds.
  const above=add(cam.basis[2],cam.basis[1],cam.f)
  const edge=[x-Math.sign(above[0])*3*S,0,z+3.1*S]
- if(!d.watch&&!d.local&&above[2]<0&&above[1]>0&&dot(add(edge,cam.eye,-1),above)>0)return
+ if(!rig?.external&&!d.watch&&!d.local&&above[2]<0&&above[1]>0&&dot(add(edge,cam.eye,-1),above)>0)return
  // Chair stays still while the visitor shifts weight into the seat.
  const chairZ=-p.tableD/2-p.distanceBack-.97*S
  for(const side of [-1,1]){
@@ -141,6 +151,11 @@ export function visitor({m,cam},p,d){
   m.turn([post[0],.34*S,chairZ],[[.135,0],[.15,.11],[.07,.19],[.15,.34],[0,.56]],gold,2,8)
  }
  m.box([p.seat,-1.64,chairZ],3*S,3.78*S,.22,[right,up,forward],[.14,.06,.04],1)
+ if(rig){
+  rig.draw(m)
+  if(!rig.external)m.glow(pt(0,2.13,1.47),.78,.78,cam.basis,gem,.17+.15*poseAmount)
+  return
+ }
  // A layered mantle. The centre front of each ring dips into a V.
  function cloak(width,height,depth,dip,fold=.11){
   return Array.from({length:32},(_,i)=>{

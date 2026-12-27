@@ -1,0 +1,187 @@
+import {add,mul,axes,rad,mix,ease,clamp} from './plan.js?visitor'
+import {rgb} from './light.js?visitor'
+import {slidePose,resting,held} from './board.js?visitor'
+import {fanPose} from './fan.js?visitor'
+import {prefab,rect,stamp} from './prefab.js'
+import {links,orbit,dissolve,rollTiming,rotateIndex} from './lab.js'
+const flat=axes(0,90),up=[0,1,0],white=[1,1,1]
+const lerp=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t))
+const tint=(c,x)=>c.map(v=>v*x)
+function spin([x,y,z],a){
+ const c=Math.cos(a),s=Math.sin(a)
+ return [add(mul(x,c),y,s),add(mul(y,c),x,-s),z]
+}
+function mimic(m,p,clock,jaw,kick,away){
+ const S=p.petScale*(1-.17*away),gold=[.92,.54,.18],wood=rgb(p.petColor),dark=[.09,.04,.07],eye=rgb(p.petEye)
+ const base=[p.petX-3.6*away,.24,p.petZ-1.84*away],axis=axes(p.petTurn,0),[x,y,z]=axis
+ const at=(u,v,w)=>add(add(add(base,x,S*u),y,S*v),z,S*w)
+ const block=(u,v,w,a,b,d,c,mat=0)=>m.box(at(u,v,w),a*S,b*S,d*S,axis,c,mat)
+ m.contact(add(base,up,-.21),S*2.7,S*2,.96)
+ for(const side of [-1,1]){
+  block(.51*side,-.044,.33,.34,.26,.46,dark)
+  block(.51*side,-.082,.51,.27,.15,.2,gold,2)
+ }
+ const lip=.48+.03*Math.sin(clock*3)-.09*kick
+ block(0,lip-.28,0,1.55,.52,1.04,wood,1)
+ block(0,lip-.5,0,1.62,.11,1.09,gold,2)
+ block(0,lip-.04,0,1.64,.1,1.1,gold,2)
+ block(0,lip+.005,0,1.46,.035,.98,[.055,.008,.032],8)
+ block(0,lip+.03,.27,.57,.05,.47,[.64,.073,.16],8)
+ const a=(28+Math.sin(clock*2.8)*3+jaw*p.gape)*rad
+ const cap=axes(p.petTurn,a/rad),hinge=at(0,lip,-.53)
+ const lid=(u,v,w,b,h,d,col,mat=0)=>m.box(add(add(add(hinge,cap[0],u*S),cap[1],v*S),cap[2],w*S),b*S,h*S,d*S,cap,col,mat)
+ lid(0,.22,.55,1.62,.44,1.12,wood,1)
+ lid(0,.45,.55,1.4,.09,.87,tint(wood,1.36),1)
+ lid(0,.03,.55,1.68,.08,1.18,gold,2)
+ for(const side of [-1,1]){
+  block(.56*side,lip-.25,.01,.115,.52,1.09,gold,2)
+  lid(.56*side,.24,.54,.13,.52,1.16,gold,2)
+  lid(.28*side,.26,1.12,.35,.26,.087,dark,8)
+  const blink=(clock%4.7)<.09?.02:.16
+  lid(.28*side,.26,1.18,.19,blink,.045,eye,8)
+  lid(.28*side,.26,1.21,.05,blink,.036,dark,8)
+  lid(.28*side,.5,.86,.23,.027,.13,eye,8)
+ }
+ for(let i=-3;i<=3;i++){
+  const h=i%2?.13:.22
+  lid(i*.21,-h*.4,1,.138,h,.11,[1,.89,.63],8)
+  lid(i*.21,-h*.92,1,.073,h*.42,.09,[1,.87,.62],8)
+  if(i<3)block(i*.21+.1,lip+.064,.49,.1,.12,.09,[1,.92,.78],8)
+ }
+ const mouth=at(0,lip+.43,.38)
+ m.glow(mouth,2*S,1.7*S,flat,eye,jaw*.41)
+ return mouth
+}
+function buttons(m,p,s,t){
+ const fade=1-ease(t/.68)
+ if(fade<=0)return
+ // Only the four physical seals accept clicks. The gold plaque stays passive.
+ for(let i=0;i<4;i++){
+  const id='b'+i,r=p.buttons*p['markSize'+i]*fade,hover=s.hover===id,pressed=s.pressed===id
+  const x=p.buttonX+p['markX'+i],z=p['markZ'+i],h=p.buttonY*(pressed?.39:hover?1.27:1)*fade,w=1.09*r
+  const top=[x,.12+h,z],trim=rgb(p.gold)
+  m.contact([x,.015,z],w*1.62,w*1.56,.9)
+  m.box([x,.06,z],w+.11*fade,w+.11*fade,.095,flat,trim,2)
+  m.box([x,.104+h*.5,z],w,w,h,flat,[.28,.13,.076],1)
+  m.panel(top,w,w,flat,tint(white,hover?2.5:1.91),3,rect(24+i))
+  if(!t)m.targets.push([id,top,w,w,flat])
+ }
+}
+function card(m,p,entry,pose,id,fade,lit){
+ if(!entry||!pose||fade>=1||pose.size<.005)return
+ const {axis,center,size}=pose,[x,y,z]=axis
+ const w=p.width*size,h=p.length*size,thick=p.thick*size
+ const front=add(center,z,thick/2+.003)
+ const tintCard=tint(white,lit?1.18:1)
+ if(id)m.targets.push([id,front,w,h,axis])
+ if(fade<=0){
+  m.box(center,w+(lit?.046:0),h+(lit?.046:0),thick,axis,lit?rgb(p.linkColor):[.51,.32,.13],lit?8:0)
+  m.panel(front,w,h,axis,tintCard,10,entry.uv)
+  return
+ }
+ // All disappearing cards use the same UV-space burn front, in either orientation.
+ const [l,t,r,b]=entry.uv,n=p.burnSize,rows=Math.round(n*4/3),edge=rgb(p.burnColor)
+ for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+  const a=(i+.5)/n,v=(j+.5)/rows,k=dissolve(p,a,v)-fade*(1+p.burnEdge)+p.burnEdge
+  if(k<=0)continue
+  const fire=k<p.burnEdge,drift=fire?(1-k/p.burnEdge)**2:0
+  let q=add(add(front,x,(a-.5)*w),y,(.5-v)*h)
+  if(fire)q=add(add(q,z,drift*.23),y,drift*.14)
+  const tex=[mix(l,r,i/n),mix(t,b,j/rows),mix(l,r,(i+1)/n),mix(t,b,(j+1)/rows)]
+  m.panel(q,w/n*(1.01-.78*drift),h/rows*(1.01-.78*drift),axis,fire?edge:tintCard,fire?8:10,tex)
+  if(fire&&(i+3*j)%7===0)m.glow(q,.43,.43,axis,edge,.52)
+ }
+}
+function atmosphere({m,cam},p,time){
+ const col=rgb(p.dustTint)
+ for(let i=0;i<p.motes*148;i++){
+  const h=(i*.317+time*p.drift*.14)%1,k=.5+.5*Math.sin(i*2.41+time*1.6)
+  const a=[(i*3.176%15)-7.5+.49*Math.sin(h*7+i),h*5,-9+(i*7.284%14)]
+  const sz=(.031+.12*k)*p.dustSize
+  m.glow(a,sz,sz,cam.basis,col,p.dustPower*k)
+  if(i%6===0)m.glow(a,sz*4,sz*4,cam.basis,col,p.haloPower*k*.5)
+ }
+ for(const pos of [[-p.candleX,p.candleH,p.candleZ],[5,2,-4.6],[5.76,1.2,-4.12]])
+  m.glow(add(pos,up,.23),2.45*p.halo,2.45*p.halo,cam.basis,rgb(p.flame),p.haloPower*(.9+.1*Math.cos(time*4)))
+}
+export function stage(atlas,art,heroes,price,viewport){
+ const cards=prefab(atlas,art,heroes,price)
+ const poses=[],preview=viewport.querySelector('#inspect')
+ let last,inspected
+ function inspect(s,p,images){
+  const entry=images.get(s.inspect)
+  preview.hidden=!entry
+  if(!entry){inspected=null;return}
+  const r=viewport.getBoundingClientRect()
+  const pop=s.inspect!=='sample'&&r.height<362&&!document.querySelector('#player.big')
+  const parent=pop?document.body:viewport
+  if(preview.parentNode!==parent)parent.append(preview)
+  const w=pop?innerWidth:r.width,h=pop?innerHeight:r.height
+  const width=Math.min(Math.sqrt(w*h*p.magnify*.0075),h*.71,w*.78)
+  const right=s.inspect!=='sample'&&s.inspectX<r.width*.5
+  const left=s.inspect==='sample'||w<510?(w-width)*.5:right?w-width-12:10
+  preview.style.cssText='width:'+width+'px;left:'+left+'px;position:'+(pop?'fixed':'absolute')+';z-index:31'
+  if(entry.img!==inspected){
+   inspected=entry.img;preview.replaceChildren(inspected);preview.setAttribute('aria-label',inspected.title)
+  }
+ }
+ return {handPose:i=>poses[i],draw(ctx,p,s,d,time,aspect){
+  const {m,cam,t}=ctx,images=cards.build(p,s)
+  if(atlas.dirty)stamp(atlas,s.locked)
+  const shade=[p.shade,p.shadeStop,p.shadeTint].join()
+  if(last!==shade){
+   viewport.style.setProperty('--corner','radial-gradient(ellipse at center,transparent '+p.shadeStop+'%,'+p.shadeTint+' 110%)')
+   viewport.style.setProperty('--density',p.shade);last=shade
+  }
+  inspect(s,p,images)
+  atmosphere(ctx,p,t||time)
+  m.targets.length=0
+  buttons(m,p,s,t)
+  const fx=s.fx,u=fx?.elapsed||0,roll=fx?.type==='roll',idx=s.slots.flatMap((k,i)=>k?[i]:[])
+  const rt=rollTiming(p,idx.length)
+  const jaw=roll?ease(u/rt.open)*(1-ease((u-rt.landed+.09)/.27)):0
+  const mouth=mimic(m,p,time,jaw,roll?Math.max(0,Math.sin((u-rt.swallowed)*22))*jaw:0,ease(t/.97))
+  const chosen=links(s.slots,p)
+  const linkTime=roll?u-rt.landed:fx?.type==='link'?u:-1
+  const vanish=ease((t-p.move*.6)/p.burnTime)
+  for(const i of idx){
+   let pose=resting(p,i),fade=vanish
+   if(fx?.type==='burn'&&i===chosen.anchor)fade=ease(u/p.burnTime)
+   const slide=s.slides.get(i)
+   if(slide){
+    const part=(time-slide.start)*1000/p.slide
+    if(part<1)pose=slidePose(slide.pose,pose,part)
+    else s.slides.delete(i)
+   }
+   if(roll&&u<rt.landed){
+    const target=rotateIndex(i),rank=idx.indexOf(i)
+    const start=rt.out+rank*p.beat
+    const inside=u<rt.out
+    const v=inside?ease((u-rt.open)/p.inhale):1-ease((u-start)/p.deal)
+    if(v>=1)continue
+    if(!inside)pose=resting(p,target)
+    pose.center=add(lerp(pose.center,mouth,v),up,Math.sin(v*Math.PI)*p.arch)
+    pose.axis=spin(pose.axis,(inside?-1:1)*v*.43)
+    pose.size*=1-v*.97
+   }
+   const primary=i===chosen.anchor,linked=chosen.related.includes(i)
+   const light=linkTime>=0&&(primary||linked)
+   if(light){
+    const motion=orbit(p,linkTime,primary)
+    pose.center=add(pose.center,motion.offset);pose.axis=spin(pose.axis,motion.angle)
+    if(motion.light>.01)m.glow(add(pose.center,up,-.035),2.3,2.7,flat,rgb(p.linkColor),motion.light*.96)
+   }
+   const id='s'+i
+   if(fade<1)m.contact([pose.center[0],.024,pose.center[2]],pose.size*2.31,pose.size*2.88,.83*(1-fade))
+   card(m,p,images.get(id),pose,t||fx?null:id,fade,light||s.hover===id)
+  }
+  poses.length=0
+  if(!s.watch&&t<p.burnTime)s.handCards.forEach((k,i)=>{
+   const id='h'+i,pose=s.drag&&s.chosen===i?held(p,cam,s.drag):
+    fanPose(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,0,s.chosen===i)
+   poses[i]=pose
+   const fade=fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime)
+   card(m,p,images.get(id),pose,t||fx?null:id,fade,s.hover===id||i===s.chosen)
+  })
+ }}
+}

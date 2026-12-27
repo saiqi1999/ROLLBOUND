@@ -1,3 +1,4 @@
+import {lab} from './lab.js'
 import {initial as table,groups as controls,parse as parseTable,timing,encode} from './plan.js'
 // Keep preview-only math in the workshop bundle, outside the game renderer’s export surface.
 import {clamp,ease,mix} from './plan.js?visitor'
@@ -16,12 +17,12 @@ export function composition(cast){
  return [...counts].sort((a,b)=>b[1]-a[1]).map(([id,n])=>[races[id],n])
 }
 const extra={
+ ...lab,
  '入场节奏':[
   ['walk','走近',1.65,.4,5,.05,'s'],['sit','落座',.85,.2,3,.05,'s'],['settle','落座停留',.45,0,3,.05,'s'],
   ['move','抬镜',1.45,.5,8,.05,'s'],['wait','半身停留',.2,0,2,.05,'s'],
   ['write','信息浮现',.65,.15,2,.05,'s'],['read','完整展示',1.55,.2,5,.05,'s'],
   ['withdraw','回到棋盘',1.05,.4,3,.05,'s'],['delay','起身前等待',.1,0,3,.05,'s'],
-  ['rise','起身用时',1.2,.35,5,.05,'s'],['stagger','逐排间隔',.22,0,.65,.01,'s'],
   ['speed','播放速度',1,.2,2,.05,'×']],
  '对手与浮字':[
   ['alias','玩家名称','灰烬旅人','text'],['cast','演示阵容',0,['兽人先锋','人类远征队','亡灵斥候','混编战团']],

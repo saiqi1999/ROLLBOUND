@@ -1,4 +1,6 @@
-import {unitGrade,units} from '../../src/data.ts'
+import {stage} from './stage.js'
+import {formation,fighterHeight,firstHP} from './lab.js'
+import {units} from '../../src/data.ts'
 import {scaledHealth} from '../../src/health.ts'
 import {visitor,pose} from './visitor.js'
 import {casts,composition,direction} from './arrival.js'
@@ -45,19 +47,19 @@ function floatName(el){
 // Workshop cast uses the same paper, sprite sheets, blade contact glow and
 // camera as the desk. All poses are analytic so reverse scrubbing is exact.
 function pieces({m,p,cam,t,team,art,portrait,clock},roster){
- const {deploy,charge,hit}=timing(p)
+ const {charge,hit}=timing(p)
  const yaw=Math.atan2(cam.basis[2][0],cam.basis[2][2])/rad
  const rush=ease((t-charge)/p.rush)
- function draw(kind,i,enemy,base){
+ function draw(kind,i,enemy){
   const dir=enemy?1:-1,lane=[0,-1,1][i%3],line=Math.floor(i/3)
   const spacing=Math.min(1,2.32/Math.max(1,Math.ceil((enemy?roster.length:team.length)/3)-1))
-  const start=deploy+.12*(i%3),arrive=ease((t-start)/1.06)
-  const r=enemy?ease((t-deploy+.48)/.83):base.r
-  if(enemy&&!r)return
-  const z=p.gap*lane+(line%2?.56:0)
-  const form=[dir*(p.split*.5+line*.93*spacing),.06,z]
-  const from=enemy?[3.01+line*.24,.03,lane*p.gap]:base.foot
-  const q=from.map((v,k)=>mix(v,form[k],arrive))
+  const form=formation(p,i,enemy?roster.length:team.length,enemy)
+  const start=p.delay+p.stagger*(i%3)
+  if(t<start)return
+  const r=ease((t-start)/p.rise),z=form[2],q=form.slice()
+  const natural=scaledHealth(units[kind].hp)
+  const hp=!enemy&&!i?firstHP(p,natural):natural
+  const height=fighterHeight(p,hp)
   const age=t-hit,beat=age-(i%3)*.19-(enemy?.38:0)
   const cycle=beat<0?-1:beat%1.52
   const dying=enemy?age-2.45-i*(1.25/Math.max(1,roster.length-1)):-1
@@ -69,15 +71,13 @@ function pieces({m,p,cam,t,team,art,portrait,clock},roster){
   q[0]=mix(q[0],reach,rush)
   if(strike)q[0]-=dir*Math.sin(cycle/.84*Math.PI)*.51
   if(flash)q[0]+=dir*.12
-  const size=mix(enemy?.0001:base.scale,p.height/Math.max(21,art.frames[kind].bounds.h)*mix(.84,1,r),r)
-  // Match the actual printed orientation at the hinge, even if the card spun.
-  const startYaw=enemy?yaw:Math.atan2(-base.basis[0][2],base.basis[0][0])/rad
-  const basis=enemy?axes(yaw,0):r===0?base.basis:axes(mix(startYaw,yaw,r),90*(1-r))
-  if(r>.01)m.contact([q[0],mix(p.thick*.75+.036,.031,arrive),q[2]],1.64,1.15,.83*r)
-  const moving=t>start&&arrive<1||t>charge&&rush<1
+  const size=height/Math.max(21,art.frames[kind].bounds.h)*mix(.33,1,r)
+  const basis=axes(yaw,90*(1-r))
+  if(r>0)m.contact([q[0],.031,q[2]],1.64,1.15,.83*r)
+  const moving=t>charge&&rush<1
   const move=dying>=0?'death':strike?'attack':moving?'walk':'idle'
   const sec=dying>=0?dying/.84:strike?cycle/.84:r<1?0:clock+i*.28
-  portrait(kind,q,basis,size,r===0?'card':move,sec,enemy,flash?.92:0)
+  portrait(kind,q,basis,size,move,sec,enemy,flash?.92:0)
   if(r>0&&r<1)m.glow(add(q,up,.08),1.38,.34,cam.basis,[1,.61,.21],Math.sin(r*Math.PI)*.84)
   if(strike&&line>0&&cycle<.44){
    for(let j=0;j<7;j++){
@@ -97,32 +97,34 @@ function pieces({m,p,cam,t,team,art,portrait,clock},roster){
    }
   }
  }
- team.forEach((a,i)=>draw(a.k,i,false,a))
- if(t>deploy-.48)roster.forEach((k,i)=>draw(k,i,true))
+ team.forEach((k,i)=>draw(k,i,false))
+ if(t>=p.delay)roster.forEach((k,i)=>draw(k,i,true))
 }
 
 // Adapter lives exclusively in the workshop entry. Neither the production
 // renderer nor its schema, storage keys or match clocks have to know about it.
-export function audience(view,caption,heroes,price){
- const art=heroes.map((kind,tile)=>({kind,tile,price:price(kind),grade:unitGrade(kind),name:units[kind].name,
-  attack:units[kind].atk,hp:scaledHealth(units[kind].hp)}))
- const byName=new Map(art.map(card=>[card.kind,card]))
+export function audience(view,caption,heroes,price,atlas,sprites,viewport,rig){
+ const sceneCards=stage(atlas,sprites,heroes,price,viewport)
  const title=floatName(caption)
- const live={revision:1,lit:new Set(),cards:art,disabled:[]}
- let plan,d,aspect
+ const live={revision:1,lit:new Set(),cards:[],disabled:[]}
+ let plan,d,aspect,state,seconds
  live.battle=ctx=>{
   const {cam}=ctx
   if(d.watch)cam.eye[1]+=2.54*plan.bodyScale
   cam.eye[0]+=d.portrait*(plan.seat+(plan.side?-1:1)*plan.portraitBias)
-  visitor(ctx,plan,d)
+  visitor(ctx,plan,d,rig)
   title(plan,d,cam,aspect)
-  pieces(ctx,casts[plan.cast])
+  sceneCards.draw(ctx,plan,state,d,seconds,aspect)
+  if(ctx.t>=ctx.p.delay)pieces({...ctx,team:state.slots.filter(Boolean)},casts[plan.cast])
  }
- return {...view,
+ return {...view,handPose:sceneCards.handPose,
   dropInfo(p,s,point){return view.dropInfo(direction(p,0).view,s,point)},
   render(p,s,clock,w,h){
    plan=p;aspect=w/h;d=direction(p,s.cursor)
-   const slots=s.slots.map(k=>byName.get(k)),handCards=s.handCards.map(k=>byName.get(k))
+   state=s;seconds=clock
+   const slots=Array(16).fill(null),handCards=[]
+   // The studio supplies its own physical seals, overlays and card hit surfaces.
+   d.view.buttonX=100;d.view.motes=0
    // A temporary wide view lets the artist inspect the deliberately offscreen
    // approach. Its camera never changes the player's shot or saved preset.
    if(s.watch){

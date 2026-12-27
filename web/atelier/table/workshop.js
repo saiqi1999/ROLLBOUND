@@ -3,19 +3,98 @@ import './workshop.css'
 import {nav} from '../nav.js'
 import {groups,initial,encode,parse,timeline,moon,cue} from './arrival.js'
 import {load,walnut,pages,price,heroes} from './surfaces.js'
-import {updateFan,updateTurn} from './fan.js'
+import {effectDuration,rollTiming} from './lab.js'
+import {clamp} from './plan.js?visitor'
+import {marks} from './prefab.js'
+import {updateFan} from './fan.js'
 import {rotate} from './board.js'
 import {initialShop,scene} from './sequence.js'
 import {audience} from './audience.js'
+import {createKeeper,parseModel} from './keeper.js'
 
 const $=id=>document.getElementById(id), canvas=$('stage')
 nav('table')
 document.querySelector('nav [aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
-const key='rollbound.table.audience.1',undo=[]
+const key='rollbound.table.laboratory.1',undo=[]
 let p={...initial}
-try{const data=localStorage.getItem(key)??localStorage.getItem('rollbound.table.1');if(data)p=parse(data)}catch{$('saved').textContent='本机草稿不可读'}
+try{const data=localStorage.getItem(key)??localStorage.getItem('rollbound.table.audience.1')??localStorage.getItem('rollbound.table.1');if(data)p=parse(data)}catch{$('saved').textContent='本机草稿不可读'}
 let view,clock=0,stamp=0,infoUntil=0,dirty=true
 const s={...initialShop(),orbit:[0,0,1],fold:0,raised:[],spinAt:-1,hover:null,pressed:null,cursor:0,t:0,play:true,entry:true,spin:0,bump:0}
+let inspectTimer,inspectId,holding=false
+function closeCard(){
+ clearTimeout(inspectTimer);inspectId=null;s.inspect=null;dirty=true
+}
+function prepareCard(id,x,touch){
+ if(s.inspect==='sample'&&!touch)return
+ if(!touch&&inspectId===id)return
+ closeCard()
+ if(!/^[hs]\d+$/.test(id)||s.fx||s.t||s.chosen>=0)return
+ if(id[0]==='s'&&!s.slots[+id.slice(1)])return
+ inspectId=id
+ inspectTimer=setTimeout(()=>{
+  if(inspectId!==id||s.t||s.fx||s.drag||s.watch)return
+  s.inspect=id;s.inspectX=x-canvas.getBoundingClientRect().left;holding=touch;dirty=true
+ },touch?p.pressMs:p.hoverMs)
+}
+function clearEffect(){
+ if(s.fx?.type==='roll'){
+  if(s.fx.commit&&!s.fx.rotated)s.slots=rotate(s.fx.slots)
+  if(!s.fx.commit)s.slots=s.fx.slots
+ }
+ if(s.fx?.type==='refresh')refresh()
+ s.fx=null;s.spinAt=-1
+}
+function refresh(){
+ s.cycles++;s.handCards=Array.from({length:4},(_,i)=>heroes[(5+4*s.cycles+i)%heroes.length])
+}
+function startEffect(type,commit=false){
+ if(!commit)seek(timeline(p).ready)
+ else if(s.entry){s.cursor=timeline(p).ready;s.entry=s.play=false}
+ closeCard()
+ s.fx={type,elapsed:0,paused:false,slots:[...s.slots],commit}
+ s.spinAt=type==='roll'?1:-1
+ s.chosen=-1;s.slides.clear();s.hover=null;dirty=true
+}
+function playEffect(dt){
+ const f=s.fx
+ if(!f)return
+ const n=f.slots.filter(Boolean).length,duration=effectDuration(p,f.type,n)
+ if(!f.paused)f.elapsed+=dt*p.speed
+ else if(f.fraction!=null)f.elapsed=duration*f.fraction
+ if(f.type==='roll'){
+  f.rotated=f.elapsed>=rollTiming(p,n).landed
+  s.slots=f.rotated?rotate(f.slots):f.slots
+  s.fold=Math.min(1,f.elapsed*1000/p.foldMs)
+ }
+ if(f.elapsed>=duration&&!f.paused){
+  if(f.type==='roll')f.commit=true
+  clearEffect()
+  message(f.type==='refresh'?'已刷新手牌':f.type==='roll'?'吐牌落位，联动完成':'效果预览结束')
+ }
+ $('fxclock').value=clamp(f.elapsed/duration)
+ dirty=true
+}
+$('sample').onclick=()=>{
+ const open=s.inspect==='sample';seek(timeline(p).ready)
+ if(!open)s.inspect='sample'
+}
+for(const id of ['link','burn','roll'])$(id).onclick=()=>startEffect(id)
+$('fxpause').onclick=()=>{if(s.fx){s.fx.paused=!s.fx.paused;s.fx.fraction=+$('fxclock').value;dirty=true}}
+$('fxclock').oninput=e=>{
+ const pos=+e.target.value
+ if(!s.fx)startEffect(lastEffect)
+ s.fx.paused=true;s.fx.fraction=pos;s.fx.elapsed=pos*effectDuration(p,s.fx.type,s.fx.slots.filter(Boolean).length)
+ playEffect(0)
+}
+let lastEffect='roll'
+function updateEffects(){
+ if(s.fx&&s.fx.type!=='refresh')lastEffect=s.fx.type
+ $('sample').classList.toggle('active',s.inspect==='sample')
+ for(const id of ['link','burn','roll'])$(id).classList.toggle('active',s.fx?.type===id)
+ $('fxpause').disabled=!s.fx
+ $('fxpause').textContent=s.fx?.paused?'继续':'暂停'
+}
+
 let lastPaint=0
 function frame(now){
  const step=stamp?Math.min(.15,(now-stamp)*.001):0
@@ -31,7 +110,7 @@ function frame(now){
   }
   s.t=Math.max(0,s.cursor-a.ready)
  }
- updateTurn(s,clock)
+ playEffect(step)
  const box=canvas.getBoundingClientRect(),scale=Math.min(window.devicePixelRatio||1,p.limit/Math.max(box.width,box.height))/p.pixel
  const w=Math.max(1,Math.round(box.width*scale)),h=Math.max(1,Math.round(box.height*scale))
  if(dirty||animating||(!s.t&&now-lastPaint>41)||canvas.width!==w||canvas.height!==h){
@@ -42,6 +121,7 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 function update(){
+ updateEffects()
  const a=timeline(p),t=s.cursor
  $('time').value=t
  $('readout').textContent=t.toFixed(2)+' / '+a.total.toFixed(2)+' s'
@@ -50,8 +130,8 @@ function update(){
  $('walk').classList.toggle('active',s.watch)
  const id=t<a.seat?'shop':t<=a.ready?'seat':t<a.name?'portrait':t<a.returnAt?'identity':t<a.rise?'':t<a.charge?'stand':'battle'
  for(const btn of $('shots').children)btn.classList.toggle('active',id===btn.id)
- $('cue').textContent=s.spinAt>=0?'转动':s.chosen>=0?'放牌':cue(p,t)
- if(clock>infoUntil)$('status').textContent=s.watch?'旁观机位仅供调动作，点「商店」回到玩家视角。':s.t?'拖动时间轴查看各段，点「商店」返回整备。':
+ $('cue').textContent=s.fx?({roll:'宝箱摇盘',link:'联动',burn:'溶解',refresh:'刷新'})[s.fx.type]:s.chosen>=0?'放牌':cue(p,t)
+ if(clock>infoUntil)$('status').textContent=s.fx?'拖动效果进度可逐帧预览。':s.inspect==='sample'?'调节右侧样牌及描述参数，点「样牌」收起。':s.hover?.[0]==='b'?(marks[+s.hover[1]]||'金币'):s.watch?'旁观机位仅供调动作，点「商店」回到玩家视角。':s.t?'拖动时间轴查看各段，点「商店」返回整备。':
   s.drag?'在轮盘上松手，放入最近空位。':s.chosen>=0?'选中后点轮盘放牌，点空白处取消。':
   t<a.seat?'留意桌沿的影子与双手。':'点「开战」看对手，点「全段」从入座开始。'
 }
@@ -60,7 +140,7 @@ function seek(t,play=false,entry=false,watch=false){
  s.cursor=Math.max(0,Math.min(a.total,t));s.play=play;s.entry=entry
  s.watch=watch&&s.cursor<=a.ready
  s.t=Math.max(0,s.cursor-a.ready)
- if(s.spinAt===0)s.slots=rotate(s.slots)
+ closeCard();clearEffect()
  s.fold=0;s.raised=[];s.spinAt=-1;s.spin=s.bump=0
  s.chosen=-1;s.hover=null;s.drag=null;s.target=-1;s.slides.clear();dirty=true;infoUntil=0
 }
@@ -83,11 +163,27 @@ function cues(){
 }
 cues()
 async function start(){
- const art=await load()
- view=audience(scene(canvas,pages(),art,walnut()),$('visitor-name'),heroes,price)
+ const image=new Image()
+ image.src=import.meta.env.BASE_URL+'keeper-study.png'
+ const [art]=await Promise.all([load(),image.decode().catch(()=>null)])
+ const atlas=pages(),rig=image.naturalWidth?createKeeper(atlas,image):null
+ const state=$('modelstate')
+ if(!rig)state.textContent='原图加载失败，使用原始黑袍'
+ $('modelinput').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file||!rig)return
+  e.target.value=''
+  state.textContent='加载并绑定骨骼…'
+  try{
+   const mesh=await parseModel(await file.arrayBuffer())
+   rig.set(mesh);state.textContent='本次预览 · '+file.name;$('identity').click()
+  }catch(error){state.textContent='导入失败 · '+error.message}
+ }
+ $('builtin').onclick=()=>{rig?.set();state.textContent='内置原画模型 · 九骨骼';$('identity').click()}
+ view=audience(scene(canvas,atlas,art,walnut()),$('visitor-name'),heroes,price,atlas,art,$('viewport'),rig)
  const shot=location.hash.slice(1)
  if(shot==='play')$('home').click()
- else if(['walk','seat','portrait','identity','stand','battle'].includes(shot))$(shot).click()
+ else if(['sample','link','roll','burn','walk','seat','portrait','identity','stand','battle'].includes(shot))$(shot).click()
  $('loading').hidden=true
  requestAnimationFrame(frame)
 }
@@ -131,6 +227,12 @@ for(const [title,fields] of Object.entries(groups)){
  section.innerHTML='<summary>'+title+'</summary>'
  section.open=inputs.length===0
  $('controls').append(section)
+ if(title==='对手模型与姿势'){
+  const panel=document.createElement('div')
+  panel.className='model'
+  panel.innerHTML='<img src="./keeper-study.png" alt="黑袍建模原图"><div><a href="./keeper-study.png" download>下载原图</a><a target="_blank" rel="noopener" href="https://studio.tripo3d.ai/">前往 Tripo ↗</a><label>导入 GLB<input id="modelinput" type="file" accept=".glb"></label><button id="builtin">还原</button></div><small id="modelstate">内置原画模型 · 九骨骼</small><small>导入正面 A 姿势的全身模型，使用内嵌贴图、未压缩 GLB。按肩肘位置自动绑定，局部可能需修正。外部模型仅在本页预览。</small>'
+  section.append(panel)
+ }
  for(const [key,label,v,a,b,step,unit] of fields){
   const row=document.createElement('label')
   row.className='param'
@@ -149,9 +251,12 @@ for(const [title,fields] of Object.entries(groups)){
    if(!changing)record()
    changing=true
    p[key]=typeof v==='string'?el.value:+el.value;show();save()
+   if(title==='卡牌预制件'&&!s.inspect)$('sample').click()
+   if(title==='对手模型与姿势'&&!s.t)$('identity').click()
+   if(title==='战斗与体型'&&!s.t)$('stand').click()
   }
   el.onchange=()=>{changing=false}
-  if(a==='text')el.onfocus=()=>{if(!s.play&&!s.t)$('identity').click()}
+  if(a==='text')el.onfocus=()=>{if(!s.t)$('identity').click()}
   inputs.push(show)
   row.append(label,el,out);section.append(row)
  }
@@ -199,6 +304,7 @@ $('leave').onclick=()=>{$('player').classList.remove('big');dirty=true}
 window.addEventListener('keydown',e=>{
  if($('transfer').open)return
  if(e.key==='Escape'){
+  if(s.inspect){closeCard();return}
   if(s.chosen>=0){s.chosen=s.target=-1;s.drag=null;drag=null;infoUntil=0;dirty=true}
   else $('leave').click()
  }
@@ -211,7 +317,7 @@ function rememberView(){
 }
 function resetView(){if(s.watch)$('seat').click();s.orbit=[initial.orbitYaw,initial.orbitPitch,initial.orbitZoom];rememberView();dirty=true}
 $('resetview').onclick=resetView
-$('restart').onclick=()=>{Object.assign(s,initialShop());seek(0,true,true);message('演示阵容已还原')}
+$('restart').onclick=()=>{seek(0,true,true);Object.assign(s,initialShop());message('演示阵容已还原')}
 function buy(i,pointer,dragged){
  const kind=s.handCards[i]
  if(!kind||s.play&&!s.entry||s.t)return
@@ -229,7 +335,7 @@ function buy(i,pointer,dragged){
  s.chosen=-1;message('棋子已放到桌上')
 }
 function activate(id,pointer){
- if(s.t||s.play&&!s.entry||s.spinAt>=0)return
+ if(s.t||s.play&&!s.entry||s.fx)return
  if(id?.[0]==='b'){
   if(id==='b4')return
   if(id==='b3'){seek(s.cursor,true);return}
@@ -239,17 +345,18 @@ function activate(id,pointer){
   s.money--;s.chosen=-1
   if(id==='b0'){
    s.slides.clear()
-   s.spinAt=0;message('手牌收起，轮盘转动',p.foldMs/1000+.58)
+   startEffect('roll',true)
   }else{
-   s.cycles++;s.handCards=Array.from({length:4},(_,i)=>heroes[(5+4*s.cycles+i)%heroes.length])
-   message('已刷新手牌')
+   startEffect('refresh',true)
   }
  }else if(id?.[0]==='h'){
   const index=+id[1]
   s.chosen=s.chosen===index?-1:index
   s.hover=null;infoUntil=0
  }else if(s.chosen>=0)buy(s.chosen,pointer,false)
- else s.chosen=-1
+ else if(id?.[0]==='s'&&s.slots[+id.slice(1)]){
+  apply({source:+id.slice(1)+1});startEffect('link')
+ }else s.chosen=-1
 }
 const pointers=new Map()
 let drag,pinch
@@ -269,12 +376,14 @@ function zoom(size){s.orbit[2]=Math.round(100*Math.min(1.65,Math.max(.62,size)))
 let zoomEnd
 canvas.onwheel=e=>{e.preventDefault();if(s.watch)return;zoom(s.orbit[2]*Math.exp(e.deltaY*.001));clearTimeout(zoomEnd);zoomEnd=setTimeout(rememberView,180)}
 canvas.onpointerdown=e=>{
- if(s.watch||!view||e.button!==0||s.spinAt>=0)return
+ if(s.watch||!view||e.button!==0||s.fx)return
+ holding=false;closeCard()
  canvas.setPointerCapture(e.pointerId)
  const x=e.clientX,y=e.clientY
  pointers.set(e.pointerId,{x,y})
- if(pointers.size>1){s.target=s.chosen=-1;drag=null;s.drag=s.pressed=null;pinch=gap();return}
+ if(pointers.size>1){closeCard();s.target=s.chosen=-1;drag=null;s.drag=s.pressed=null;pinch=gap();return}
  const id=hit(x,y)
+ if(e.pointerType!=='mouse')prepareCard(id,x,true)
  drag={x,y,id,orbit:[...s.orbit]};s.pressed=id;dirty=true
 }
 canvas.onpointermove=e=>{
@@ -284,7 +393,7 @@ canvas.onpointermove=e=>{
  if(pointers.size>=2){zoom(s.orbit[2]*pinch/gap());pinch=gap();return}
  if(drag&&pointers.has(e.pointerId)){
   const dx=x-drag.x,dy=y-drag.y
-  if(Math.hypot(dx,dy)>6)drag.moved=true
+  if(Math.hypot(dx,dy)>6){drag.moved=true;closeCard()}
   if(!drag.moved)return
   if(drag.id?.[0]==='h'){
    s.chosen=+drag.id[1];infoUntil=0
@@ -296,11 +405,13 @@ canvas.onpointermove=e=>{
  }
  s.target=s.chosen>=0&&view?view.dropInfo(p,s,pointer(x,y)).target:-1
  s.hover=hit(x,y)
+ if(!drag&&e.pointerType==='mouse')prepareCard(s.hover,x,false)
  canvas.style.cursor=s.hover?'pointer':drag?'grabbing':'grab'
 }
 function release(e){
  pointers.delete(e.pointerId)
- if(drag&&e.type==='pointerup'){
+ if(holding||e.pointerType!=='mouse')closeCard()
+ if(!holding&&drag&&e.type==='pointerup'){
   const pos=pointer(e.clientX,e.clientY)
   if(!drag.moved)activate(drag.id,pos)
   else if(s.drag)buy(s.chosen,pos,true)
@@ -310,7 +421,8 @@ function release(e){
  s.target=-1;drag=null;s.pressed=s.drag=s.hover=null;dirty=true
 }
 canvas.onpointerup=canvas.onpointercancel=release
-canvas.onpointerleave=()=>{s.hover=null;s.target=-1}
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onpointerleave=()=>{if(s.inspect!=='sample')closeCard();s.hover=null;s.target=-1}
 canvas.addEventListener('webglcontextlost',e=>{
  e.preventDefault();$('loading').hidden=false;$('loading').textContent='图形设备正在恢复…'
 })

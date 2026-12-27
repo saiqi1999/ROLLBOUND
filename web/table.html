@@ -11,9 +11,14 @@
 <button id="play" class="gold">▶ 开战</button><button id="expand">放大</button></div>
 <div id="viewport">
 <canvas id="stage" aria-label="立体商店与桌面战斗预览"></canvas>
+<div id="inspect" hidden></div>
 <div id="visitor-name" hidden><i aria-hidden="true"></i><strong></strong><div class="traits"></div></div>
 <div id="loading">正在铺设木桌与棋子…</div>
 <button id="leave">退出放大</button>
+</div>
+<div class="bench" id="bench">
+<button id="sample">样牌</button><button id="link">联动</button><button id="burn">溶解</button><button id="roll">宝箱摇盘</button><button id="fxpause">暂停</button>
+<input id="fxclock" type="range" min="0" max="1" step=".001" value="0" aria-label="效果进度">
 </div>
 <div class="transport"><button id="home" title="从走近到交战，重播全部镜头">↺ 全段</button>
 <div id="scrub"><input type="range" id="time" min="0" max="10" step=".01" value="0" aria-label="入座至开战时间轴"><div id="cues"></div></div>
@@ -29,7 +34,7 @@
 </aside>
 </main>
 <dialog id="transfer"><div class="head"><h2>立体桌面 · RB3D-1</h2><button id="close">关闭</button></div>
-<p>粘贴配置即可恢复参数。对手名称、演示阵容和节奏随方案保存，播放进度与手牌操作不保存。</p>
+<p>粘贴配置即可恢复参数。对手名称、演示阵容和节奏随方案保存，播放进度、手牌操作与导入的模型不保存。</p>
 <textarea id="json" spellcheck="false" aria-label="桌面方案"></textarea>
 <div class="actions"><button id="download">下载 JSON</button><button id="import">导入文本</button><button id="copy2" class="gold">复制</button></div><p role="status" id="error"></p></dialog>
 <script type="module" src="./atelier/table/workshop.js"></script></body></html>
