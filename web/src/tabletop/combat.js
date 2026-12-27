@@ -1,3 +1,4 @@
+import {spin} from '../../atelier/table/geometry.js'
 import {actorFeedback} from '../playback.ts'
 import {currentAttack,maxHealth,deployed} from '../battle/unit-state.ts'
 import {COMBAT,isRanged} from '../battle/model.ts'
@@ -5,8 +6,7 @@ import {attackContactMs,HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from '../battle/a
 import {ATTACK_MS,DEATH_MS,COMBAT_TICK_MS} from '../timing.ts'
 import {formatStat} from '../health.ts'
 import {axes,add,mix,clamp,ease,timing,rad} from '../../atelier/table/plan.js'
-import {spin} from '../../atelier/table/geometry.js'
-import {twist} from '../../atelier/table/board.js'
+import {fighterHeight,formation} from '../../atelier/table/lab.js'
 import {project} from './model.js'
 
 const up=[0,1,0],lerp=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t))
@@ -16,14 +16,18 @@ const sideColor=[[.41,.91,1],[1,.42,.2]]
 // This is a view of PlaybackFrame. It never advances the simulation, selects
 // opponents, rolls for damage or decides when a unit leaves the field.
 export function combat(initial,plan,canvas,hud,reduced){
- const {deploy,charge,hit}=timing(plan)
+ const {charge,hit}=timing(plan)
  const opening=!initial.openingResolved&&!initial.runtime.tick&&!reduced
  const approach=opening?Math.round(hit*1000):0
  const effects=new Map(),c=hud.getContext('2d')
  let state=initial,from=initial,time=opening?0:hit+1,frameAt=-1,previousFrame
  let speed=1,paused=false,hits=[],rect
- const live=initial.units.filter(deployed)
- const scale=Math.min(1,Math.sqrt(12/Math.max(live.length,1)))
+ // Assign positions once so deaths and summons never reorder the opening.
+ const places=new Map()
+ for(const side of [0,1]){
+  const party=initial.units.filter(u=>u.side===side&&deployed(u))
+  party.forEach((u,i)=>places.set(u.id,{i,form:formation(plan,i,party.length,side)}))
+ }
  function set(next,frame,rate,stop){
   speed=rate;paused=stop
   if(frame===previousFrame&&next===state)return
@@ -83,44 +87,40 @@ export function combat(initial,plan,canvas,hud,reduced){
   c.strokeText(value,x,y);c.fillText(value,x,y)
  }
  let camNow
- function draw({m,p,cam,t,team,art,portrait}){
+ function draw({m,p,cam,t,art,portrait}){
   camNow=cam
   const width=canvas.width,height=canvas.height
   if(hud.width!==width||hud.height!==height){hud.width=width;hud.height=height}
   c.setTransform(width/rect.width,0,0,height/rect.height,-rect.left*width/rect.width,-rect.top*height/rect.height)
   c.clearRect(rect.left,rect.top,rect.width,rect.height)
   hits=[]
-  const start=new Map(team.map(a=>[a.unitId,a])),actors=state.runtime.actors
+  const actors=state.runtime.actors
   const elapsed=(time-frameAt)*1000,progress=reduced?1:clamp(elapsed/COMBAT_TICK_MS)
   const yaw=Math.atan2(cam.basis[2][0],cam.basis[2][2])/rad
   const rush=ease((t-charge)/p.rush)
   const fighters=[]
   for(const unit of state.units){
    const id=unit.id,k=unit.kind,a=actors[id],fx=effects.get(id)
-   const base=start.get(id),dir=unit.side?1:-1
-   if(!deployed(unit)&&fx?.death===undefined){
-    if(base&&t<deploy)portrait(k,base.foot,base.basis,base.scale,'card',0)
-    continue
-   }
+   const base=places.get(id),dir=unit.side?1:-1
+   if(!deployed(unit)&&fx?.death===undefined)continue
    if(!a)continue
    const dead=fx?.death===undefined?-1:time-fx.death
    const end=(fx?.fly?KNOCKOUT_FLIGHT_MS:DEATH_MS)/1000
    if(dead>=end)continue
    const old=from.runtime.actors[id]?.position,b=art.frames[k].bounds
-   const arrive=ease((t-deploy-.12*(fighters.length%3))/1.06)
-   const r=base?base.r:ease((t-deploy+.48)/.83)
-   if(!base&&!r)continue
+   const start=p.delay+p.stagger*((base?.i??0)%3)
+   if(t<start)continue
+   const r=ease((t-start)/p.rise)
    const foot=field(a.position,p)
    const dest=old?lerp(field(old,p),foot,progress):foot
-   const form=[dir*(p.split*.5+Math.abs(dest[0])*.51),.055,dest[2]]
-   const q=lerp(lerp(base?.foot??[dir*3.01,.03,dest[2]],form,arrive),dest,rush)
-   const axis=spin(axes(yaw*r,90*(1-r)),base?twist(base.i)*(1-r):0)
-   const moving=(arrive>0&&arrive<1)||(rush>0&&rush<1)||(old&&progress<1&&
+   const q=base&&rush<1?lerp(base.form,dest,rush):dest
+   const axis=axes(yaw,90*(1-r))
+   const moving=(rush>0&&rush<1)||(old&&progress<1&&
     (old.x!==a.position.x||old.y!==a.position.y))
    const swing=(time-fx?.swing)*1000
    const hitAge=time-fx?.impact
    const attacking=swing>=0&&swing<ATTACK_MS
-   const flip=r>.5&&a.facing===-1
+   const flip=t<charge?!!unit.side:a.facing===-1
    if(attacking&&!reduced&&actors[fx.target]){
     const target=field(actors[fx.target].position,p)
     const point=clamp(swing/Math.max(1,attackContactMs(k)))
@@ -141,10 +141,10 @@ export function combat(initial,plan,canvas,hud,reduced){
    }
    const action=dead>=0?'death':attacking?'attack':moving?'walk':'idle'
    const sec=dead>=0?dead/end:attacking?swing/ATTACK_MS:r<1?0:time+fighters.length*.28
-   const height=p.height*scale
-   const size=mix(base?.scale??.00001,height/Math.max(21,b.h),r)
+   const height=fighterHeight(p,maxHealth(unit))
+   const size=height/Math.max(21,b.h)*mix(.33,1,r)
    const flash=hitAge>=0&&hitAge<.095?.84:0
-   if(r>.01)m.contact([q[0],mix(p.thick*.75+.036,.031,arrive),q[2]],1.64*scale,1.15*scale,.83*r)
+   if(r>.01)m.contact([q[0],.031,q[2]],height*1.37,height*.96,.83*r)
    if(r>0&&r<1)m.glow(add(q,up,.08),1.38,.34,cam.basis,[1,.61,.21],Math.sin(r*Math.PI)*.84)
    if(!reduced&&time-fx?.buff<.35)m.glow(add(q,up,.42),1.7,1.65,cam.basis,[.44,1,.63],.65)
    if(hitAge>=0&&hitAge<.22){
@@ -155,7 +155,7 @@ export function combat(initial,plan,canvas,hud,reduced){
      m.panel(pos,.043,.17*(1-u),spin(cam.basis,j*2.4),[1,.88,.46],8)
     }
    }
-   portrait(k,q,axis,size,r===0?'card':action,sec,flip,flash)
+   portrait(k,q,axis,size,action,sec,flip,flash)
    fighters.push({unit,q,height,dead,fx,hitAge})
   }
   if(t>=charge)for(const {unit,q,height,dead,fx,hitAge} of fighters.sort((a,b)=>a.q[2]-b.q[2])){

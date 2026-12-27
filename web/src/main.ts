@@ -388,11 +388,12 @@ async function spinShop(){
     if(!result)return;
     save();
     shopSpend(cost,.76);
-    table?.hand?.roll(result);
-    await playShopSpin(host,previous,result,controller.signal,event=>{
-      table?.hand?.link(event);
-      message.textContent=event.text;
-    });
+    if(table?.hand){
+      await table.hand.play(result,controller.signal,event=>{message.textContent=event.text;});
+      paintShopBoard(app,run);
+    }else{
+      await playShopSpin(host,previous,result,controller.signal,event=>{message.textContent=event.text;});
+    }
   }catch(error){
     console.error('Unable to play the shop reels',error);
     paintShopBoard(app,run);
@@ -849,6 +850,7 @@ app.addEventListener('click',event=>{
         save();
         clearShopHand();
         paintShopControls(app,run,'refresh');
+        table?.hand?.refresh();
         paintSpinSummary(app,run);
         playSound('refresh',{gain:.62});
         shopSpend(REFRESH_COST);

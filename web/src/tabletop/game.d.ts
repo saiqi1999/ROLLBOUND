@@ -5,8 +5,12 @@ import type {PlaybackFrame} from '../playback.ts'
 export type TableHand={
   release(x:number,y:number,tag:boolean):{slot?:number;play():void}|undefined
   fold():Promise<void>
-  roll(result:ShopSpinResult):void
-  link(event:ShopEvent):void
+  play(result:ShopSpinResult,stop:AbortSignal,onEvent:(event:ShopEvent)=>void):Promise<void>
+  refresh():void
+  inspect(node:HTMLElement):boolean
+  hide():void
+  readonly hoverMs:number
+  readonly pressMs:number
   finish():void
 }
 export type TableView={

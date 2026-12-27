@@ -1,4 +1,5 @@
 import '../style.css'
+import preset from '../../src/tabletop/plan.json'
 import './workshop.css'
 import {nav} from '../nav.js'
 import {groups,initial,encode,parse,timeline,moon,cue} from './arrival.js'
@@ -16,7 +17,8 @@ const $=id=>document.getElementById(id), canvas=$('stage')
 nav('table')
 document.querySelector('nav [aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
 const key='rollbound.table.laboratory.1',undo=[]
-let p={...initial}
+const published=parse(JSON.stringify(preset))
+let p={...published}
 try{const data=localStorage.getItem(key)??localStorage.getItem('rollbound.table.audience.1')??localStorage.getItem('rollbound.table.1');if(data)p=parse(data)}catch{$('saved').textContent='本机草稿不可读'}
 let view,clock=0,stamp=0,infoUntil=0,dirty=true
 const s={...initialShop(),orbit:[0,0,1],fold:0,raised:[],spinAt:-1,hover:null,pressed:null,cursor:0,t:0,play:true,entry:true,spin:0,bump:0}
@@ -268,7 +270,7 @@ if(matchMedia('(orientation:landscape) and (max-height:600px)').matches)
 function apply(obj){
  record();p={...p,...obj};save();sync()
 }
-$('reset').onclick=()=>apply(initial)
+$('reset').onclick=()=>apply(published)
 $('undo').onclick=()=>{if(undo.length){p=parse(undo.pop());save();sync()}}
 const looks=[
  {wood:2,stain:'#c39169',paper:'#eeb670',key:'#dba670',ambient:.32,sky:'#ffff00',fire:.9,flame:'#ff9d43',gold:'#d99b45',power:.52,vignette:.92},
@@ -315,7 +317,7 @@ function rememberView(){
  if(p.orbitYaw===orbitYaw&&p.orbitPitch===orbitPitch&&p.orbitZoom===orbitZoom)return
  apply({orbitYaw,orbitPitch,orbitZoom})
 }
-function resetView(){if(s.watch)$('seat').click();s.orbit=[initial.orbitYaw,initial.orbitPitch,initial.orbitZoom];rememberView();dirty=true}
+function resetView(){if(s.watch)$('seat').click();s.orbit=[published.orbitYaw,published.orbitPitch,published.orbitZoom];rememberView();dirty=true}
 $('resetview').onclick=resetView
 $('restart').onclick=()=>{seek(0,true,true);Object.assign(s,initialShop());message('演示阵容已还原')}
 function buy(i,pointer,dragged){

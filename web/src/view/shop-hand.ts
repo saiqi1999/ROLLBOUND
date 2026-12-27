@@ -70,6 +70,7 @@ export function bindShopHand(
   document.body.append(preview);
 
   function hidePreview(){
+    table?.()?.hide();
     window.clearTimeout(previewTimer);
     preview.hidden=true;
     previewFace?.setAttribute('aria-describedby',previewDescription);
@@ -78,6 +79,8 @@ export function bindShopHand(
 
   function showPreview(face:HTMLButtonElement){
     if(!face.isConnected)return false;
+    const hand=table?.();
+    if(hand)return hand.inspect(face);
     const details=describe(face);
     if(!details)return false;
     if(previewFace!==face)hidePreview();
@@ -217,7 +220,7 @@ export function bindShopHand(
     const fromInfo=event.relatedTarget instanceof Element&&event.relatedTarget.closest('.hand-info');
     if(!tile||(!fromInfo&&handTile(event.relatedTarget)===tile))return;
     const face=tile.querySelector<HTMLButtonElement>('.hand-face')!;
-    schedulePreview(face,hoverDelay);
+    schedulePreview(face,table?.()?.hoverMs??hoverDelay);
   },{signal});
   root.addEventListener('pointerout',event=>{
     const tile=handTile(event.target);
@@ -240,7 +243,7 @@ export function bindShopHand(
     const {clientX:x,clientY:y,pointerId}=event;
     const pointer:Gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId,previewed:false};
     gesture=pointer;
-    if(event.pointerType!=='mouse')schedulePreview(face,holdDelay,()=>{pointer.previewed=true;});
+    if(event.pointerType!=='mouse')schedulePreview(face,table?.()?.pressMs??holdDelay,()=>{pointer.previewed=true;});
   },{signal});
 
   document.addEventListener('pointermove',event=>{
@@ -279,7 +282,7 @@ export function bindShopHand(
     if(!overlay){
       gesture=undefined;
       suppressClick=previewed;
-      if(!previewed)hidePreview();
+      if(!previewed||table?.())hidePreview();
       return;
     }
     suppressClick=true;

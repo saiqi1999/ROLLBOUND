@@ -1,6 +1,5 @@
 import {lab} from './lab.js'
 import {initial as table,groups as controls,parse as parseTable,timing,encode} from './plan.js'
-// Keep preview-only math in the workshop bundle, outside the game renderer’s export surface.
 import {clamp,ease,mix} from './plan.js?visitor'
 import {unitRaces,races} from '../../src/data.ts'
 

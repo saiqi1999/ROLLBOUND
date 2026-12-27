@@ -176,7 +176,7 @@ function paintHand(root:HTMLElement,run:Run,mode:HandPaintMode,frozenSlots:numbe
         ...state,grade:unitGrade(kind),unitTitle:offer.identity?{kindName:unit.name,personalName:name}:undefined,stats:{attack,health},effect:{id,text:unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts,sacrifices:run.sacrifices})||'无额外效果'},
       });
   });
-  const refreshing=mode==='refresh';
+  const refreshing=mode==='refresh'&&!root.hasAttribute('data-table');
   clearOffers(hand,outgoing,refreshing);
   hand.innerHTML=tags.join('')+offers.join('');
   const cards=hand.querySelectorAll<HTMLElement>('.hand-card');

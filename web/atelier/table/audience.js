@@ -16,12 +16,12 @@ const symbols={'人类':'M2 3h3v2h2V1h2v4h2V3h3v4h-2v5H4V7H2zM4 13h8v2H4z',
 function floatName(el){
  const name=el.querySelector('strong'),traits=el.querySelector('.traits')
  let cast
- return (p,d,cam,aspect)=>{
+ return (p,d,cam,aspect,party)=>{
   el.hidden=!d.text
   if(!d.text)return
-  if(cast!==p.cast){
-   cast=p.cast
-   traits.innerHTML=composition(casts[cast]).map(([race,count])=>
+  if(cast!==(party??p.cast)){
+   cast=party??p.cast
+   traits.innerHTML=composition(party??casts[cast]).map(([race,count])=>
     '<span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="'+symbols[race]+'"/></svg>'+
     race+' <b>'+count+'</b></span>').join('')
   }
@@ -101,38 +101,32 @@ function pieces({m,p,cam,t,team,art,portrait,clock},roster){
  if(t>=p.delay)roster.forEach((k,i)=>draw(k,i,true))
 }
 
-// Adapter lives exclusively in the workshop entry. Neither the production
-// renderer nor its schema, storage keys or match clocks have to know about it.
+// Share the lens, actor, tabletop effects and projected targets. Only the
+// workshop uses a sample cast. The game draws actual playback snapshots.
 export function audience(view,caption,heroes,price,atlas,sprites,viewport,rig){
  const sceneCards=stage(atlas,sprites,heroes,price,viewport)
  const title=floatName(caption)
- const live={revision:1,lit:new Set(),cards:[],disabled:[]}
- let plan,d,aspect,state,seconds
- live.battle=ctx=>{
-  const {cam}=ctx
-  if(d.watch)cam.eye[1]+=2.54*plan.bodyScale
-  cam.eye[0]+=d.portrait*(plan.seat+(plan.side?-1:1)*plan.portraitBias)
-  visitor(ctx,plan,d,rig)
-  title(plan,d,cam,aspect)
-  sceneCards.draw(ctx,plan,state,d,seconds,aspect)
-  if(ctx.t>=ctx.p.delay)pieces({...ctx,team:state.slots.filter(Boolean)},casts[plan.cast])
- }
  return {...view,handPose:sceneCards.handPose,
+  setKeeper(model){rig=model},
   dropInfo(p,s,point){return view.dropInfo(direction(p,0).view,s,point)},
   render(p,s,clock,w,h){
-   plan=p;aspect=w/h;d=direction(p,s.cursor)
-   state=s;seconds=clock
-   const slots=Array(16).fill(null),handCards=[]
-   // The studio supplies its own physical seals, overlays and card hit surfaces.
-   d.view.buttonX=100;d.view.motes=0
-   // A temporary wide view lets the artist inspect the deliberately offscreen
-   // approach. Its camera never changes the player's shot or saved preset.
+   const d=direction(p,s.cursor),aspect=w/h
+   const compose=ctx=>{
+    const {cam}=ctx
+    if(d.watch)cam.eye[1]+=2.54*p.bodyScale
+    cam.eye[0]+=d.portrait*(p.seat+(p.side?-1:1)*p.portraitBias)
+    visitor(ctx,p,d,rig)
+    title(p,d,cam,aspect,s.live?.party)
+    sceneCards.draw(ctx,p,s,d,clock,aspect)
+    if(s.live)s.live.battle?.(ctx)
+    else if(ctx.t>=ctx.p.delay)pieces({...ctx,team:s.slots.filter(Boolean)},casts[p.cast])
+   }
    if(s.watch){
     d.watch=true
     const back=1.5*Math.max(0,p.drop-1.7)+6*Math.max(0,p.bodyScale-1)
     const wide={...d.view,top:10,distance:15.2+back,yaw:0,center:-5.5,fov:42}
-    view.render(wide,{...s,t:0,live,slots,handCards:[],orbit:[0,0,1]},clock,w,h)
-   }else view.render(d.view,{...s,t:d.local,live,slots,handCards},clock,w,h)
+    view.render(wide,{...s,t:0,compose,orbit:[0,0,1]},clock,w,h)
+   }else view.render(d.view,{...s,t:d.local,compose},clock,w,h)
   }
  }
 }

@@ -12,6 +12,7 @@ export function tooltip(text:string){
 
 function tooltipTarget(target:EventTarget|null){
   const element=target instanceof Element?target.closest<HTMLElement>(selector):null;
+  if(element?.closest('#app[data-table] :is([data-wheel-slot],.hand-card)'))return null;
   return element?.dataset.tooltip?element:null;
 }
 

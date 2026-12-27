@@ -7,7 +7,10 @@ import {tagIds} from '../src/magic-tags.ts'
 import {scaledHealth} from '../src/health.ts'
 import {buy,resolveSpin} from '../src/shop/rules.ts'
 import {playbackFrames} from '../src/playback.ts'
-import {camera,parse,timing,fields} from '../atelier/table/plan.js'
+import {camera,timing} from '../atelier/table/plan.js'
+import {parse,groups,timeline,direction} from '../atelier/table/arrival.js'
+import {fighterHeight,formation} from '../atelier/table/lab.js'
+import {maxHealth} from '../src/battle/unit-state.ts'
 import {slot} from '../atelier/table/board.js'
 import {fanPose} from '../atelier/table/fan.js'
 import {cardsFor,closestOpen,project,corners} from '../src/tabletop/model.js'
@@ -15,12 +18,15 @@ import {combat} from '../src/tabletop/combat.js'
 
 const source=readFileSync(new URL('../src/tabletop/plan.json',import.meta.url),'utf8')
 const p=parse(source)
-const lens=camera(p,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+const lens=camera(direction(p,0).view,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
 const rect={width:926,height:398,left:0,top:32}
 test('live table uses the complete approved workshop preset',()=>{
  assert.deepEqual(JSON.parse(source).table,p)
- assert.equal(Object.keys(p).length,fields.length)
- assert.deepEqual([p.foldMs,p.edge,p.slide,p.center,p.fire,p.key,p.stain,p.paper],[155,5,190,.6,2.1,'#98d7ff','#a5bace','#dad0b5'])
+ assert.equal(Object.keys(p).length,199)
+ assert.deepEqual([p.fiber,p.saturation,p.descRows,p.descH,p.descW,p.descSize],[.9,.69,4,86,218,18])
+ assert.deepEqual([p.move,p.rise,p.circleTime,p.circleCount,p.burnTime],[.55,1.95,.81,2,1.19])
+ assert.equal(Object.keys(p).length,Object.values(groups).flat().length)
+ assert.deepEqual([p.foldMs,p.edge,p.slide,p.center,p.fire,p.key,p.stain,p.paper],[155,5,190,.5,3,'#ffff00','#a5bace','#ada078'])
 })
 test('projected touch targets round-trip across the whole 4×4 wheel and skip occupied and reserved slots',()=>{
  const run=newRun(1)
@@ -49,6 +55,9 @@ test('live cards retain prices, stacks, spell art and distinct per-unit stats wi
  assert.equal(slots[1].hp,String(scaledHealth(units.wizard.hp+3)))
  assert.equal(slots[1].charge,1);assert.equal(slots[1].badge,'blue')
  assert.equal(slots[5].attack,String(units.wizard.atk))
+ assert.ok(slots[1].description.includes('充能'))
+ assert.ok(slots[9].description.length)
+ assert.ok(handCards.every(c=>c.description.length))
  assert.equal(slots[9].icon,'spell')
  assert.equal(handCards.at(-1).frozen,true)
  assert.deepEqual(run,copy)
@@ -57,7 +66,7 @@ test('live cards retain prices, stacks, spell art and distinct per-unit stats wi
  const packed=cardsFor(run,{}).handCards
  assert.equal(packed.length,tagIds.length+4)
  assert.equal(packed[0].count,2)
- const pages=new Set([16,17,24,25,26,27,28,30])
+ const pages=new Set([16,17,24,25,26,27,28,30,32,33,40,41])
  for(const card of packed){
   assert.ok(card.tile>=18&&card.tile<48&&!pages.has(card.tile))
   pages.add(card.tile)
@@ -72,17 +81,26 @@ test('table combat presents actual fighters, handles pause, speed, fresh summons
  startBattle(run)
  const mock=new Proxy({},{get:()=>()=>{}})
  const hud={getContext:()=>mock,remove(){}}
- const viewer=combat(run.battle,p,{addEventListener(){},removeEventListener(){},width:926,height:398},hud,false)
- assert.equal(viewer.approach,Math.round(timing(p).hit*1000))
+ const plan={...p,delay:timeline(p).delay}
+ const viewer=combat(run.battle,plan,{addEventListener(){},removeEventListener(){},width:926,height:398},hud,false)
+ assert.equal(viewer.approach,8590)
  viewer.playback(2,false)
  assert.equal(viewer.tick(.5,rect),1)
  viewer.playback(2,true)
  assert.equal(viewer.tick(.5,rect),1)
  viewer.playback(1,false)
  viewer.tick(3,rect)
- const visible=new Set(),draw=t=>viewer.draw({m:mock,p,t,team:[],cam:camera(p,t),art:{frames:new Proxy({},{get:()=>({bounds:{h:30}})})},
-  portrait(kind,point,basis,size,action,sec){assert.ok([...point,...basis.flat(),size,sec].every(Number.isFinite));visible.add(kind)}})
+ const seen=[],visible=new Set(),draw=t=>viewer.draw({m:mock,p:plan,t,cam:camera(plan,t),art:{frames:new Proxy({},{get:()=>({bounds:{h:30}})})},
+  portrait(kind,point,basis,size,action,sec){assert.ok([...point,...basis.flat(),size,sec].every(Number.isFinite));visible.add(kind);seen.push({point,size})}})
  draw(4)
+ assert.equal(visible.size,0)
+ draw(timing(plan).deploy)
+ const standing=run.battle.units.filter(u=>u.field)
+ const sides=[0,0]
+ for(const [i,u] of standing.entries()){
+  assert.deepEqual(seen[i].point,formation(plan,sides[u.side]++,standing.filter(v=>v.side===u.side).length,u.side))
+  assert.ok(Math.abs(seen[i].size*30-fighterHeight(p,maxHealth(u)))<1e-8)
+ }
  assert.deepEqual(visible,new Set(run.battle.units.filter(u=>u.field).map(u=>u.kind)))
  const window=simulateBattleWindow(run.battle),prev=structuredClone(window)
  for(const frame of playbackFrames(window)){
@@ -93,12 +111,12 @@ test('table combat presents actual fighters, handles pause, speed, fresh summons
  viewer.close()
 })
 
-test('a full fan of tags leaves the gold and fight controls exposed on phones and tablets',()=>{
+test('a full fan of tags leaves the gold and refresh controls exposed on phones and tablets',()=>{
  for(const aspect of [1.33,1.78,2.33]){
   const rect={width:aspect*400,height:400,top:0,left:0}
   const widen=Math.max(1,1.92/aspect)
-  const lens=camera({...p,fov:360/Math.PI*Math.atan(Math.tan(p.fov*Math.PI/360)*widen)},0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
-  const left=project(lens,rect,[-4.52,.26,2.33])[0],right=project(lens,rect,[p.buttonX,.26,2.11])[0]
+  const lens=camera({...direction(p,0).view,fov:360/Math.PI*Math.atan(Math.tan(p.fov*Math.PI/360)*widen)},0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+  const left=project(lens,rect,[-4.52,.26,2.33])[0],right=project(lens,rect,[p.buttonX+p.markX1,.26,p.markZ1])[0]
   for(const count of [4,5,8,20])for(let i=0;i<count;i++){
    const {center,axis,size}=fanPose(p,lens,aspect,count,i,0,0,0)
    const area=corners(lens,rect,['hand',center,p.width*size,p.length*size,axis])

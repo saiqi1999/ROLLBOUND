@@ -3,7 +3,7 @@ import {rgb} from './light.js?visitor'
 import {slidePose,resting,held} from './board.js?visitor'
 import {fanPose} from './fan.js?visitor'
 import {prefab,rect,stamp} from './prefab.js'
-import {links,orbit,dissolve,rollTiming,rotateIndex} from './lab.js'
+import {links,orbit,rollTiming,rotateIndex} from './lab.js'
 const flat=axes(0,90),up=[0,1,0],white=[1,1,1]
 const lerp=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t))
 const tint=(c,x)=>c.map(v=>v*x)
@@ -63,34 +63,27 @@ function buttons(m,p,s,t){
   m.contact([x,.015,z],w*1.62,w*1.56,.9)
   m.box([x,.06,z],w+.11*fade,w+.11*fade,.095,flat,trim,2)
   m.box([x,.104+h*.5,z],w,w,h,flat,[.28,.13,.076],1)
-  m.panel(top,w,w,flat,tint(white,hover?2.5:1.91),3,rect(24+i))
+  const cue=i===3&&s.live?.cue
+  if(cue)m.box([x,.07,z],w+.18,w+.18,.08,flat,[.41,1,.6],8)
+  const strength=s.live?.disabled[i] ? .84 : hover?2.5:1.91
+  m.panel(top,w,w,flat,tint(white,strength),3,rect(24+i))
   if(!t)m.targets.push([id,top,w,w,flat])
  }
 }
 function card(m,p,entry,pose,id,fade,lit){
  if(!entry||!pose||fade>=1||pose.size<.005)return
- const {axis,center,size}=pose,[x,y,z]=axis
+ const {axis,center,size}=pose,z=axis[2]
  const w=p.width*size,h=p.length*size,thick=p.thick*size
  const front=add(center,z,thick/2+.003)
- const tintCard=tint(white,lit?1.18:1)
+ const tintCard=tint(white,lit?1.22:entry.disabled?.72:1)
  if(id)m.targets.push([id,front,w,h,axis])
  if(fade<=0){
   m.box(center,w+(lit?.046:0),h+(lit?.046:0),thick,axis,lit?rgb(p.linkColor):[.51,.32,.13],lit?8:0)
-  m.panel(front,w,h,axis,tintCard,10,entry.uv)
+  m.panel(front,w,h,axis,tintCard,12,entry.uv)
   return
  }
- // All disappearing cards use the same UV-space burn front, in either orientation.
- const [l,t,r,b]=entry.uv,n=p.burnSize,rows=Math.round(n*4/3),edge=rgb(p.burnColor)
- for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
-  const a=(i+.5)/n,v=(j+.5)/rows,k=dissolve(p,a,v)-fade*(1+p.burnEdge)+p.burnEdge
-  if(k<=0)continue
-  const fire=k<p.burnEdge,drift=fire?(1-k/p.burnEdge)**2:0
-  let q=add(add(front,x,(a-.5)*w),y,(.5-v)*h)
-  if(fire)q=add(add(q,z,drift*.23),y,drift*.14)
-  const tex=[mix(l,r,i/n),mix(t,b,j/rows),mix(l,r,(i+1)/n),mix(t,b,(j+1)/rows)]
-  m.panel(q,w/n*(1.01-.78*drift),h/rows*(1.01-.78*drift),axis,fire?edge:tintCard,fire?8:10,tex)
-  if(fire&&(i+3*j)%7===0)m.glow(q,.43,.43,axis,edge,.52)
- }
+ // The fragment mask is shared by the shadow pass and the visible face.
+ m.panel(front,w,h,axis,tintCard,11,entry.uv,fade)
 }
 function atmosphere({m,cam},p,time){
  const col=rgb(p.dustTint)
@@ -113,7 +106,7 @@ export function stage(atlas,art,heroes,price,viewport){
   preview.hidden=!entry
   if(!entry){inspected=null;return}
   const r=viewport.getBoundingClientRect()
-  const pop=s.inspect!=='sample'&&r.height<362&&!document.querySelector('#player.big')
+  const pop=!s.live&&s.inspect!=='sample'&&r.height<362&&!document.querySelector('#player.big')
   const parent=pop?document.body:viewport
   if(preview.parentNode!==parent)parent.append(preview)
   const w=pop?innerWidth:r.width,h=pop?innerHeight:r.height
@@ -121,13 +114,14 @@ export function stage(atlas,art,heroes,price,viewport){
   const right=s.inspect!=='sample'&&s.inspectX<r.width*.5
   const left=s.inspect==='sample'||w<510?(w-width)*.5:right?w-width-12:10
   preview.style.cssText='width:'+width+'px;left:'+left+'px;position:'+(pop?'fixed':'absolute')+';z-index:31'
-  if(entry.img!==inspected){
-   inspected=entry.img;preview.replaceChildren(inspected);preview.setAttribute('aria-label',inspected.title)
+  if(entry!==inspected){
+   inspected=entry;const print=entry.print(3)
+   preview.replaceChildren(print);preview.setAttribute('aria-label',print.title)
   }
  }
  return {handPose:i=>poses[i],draw(ctx,p,s,d,time,aspect){
   const {m,cam,t}=ctx,images=cards.build(p,s)
-  if(atlas.dirty)stamp(atlas,s.locked)
+  if(atlas.dirty)stamp(atlas,s.locked,s.live)
   const shade=[p.shade,p.shadeStop,p.shadeTint].join()
   if(last!==shade){
    viewport.style.setProperty('--corner','radial-gradient(ellipse at center,transparent '+p.shadeStop+'%,'+p.shadeTint+' 110%)')
@@ -135,13 +129,12 @@ export function stage(atlas,art,heroes,price,viewport){
   }
   inspect(s,p,images)
   atmosphere(ctx,p,t||time)
-  m.targets.length=0
   buttons(m,p,s,t)
   const fx=s.fx,u=fx?.elapsed||0,roll=fx?.type==='roll',idx=s.slots.flatMap((k,i)=>k?[i]:[])
-  const rt=rollTiming(p,idx.length)
+  const rt=fx?.timing??rollTiming(p,idx.length)
   const jaw=roll?ease(u/rt.open)*(1-ease((u-rt.landed+.09)/.27)):0
   const mouth=mimic(m,p,time,jaw,roll?Math.max(0,Math.sin((u-rt.swallowed)*22))*jaw:0,ease(t/.97))
-  const chosen=links(s.slots,p)
+  const chosen=fx?.chosen??links(s.slots,p)
   const linkTime=roll?u-rt.landed:fx?.type==='link'?u:-1
   const vanish=ease((t-p.move*.6)/p.burnTime)
   for(const i of idx){
@@ -154,7 +147,11 @@ export function stage(atlas,art,heroes,price,viewport){
     else s.slides.delete(i)
    }
    if(roll&&u<rt.landed){
-    const target=rotateIndex(i),rank=idx.indexOf(i)
+    if(s.live&&!s.slots[i].id){
+     card(m,p,images.get('s'+i),pose,null,0,false)
+     continue
+    }
+    const target=s.live?i:rotateIndex(i),rank=fx.rank?.get(i)??idx.indexOf(i)
     const start=rt.out+rank*p.beat
     const inside=u<rt.out
     const v=inside?ease((u-rt.open)/p.inhale):1-ease((u-start)/p.deal)
@@ -166,6 +163,7 @@ export function stage(atlas,art,heroes,price,viewport){
    }
    const primary=i===chosen.anchor,linked=chosen.related.includes(i)
    const light=linkTime>=0&&(primary||linked)
+   if(fx?.leaving?.has(i))fade=ease(u/p.burnTime)
    if(light){
     const motion=orbit(p,linkTime,primary)
     pose.center=add(pose.center,motion.offset);pose.axis=spin(pose.axis,motion.angle)
@@ -173,7 +171,13 @@ export function stage(atlas,art,heroes,price,viewport){
    }
    const id='s'+i
    if(fade<1)m.contact([pose.center[0],.024,pose.center[2]],pose.size*2.31,pose.size*2.88,.83*(1-fade))
-   card(m,p,images.get(id),pose,t||fx?null:id,fade,light||s.hover===id)
+   card(m,p,images.get(id),pose,t||fx?null:id,fade,light||s.hover===id||s.live?.lit.has(id))
+  }
+  for(const [id,exit] of s.live?.exits??[]){
+   const u=clamp((time-exit.start)/p.burnTime)
+   if(u>=1){s.live.exits.delete(id);continue}
+   const pose={...exit.pose,center:add(exit.pose.center,exit.pose.axis[2],.04)}
+   card(m,p,images.get(id),pose,null,ease(u),false)
   }
   poses.length=0
   if(!s.watch&&t<p.burnTime)s.handCards.forEach((k,i)=>{

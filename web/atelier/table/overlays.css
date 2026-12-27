@@ -1,0 +1,26 @@
+#visitor-name{
+ position:absolute;transform:translate(-50%,-50%);width:35%;pointer-events:none;
+ color:var(--ink);text-align:center;line-height:1.16;white-space:nowrap;
+ font-family:"Noto Serif CJK SC","Songti SC",serif;filter:drop-shadow(0 2px 3px #050309);
+ text-shadow:0 .06em .06em #17111a,0 0 .65em color-mix(in srgb,var(--seal) 68%,transparent)
+}
+#visitor-name::before{content:'';position:absolute;inset:-35% -20%;z-index:-1;
+ background:radial-gradient(ellipse,#07060ec9,transparent 70%)}
+#visitor-name i{display:block;width:1.05cqw;height:1.05cqw;margin:0 auto 1cqw;
+ transform:rotate(45deg);border:.15cqw solid var(--seal);box-shadow:0 0 1cqw var(--seal);background:var(--ink);
+ outline:1px solid var(--seal);outline-offset:.25cqw}
+#visitor-name strong{
+ display:block;letter-spacing:.088em;text-indent:.088em;font-weight:900;
+ font-size:calc(3.78cqw * var(--font));padding-bottom:.84cqw
+}
+#visitor-name .traits{
+ display:flex;gap:1cqw 1.5cqw;align-items:center;justify-content:center;
+ font-size:calc(min(2.24cqw,max(10px,1.72cqw)) * var(--size));font-weight:700;padding-top:1cqw;
+ flex-wrap:wrap;font-family:"Noto Sans CJK SC",sans-serif;
+ background:linear-gradient(to right,transparent,var(--seal) 24%,var(--ink),var(--seal) 76%,transparent) center top / 86% max(1px,.13cqw) no-repeat
+}
+.traits span{display:flex;gap:.32em;align-items:center}
+.traits b{color:#fff9e6;font:900 1.18em/1 Georgia,serif}
+.traits svg{fill:var(--seal);height:1.04em;width:1.04em;shape-rendering:crispEdges}
+#inspect{position:absolute;top:50%;transform:translateY(-50%);z-index:3;pointer-events:none;filter:drop-shadow(0 4px 14px #000c)}
+#inspect canvas{display:block;width:100%;aspect-ratio:3/4;outline:1px solid #ffd185aa}

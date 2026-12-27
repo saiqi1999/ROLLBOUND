@@ -4,7 +4,10 @@ import sheet from '../../.generated/table.json'
 import sheetURL from '../../.generated/table.png'
 import {scene} from '../../atelier/table/sequence.js'
 import {pages,walnut} from '../../atelier/table/surfaces.js'
-import {parse} from '../../atelier/table/plan.js'
+import {parse,timeline,direction} from '../../atelier/table/arrival.js'
+import {audience} from '../../atelier/table/audience.js'
+import {createKeeper} from '../../atelier/table/keeper.js'
+import {opponentName} from '../mirror-lineups.ts'
 import {cardsFor} from './model.js'
 import {bindTable} from './shop.js'
 import {combat} from './combat.js'
@@ -43,9 +46,19 @@ export async function createTable(root,onError){
  canvas.setAttribute('aria-hidden','true');hud.setAttribute('aria-hidden','true')
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false})
  if(!gl)throw Error('WebGL 2 unavailable')
+ const viewport=document.createElement('div')
+ viewport.id='table-overlay'
+ viewport.innerHTML='<div id="inspect" role="tooltip" hidden></div><div id="visitor-name" hidden><i></i><strong></strong><div class="traits"></div></div>'
+ const image=new Image()
+ image.src=import.meta.env.BASE_URL+'keeper-study.png'
+ // A slow portrait download must not keep the shop from opening.
+ const atlas=pages()
+ const keeper=image.decode().then(()=>createKeeper(atlas,image)).catch(()=>null)
  const art=await loadArt()
- const view=scene(canvas,pages(),art,walnut())
+ const view=audience(scene(canvas,atlas,art,walnut()),viewport.querySelector('#visitor-name'),null,null,atlas,art,viewport)
+ void keeper.then(view.setKeeper)
  const plan=parse(JSON.stringify(preset))
+ const {ready,delay}=timeline(plan)
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  let s,shop,arena,raf,stamp=0,clock=0,last=0,failed=false
  const fail=error=>{
@@ -61,11 +74,19 @@ export async function createTable(root,onError){
   if(!width||!height)return
   // Keep the brass controls in reach on narrow windows and tablets.
   const widen=Math.max(1,1.92*height/width)
-  const p=widen===1?plan:{...plan,fov:360/Math.PI*Math.atan(Math.tan(plan.fov*Math.PI/360)*widen)}
+  const expand=fov=>360/Math.PI*Math.atan(Math.tan(fov*Math.PI/360)*widen)
+  const p={...plan,alias:s.live.alias??plan.alias,fov:expand(plan.fov),portraitLens:expand(plan.portraitLens)}
   const dpr=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))/p.pixel
   const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr))
-  if(shop)shop.update(p,bounds,clock,dt)
-  if(arena)s.t=arena.tick(dt,bounds)
+  if(shop){
+   s.cursor=reduce?ready:Math.min(ready,s.cursor+dt)
+   shop.update(direction(p,s.cursor).view,bounds,clock,dt)
+  }
+  if(arena){
+   s.t=arena.tick(dt,bounds)
+   s.cursor=ready+s.t
+   viewport.classList.toggle('introducing',s.t<delay)
+  }
   view.render(p,s,clock,w,h)
  }
  function loop(ms){
@@ -80,15 +101,16 @@ export async function createTable(root,onError){
   cancelAnimationFrame(raf)
   shop?.close();shop=undefined
   arena?.close();arena=undefined
-  canvas.remove();delete root.dataset.table
+  canvas.remove();viewport.remove();delete root.dataset.table
   stamp=0
  }
  function attach(run,type){
   close()
   root.dataset.table=type
-  root.prepend(canvas)
-  const live={lit:new Set(),revision:0,disabled:[],project:null}
-  s={live,orbit:[plan.orbitYaw,plan.orbitPitch,plan.orbitZoom],money:run.gold,
+  root.prepend(canvas,viewport)
+  viewport.classList.remove('introducing')
+  const live={exits:new Map(),lit:new Set(),revision:0,disabled:[],project:null}
+  s={live,cursor:0,orbit:[plan.orbitYaw,plan.orbitPitch,plan.orbitZoom],money:run.gold,
    locked:false,chosen:-1,target:-1,fold:0,raised:[],spinAt:-1,t:0,spin:0,bump:0,slides:new Map()}
  }
  return {
@@ -102,10 +124,11 @@ export async function createTable(root,onError){
    const old=s
    attach(run,'battle')
    Object.assign(s,cardsFor(run,art.icons,frozenShopSlots(run)))
-   s.live.cards=[...s.slots.filter(Boolean),...s.handCards]
+   s.live.alias=opponentName(run)
+   s.live.party=state.units.filter(u=>u.side===1&&!u.temporary).map(u=>u.kind)
    if(old){s.live.labels=old.live.labels;s.live.disabled=old.live.disabled;s.fold=old.fold}
    canvas.after(hud)
-   arena=combat(state,plan,canvas,hud,reduce)
+   arena=combat(state,{...plan,delay},canvas,hud,reduce)
    s.live.battle=arena.draw
    frame(performance.now());raf=requestAnimationFrame(loop)
    return arena.approach

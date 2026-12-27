@@ -1,3 +1,4 @@
+@import '../../atelier/table/overlays.css';
 /* Keep real controls (including focus, long press and accessible names) on the
    projected faces. The table itself is rendered just once, behind them. */
 .table-loading {display:grid;place-items:center;height:90dvh;color:#ffe3aa}
@@ -125,3 +126,12 @@ body:has(#app[data-table]) :is(.hand-ghost,.hand-arrow) {display:none!important}
 #app[data-table] #shop-hand .hand-card::after {display:none}
 #app[data-table] #shop-hand .hand-card {cursor:grab}
 #app[data-table] #shop-hand .hand-face:disabled {cursor:default}
+
+#table-overlay{
+ position:absolute;inset:var(--cap) 0 0;z-index:41;pointer-events:none;container-type:inline-size;
+}
+#table-overlay::before{
+ content:'';position:absolute;inset:0;background:var(--corner);opacity:var(--density)
+}
+#app:has(#table-overlay.introducing) :is(.battle-title,.commanders,#battle-feed){visibility:hidden}
+#app[data-table] .hand-info {pointer-events:none}

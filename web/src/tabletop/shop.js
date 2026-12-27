@@ -1,12 +1,13 @@
-import {cardsFor,closestOpen,corners,pointer} from './model.js'
-import {camera,clamp,ease} from '../../atelier/table/plan.js'
-import {frameSize,boardZ,held} from '../../atelier/table/board.js'
+import {cardsFor,cardPages,closestOpen,corners,pointer} from './model.js'
+import {camera} from '../../atelier/table/plan.js'
+import {frameSize,boardZ,held,resting} from '../../atelier/table/board.js'
 import {flat} from '../../atelier/table/geometry.js'
 import {updateFan} from '../../atelier/table/fan.js'
 import {REFRESH_COST} from '../data.ts'
 import {formatStat} from '../health.ts'
 import {spinCost,frozenShopSlots} from '../shop/rules.ts'
-import {liveWheel} from '../view/selection.ts'
+import {linkLength,rollTiming} from '../../atelier/table/lab.js'
+import {playSound} from '../audio/mixer.ts'
 
 function position(node,points,z){
  if(!node)return
@@ -30,19 +31,27 @@ export function bindTable(root,run,s,icons,view,reduce){
  const tools=find('.shelf-actions')
  const inputs=[[spin,act('skip-spin')],[refresh],[freeze],[fight,act('reset')],[find('.shop-purse')]]
  const abort=new AbortController(),signal=abort.signal
- let board,faces=[],tiles=[],labels='',changed=true,focus,linkAt=0,drawn,spinning=false
+ let board,faces=[],tiles=[],labels='',changed=true,spinning=false,exitId=0
  let point=null,dragging=false,cam,rect,p,now=0
  function refreshCards(){
   Object.assign(s,cardsFor(run,icons,frozenShopSlots(run),board))
-  live.cards=[...s.slots.filter(Boolean),...s.handCards]
+  const occupied=new Set([...s.slots,...s.handCards].flatMap(k=>k?[k.tile]:[]))
+  const free=cardPages.filter(i=>!occupied.has(i))
+  // Outgoing faces are transient and never displace a real card or the keeper.
+  const exits=new Map()
+  for(const [id,exit] of [...live.exits].reverse()){
+   if(!free.length)break
+   exits.set(id,{...exit,page:free.pop()})
+  }
+  live.exits=exits
   for(const [i,slide] of s.slides)if(s.slots[i]?.id!==slide.id)s.slides.delete(i)
-  live.revision++;live.shown=board
+  live.revision++
   faces=all('#shop-hand .hand-card')
   tiles=[]
   for(const el of all('[data-wheel-slot]'))tiles[+el.dataset.wheelSlot]=el
   changed=false
  }
- const observer=new MutationObserver(()=>{changed=true})
+ const observer=new MutationObserver(()=>{changed=true;hide()})
  observer.observe(find('#shop-hand'),{childList:true})
  observer.observe(reels,{childList:true})
  refreshCards()
@@ -80,16 +89,71 @@ export function bindTable(root,run,s,icons,view,reduce){
   const i=inputs.findIndex(group=>group.some(button=>button.contains(el)))
   return i<0?null:'b'+i
  }
- root.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')s.hover=identify(e.target)},{signal})
- root.addEventListener('pointerout',e=>{s.hover=identify(e.relatedTarget)},{signal})
- root.addEventListener('pointerdown',e=>{s.pressed=identify(e.target)},{signal})
- for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,()=>{s.pressed=null},{signal})
- document.addEventListener('pointermove',e=>{point=[e.clientX,e.clientY]},{signal})
+ let timer,hold,block
+ function hide(){
+  clearTimeout(timer);s.inspect=null
+ }
+ function inspect(node){
+  const id=identify(node)
+  if(!id||spinning||s.chosen>=0||root.hasAttribute('data-hand-aiming'))return false
+  const card=(id[0]==='s'?s.slots:s.handCards)[+id.slice(1)]
+  if(!card||!node.isConnected)return false
+  const r=node.getBoundingClientRect()
+  s.inspectX=r.left+r.width/2-rect.left
+  s.inspect=id
+  return true
+ }
+ root.addEventListener('pointerover',e=>{
+  if(e.pointerType!=='mouse'||e.buttons)return
+  s.hover=identify(e.target)
+  const slot=e.target.closest('[data-wheel-slot]')
+  if(slot&&!slot.contains(e.relatedTarget)){
+   hide();timer=setTimeout(()=>inspect(slot),p.hoverMs)
+  }
+ },{signal})
+ root.addEventListener('pointerout',e=>{
+  s.hover=identify(e.relatedTarget)
+  if(e.pointerType==='mouse'&&e.target.closest('[data-wheel-slot]')&&s.hover!==identify(e.target))hide()
+ },{signal})
+ root.addEventListener('pointerdown',e=>{
+  block=hold=null;s.pressed=identify(e.target)
+  const slot=e.target.closest('[data-wheel-slot]')
+  if(!slot||e.pointerType==='mouse'||!e.isPrimary)return
+  hold={x:e.clientX,y:e.clientY}
+  timer=setTimeout(()=>{if(hold&&inspect(slot))block=slot},p.pressMs)
+ },{signal})
+ root.addEventListener('click',e=>{
+  if(block&&block.contains(e.target)&&e.detail!==0){
+   block=null;e.preventDefault();e.stopImmediatePropagation()
+  }
+ },{signal,capture:true})
+ root.addEventListener('contextmenu',e=>{if(hold||block)e.preventDefault()},{signal})
+ for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,()=>{
+  s.pressed=null
+  if(hold||name!=='pointerup')hide()
+  hold=null
+ },{signal})
+ document.addEventListener('pointermove',e=>{
+  point=[e.clientX,e.clientY]
+  if(hold&&Math.hypot(hold.x-e.clientX,hold.y-e.clientY)>8){hide();hold=null}
+ },{signal})
+ function leave(card,pose){
+  if(!card||!pose||reduce)return
+  live.exits.set('e'+exitId++,{card,pose,start:now})
+ }
+ function wait(seconds,stop){
+  return new Promise(resolve=>{
+   const end=()=>{clearTimeout(id);stop.removeEventListener('abort',end);resolve()}
+   const id=setTimeout(end,seconds*1000)
+   if(stop.aborted)end()
+   else stop.addEventListener('abort',end,{once:true})
+  })
+ }
  function update(plan,bounds,clock,dt){
   p=plan;rect=bounds;now=clock;cam=camera(p,0,s.orbit)
   if(!spinning&&changed)refreshCards()
   actions()
-  live.lit.clear();live.turn=0
+  live.lit.clear()
   s.chosen=faces.findIndex(el=>el.querySelector('[aria-pressed=true]'))
   dragging=s.chosen>=0&&root.classList.contains('hand-dragging')
   s.collapsed=shop.hasAttribute('data-hand-collapsed')||reels.getAttribute('aria-busy')==='true'
@@ -102,28 +166,35 @@ export function bindTable(root,run,s,icons,view,reduce){
    for(const el of all('.blast-target'))live.lit.add('s'+el.closest('[data-wheel-slot]').dataset.wheelSlot)
    if(s.target>=0)live.lit.add('s'+s.target)
   }
-  s.spin=s.bump=0
-  if(spinning&&s.spinAt>=0){
-   const u=clamp((now-s.spinAt)*1000/liveWheel.roll)
-   s.spin=ease(u);s.bump=.25*Math.sin(Math.PI*u)
-   if(drawn&&u>=.5){board=drawn;drawn=null;refreshCards()}
-  }
-  if(focus){
-   live.turn=clamp((now-linkAt)*1000/liveWheel.duration)
-   if(live.turn>=.72&&board!==live.shown)refreshCards()
-   s.slots.forEach((card,i)=>{if(card?.id&&focus.has(card.id))live.lit.add('s'+i)})
-  }
+  if(s.fx)s.fx.elapsed=Math.max(0,(performance.now()-s.fx.start)/1000)
   updateFan(s,p,reduce?1:dt)
  }
  return {
-  update,
+  update,inspect,hide,
+  get hoverMs(){return p.hoverMs},
+  get pressMs(){return p.pressMs},
+  refresh(){
+   hide()
+   live.exits.clear()
+   s.handCards.forEach((k,i)=>{
+    if(k.price!=null)leave(k,view.handPose(i))
+   })
+   refreshCards()
+  },
   release(x,y,tag){
    if(!rect)return
    const target=tag?undefined:closestOpen(p,cam,rect,run,x,y)
-   const pose=root.classList.contains('hand-dragging')?held(p,cam,pointer(rect,x,y)):
-    view.handPose(faces.findIndex(el=>el.querySelector('[aria-pressed="true"]')))
+   const index=faces.findIndex(el=>el.querySelector('[aria-pressed="true"]'))
+   const pose=root.classList.contains('hand-dragging')?held(p,cam,pointer(rect,x,y)):view.handPose(index)
    const existing=new Set(run.shop.board.map(slot=>slot?.id))
    return {slot:target>=0?target:undefined,play(){
+    if(tag){
+     leave(s.handCards[index],held(p,cam,pointer(rect,x,y)))
+     s.slots.forEach((k,i)=>{
+      const next=run.shop.board[i]
+      if(k?.id&&(next?.id!==k.id||next?.kind!==k.kind))leave(k,resting(p,i))
+     })
+    }else if(target<0)leave(s.handCards[index],pose)
     refreshCards()
     if(pose&&!reduce&&!tag)for(const [i,k] of s.slots.entries()){
      if(k?.id&&!existing.has(k.id))s.slides.set(i,{id:k.id,pose,start:now})
@@ -133,28 +204,49 @@ export function bindTable(root,run,s,icons,view,reduce){
   },
   async fold(){
    shop.removeAttribute('data-hand-collapsed')
-   s.slides.clear();s.hover=null
+   hide();s.slides.clear();live.exits.clear();s.hover=null
    if(!reduce)await new Promise(resolve=>setTimeout(resolve,p.foldMs))
    s.fold=1
   },
-  roll(result){
+  async play(result,stop,onEvent){
    spinning=true
+   if(stop.aborted)return
+   if(reduce){playSound('stop',{signal:stop});return}
    s.spinAt=now
-   drawn={board:result.drawn,stats:result.drawnStats,lockedSlots:result.drawnLocks}
-   board=drawn
-  },
-  link(event){
-   // A spell or sacrificed piece must still be there for its own activation.
-   drawn=null;s.spinAt=-1
-   focus=new Set([event.source,...event.focus,...(event.buffed??[])])
-   linkAt=now
+   const indices=result.drawn.flatMap((k,i)=>k?[i]:[])
+   const timing=rollTiming(p,indices.length)
+   // The hand is folded. Keep the old lineup until it is inside the mouth.
+   s.fx={type:'roll',timing,start:performance.now()-timing.open*1000,elapsed:timing.open,
+    rank:new Map(indices.map((i,n)=>[i,n]))}
+   playSound('roll',{signal:stop})
+   await wait(p.inhale,stop)
+   if(stop.aborted)return
+   board={board:result.drawn,stats:result.drawnStats,lockedSlots:result.drawnLocks}
    refreshCards()
-   board=event.after
+   await wait(timing.landed-timing.swallowed,stop)
+   if(stop.aborted)return
+   playSound('stop',{signal:stop})
+   let chain=0
+   for(const event of result.events){
+    if(stop.aborted)return
+    onEvent(event)
+    const targets=new Set([...event.focus,...(event.buffed??[])])
+    const anchor=event.source?board.board.findIndex(k=>k?.id===event.source):-1
+    const related=board.board.flatMap((k,i)=>k&&i!==anchor&&targets.has(k.id)?[i]:[])
+    const after=new Map(event.after.board.flatMap(k=>k?[[k.id,k.kind]]:[]))
+    const leaving=new Set(board.board.flatMap((k,i)=>k&&after.get(k.id)!==k.kind?[i]:[]))
+    s.fx={type:'link',chosen:{anchor,related},leaving,start:performance.now(),elapsed:0}
+    if(event.buffed?.length)playSound('link',{signal:stop,rate:2**(Math.min(chain++,3)/12)})
+    await wait(Math.max(linkLength(p),leaving.size?p.burnTime:0),stop)
+    if(stop.aborted)return
+    board=event.after
+    refreshCards()
+   }
   },
   finish(){
-   spinning=false;focus=board=drawn=null;s.spinAt=-1
+   spinning=false;board=s.fx=null;s.spinAt=-1
    refreshCards()
   },
-  close(){panel.append(hint);observer.disconnect();abort.abort();live.project=null;s.slides.clear();live.lit.clear()}
+  close(){hide();panel.append(hint);observer.disconnect();abort.abort();live.project=null;s.slides.clear();live.lit.clear()}
  }
 }

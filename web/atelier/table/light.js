@@ -29,7 +29,8 @@ out vec4 outColor;
 uniform sampler2D paper,grain,sprites;
 uniform sampler2DShadow shade;
 uniform bool casting;
-uniform vec3 eye,source,key,ambient,candle,flame;
+uniform vec3 eye,source,key,ambient,candle,flame,burnColor;
+uniform vec4 burn;
 uniform float fill,battle,metal,rough,frequency,relief,contrast,shadow,rim,chroma;
 vec3 torch(vec3 D,vec3 n,vec3 v,float gloss){
  vec3 l=normalize(D);
@@ -39,7 +40,20 @@ vec3 torch(vec3 D,vec3 n,vec3 v,float gloss){
 void main(){
  int id=int(type.x+.5);
  vec4 texel=vec4(1.);
- if(id==3||id==5||id==10)texel=texture(paper,tex,-.91);
+ if(id==3||id==5||id==10||id==11||id==12)texel=texture(paper,tex,-.91);
+ if(id==11){
+  // Atlas pages have a four-pixel inset. Stable grain travels with each card.
+  vec2 uv=(mod(tex*2048.,vec2(256.,336.))-4.)/vec2(240.,320.);
+  vec2 sz=vec2(burn.x,round(burn.x*4./3.));
+  vec2 cell=(floor(uv*sz)+.5)/sz;
+  float r=min(1.,length(cell-.5)*1.414214);
+  float flow=burn.w<.5?cell.y:burn.w<1.5?1.-cell.y:burn.w<2.5?r:1.-r;
+  float grain=fract(sin(dot(cell,vec2(137.73,313.31)))*43758.545);
+  float k=mix(flow,grain,burn.y)-type.y*(1.+burn.z)+burn.z;
+  if(k<=0.)discard;
+  if(k<burn.z){outColor=vec4(burnColor*(1.+1.3*(1.-k/burn.z)),1.);return;}
+  id=12;
+ }
  if(id==4||id==9)texel=texture(sprites,tex);
  if(texel.a<.45)discard;
  if(casting){if(id==5||id==7)discard;outColor=vec4(1.);return;}
@@ -93,6 +107,9 @@ void main(){
  float pool=.53+.47*(1.-smoothstep(1.2,7.8,length(P.xz)));
  vec3 rgb=(albedo*lights+spec)*(id==4?1.:pool);
  if(id==5)rgb+=albedo*.24;
+ // Diffuse paper bounce keeps the printed sprite colours legible even
+ // under monochromatic keys. The inspector shows the unlit print.
+ if(id==12)rgb=albedo*(vec3(.44,.40,.34)+ambient*.48+key*.71)*fill;
  if(id==9||id==10){
    float lit=id==10?1.:smoothstep(.16,.43,P.y);
    rgb=mix(rgb,albedo*(ambient*.48+key*.71+vec3(.14,.11,.1))*fill,lit);
@@ -204,6 +221,8 @@ export function renderer(canvas,atlas,roster,wood){
   gl.bufferData(gl.ARRAY_BUFFER,mesh.data.subarray(0,mesh.count),gl.DYNAMIC_DRAW)
   world.use()
   gl.uniformMatrix3fv(u.basis,false,cam.basis.flat())
+  gl.uniform4f(u.burn,p.burnSize,p.burnNoise,p.burnEdge,p.burnFlow)
+  gl.uniform3fv(u.burnColor,rgb(p.burnColor))
   gl.uniformMatrix3fv(u.sun,false,light.axes.flat())
   gl.uniform2f(u.proj,cam.f*h/w,cam.f)
   for(const [key,value] of Object.entries({eye:cam.eye,...light.colors}))gl.uniform3fv(u[key],value)
