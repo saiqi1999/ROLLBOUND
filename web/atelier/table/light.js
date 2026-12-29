@@ -31,6 +31,8 @@ uniform sampler2DShadow shade;
 uniform bool casting;
 uniform vec3 eye,source,key,ambient,candle,flame,burnColor;
 uniform vec4 burn;
+uniform vec4 figure;
+uniform vec3 allyInk,enemyInk;
 uniform float fill,battle,metal,rough,frequency,relief,contrast,shadow,rim,chroma;
 vec3 torch(vec3 D,vec3 n,vec3 v,float gloss){
  vec3 l=normalize(D);
@@ -97,11 +99,19 @@ void main(){
  }
  if(id==4||id==9){
   vec3 mono=vec3(.99,.71,.4)*dot(albedo,vec3(.28,.57,.15));
-  albedo=mix(mono,albedo,chroma);
+  albedo=mix(mono,albedo,id==4?figure.x:chroma);
+  if(id==4)albedo=max(vec3(0.),(albedo-.38)*figure.y+.38);
   lights=mix(lights,max(lights,vec3(.99,.86,.78)),id==4?.86:.52);
   if(id==4){
    float a=texture(sprites,tex+vec2(-1.,-1.)/vec2(textureSize(sprites,0))).a;
-   spec+=vec3(1.,.72,.27)*(1.-a)*rim;
+   vec3 accent=type.y>1.5?enemyInk:allyInk;
+   spec+=mix(vec3(1.,.72,.27),accent,figure.w)*(1.-a)*rim;
+   if(figure.w>0.){
+    vec2 px=1./vec2(textureSize(sprites,0));
+    vec2 dx=vec2(px.x,0.),dy=vec2(0.,px.y);
+    float edge=1.-min(min(texture(sprites,tex+dx).a,texture(sprites,tex-dx).a),min(texture(sprites,tex+dy).a,texture(sprites,tex-dy).a));
+    spec+=accent*edge*figure.w*.78;
+   }
   }
  }
  if(id==9)lights=max(lights,vec3(.99,.84,.65));
@@ -117,10 +127,10 @@ void main(){
  }
  if(id==1||id==2||id==3)rgb*=1.-battle*.43*smoothstep(3.,5.,abs(P.x));
  if(id==1)rgb+=albedo*battle*vec3(.41,.31,.19)*max(0.,1.-.071*dot(P.xz,P.xz));
- if(id==4)rgb+=vec3(.78,.58,.22)*type.y;
+ if(id==4)rgb=rgb*figure.z+vec3(.78,.58,.22)*mod(type.y,2.);
  ${grade?.material??''}
  // Soft shoulder for highlights on pale paper and brass.
- outColor=vec4(min(rgb,vec3(.76))+.24*(1.-exp(-max(rgb-.76,vec3(0.))*4.)),1.);
+ outColor=vec4(min(rgb,vec3(.76))+.24*(1.-exp(-max(rgb-.76,vec3(0.))*4.)),id==4?0.:1.);
 }`
 const screen=`#version 300 es
 out vec2 uv;
@@ -133,16 +143,20 @@ precision highp float;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D frame,z;
+uniform vec2 clarity;
 uniform float focus,dof,glow,vignette,exposure,bars;
 ${grade?.shader??''}
 void main(){
  if(min(uv.y,1.-uv.y)<bars){color=vec4(.007,.006,.009,1.);return;}
  vec2 coord=${grade?'samplePoint(gl_FragCoord.xy)':'uv'};
  float depth=.1202405/(1.002004-texture(z,coord).r);
- float blur=smoothstep(.11,.68,abs(focus-depth)/max(depth,1.))*dof;
+ // Opaque fighters set zero alpha as a coverage mask in the offscreen frame.
+ vec4 sampleColor=texture(frame,coord);
+ float unit=1.-sampleColor.a;
+ float blur=smoothstep(.11,.68,abs(focus-depth)/max(depth,1.))*dof*(1.-unit*clarity.x);
  vec2 px=vec2(1./float(textureSize(frame,0).x),1./float(textureSize(frame,0).y));
  vec2 size=px/px.y;
- vec3 source=texture(frame,coord).rgb;
+ vec3 source=sampleColor.rgb;
  vec3 c=source,bloom=vec3(0.);
  vec2 rot=vec2(.86,.51);
  for(int i=0;i<12;i++){
@@ -156,7 +170,7 @@ void main(){
  vec2 edge=(coord-.5)*vec2(1.6,1.36);
  c*=max(.05,1.-vignette*smoothstep(.08,1.17,dot(edge,edge)));
  c+=vec3(.013,.006,.01);
- ${grade?'c=gradeColor(c,gl_FragCoord.xy);':''}
+ ${grade?'c=mix(gradeColor(c,gl_FragCoord.xy),c,unit*clarity.y);':''}
  color=vec4(c,1.);
 }`
 export const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
@@ -229,6 +243,9 @@ export function renderer(canvas,atlas,roster,wood){
   gl.bufferData(gl.ARRAY_BUFFER,mesh.data.subarray(0,mesh.count),gl.DYNAMIC_DRAW)
   world.use()
   gl.uniformMatrix3fv(u.basis,false,cam.basis.flat())
+  gl.uniform4f(u.figure,p.unitColor??p.saturation,p.unitContrast??1,p.unitLight??1,p.teamEdge??0)
+  gl.uniform3fv(u.allyInk,rgb(p.allyInk??'#74edff'))
+  gl.uniform3fv(u.enemyInk,rgb(p.enemyInk??'#ff7950'))
   gl.uniform4f(u.burn,p.burnSize,p.burnNoise,p.burnEdge,p.burnFlow)
   gl.uniform3fv(u.burnColor,rgb(p.burnColor))
   gl.uniformMatrix3fv(u.sun,false,light.axes.flat())
@@ -246,14 +263,15 @@ export function renderer(canvas,atlas,roster,wood){
   gl.viewport(0,0,w,h);gl.clearColor(.026,.017,.027,1)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1i(u.casting,0)
   gl.drawArrays(gl.TRIANGLES,0,mesh.opaque/13)
-  gl.enable(gl.BLEND);gl.depthMask(false)
+  gl.enable(gl.BLEND);gl.depthMask(false);gl.colorMask(true,true,true,false)
   for(const [start,end,mode] of [[mesh.opaque,mesh.shaded,gl.ONE_MINUS_SRC_ALPHA],[mesh.shaded,mesh.count,gl.ONE]]){
    gl.blendFunc(gl.SRC_ALPHA,mode);gl.drawArrays(gl.TRIANGLES,start/13,(end-start)/13)
   }
-  gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
+  gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   post.use()
   for(const k of ['dof','glow','vignette','exposure','bars','focus'])gl.uniform1f(post.u[k],light[k]??p[k])
+  gl.uniform2f(post.u.clarity,p.sharp??0,p.preserve??0)
   atlas.grade?.apply(gl,post.u,w,h)
   gl.drawArrays(gl.TRIANGLES,0,3)
  }

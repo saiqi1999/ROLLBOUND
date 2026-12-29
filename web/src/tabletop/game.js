@@ -42,6 +42,37 @@ async function loadArt(){
  return {roster,frames,icons}
 }
 
+// The sound workshop uses the production atlas, lights, props and card printer.
+export async function tableScene(canvas,viewport,invalidate=()=>{}){
+ const image=new Image()
+ image.src=import.meta.env.BASE_URL+'keeper-study.png'
+ // A slow portrait download must not keep the shop from opening.
+ const atlas=pages(),kit=preset.kit
+ // Page 31 and the two pages beside the hand are occupied in full shops.
+ // Isolate the pet, action glyphs and prices from the live card cache.
+ atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
+ atlas.grade=grading({kit})
+ const models=collection(atlas,null,{kit},invalidate)
+ const studio={...studioTools(atlas),pet:models.pet}
+ models.update()
+ const keeper=image.decode().then(()=>createKeeper(atlas,image)).catch(()=>null)
+ const art=await loadArt()
+ const view=audience(scene(canvas,atlas,art,walnut()),viewport.querySelector('#visitor-name'),null,null,atlas,art,viewport)
+ if(kit.rival)view.setKeeper(models.rig)
+ void keeper.then(value=>{
+  if(kit.rival)models.setKeeper(value)
+  else view.setKeeper(value)
+  invalidate()
+ })
+ return {art,view,studio,kit}
+}
+
+export function fitCamera(plan,alias,width,height){
+ const widen=Math.max(1,1.92*height/width)
+ const expand=fov=>360/Math.PI*Math.atan(Math.tan(fov*Math.PI/360)*widen)
+ return {...plan,alias:alias??plan.alias,fov:expand(plan.fov),portraitLens:expand(plan.portraitLens)}
+}
+
 // One WebGL context for the entire expedition, including replays and new runs.
 export async function createTable(root,onError){
  const canvas=document.createElement('canvas'),hud=document.createElement('canvas')
@@ -52,25 +83,7 @@ export async function createTable(root,onError){
  const viewport=document.createElement('div')
  viewport.id='table-overlay'
  viewport.innerHTML='<div id="inspect" role="tooltip" hidden></div><div id="visitor-name" hidden><i></i><strong></strong><div class="traits"></div></div>'
- const image=new Image()
- image.src=import.meta.env.BASE_URL+'keeper-study.png'
- // A slow portrait download must not keep the shop from opening.
- const atlas=pages(),kit=preset.kit
- // Page 31 and the two pages beside the hand are occupied in full shops.
- // Isolate the pet, action glyphs and prices from the live card cache.
- atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
- atlas.grade=grading({kit})
- const models=collection(atlas,null,{kit},()=>{})
- const studio={...studioTools(atlas),pet:models.pet}
- models.update()
- const keeper=image.decode().then(()=>createKeeper(atlas,image)).catch(()=>null)
- const art=await loadArt()
- const view=audience(scene(canvas,atlas,art,walnut()),viewport.querySelector('#visitor-name'),null,null,atlas,art,viewport)
- if(kit.rival)view.setKeeper(models.rig)
- void keeper.then(value=>{
-  if(kit.rival)models.setKeeper(value)
-  else view.setKeeper(value)
- })
+ const {art,view,studio,kit}=await tableScene(canvas,viewport)
  const plan=parse(JSON.stringify(preset))
  const {ready,delay}=timeline(plan)
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -87,9 +100,7 @@ export async function createTable(root,onError){
   const bounds=canvas.getBoundingClientRect(),{width,height}=bounds
   if(!width||!height)return
   // Keep the brass controls in reach on narrow windows and tablets.
-  const widen=Math.max(1,1.92*height/width)
-  const expand=fov=>360/Math.PI*Math.atan(Math.tan(fov*Math.PI/360)*widen)
-  const p={...plan,alias:s.live.alias??plan.alias,fov:expand(plan.fov),portraitLens:expand(plan.portraitLens)}
+  const p=fitCamera(plan,s.live.alias,width,height)
   const dpr=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))/p.pixel
   const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr))
   if(shop){

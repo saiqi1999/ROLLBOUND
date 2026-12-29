@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>战斗与声音 · ROLLBOUND 场景工坊</title><link rel="icon" href="./src/view/pixel/finish-flag.png"></head>
+<body>
+<header><a class="brand" href="./table.html"><img src="./src/view/pixel/finish-flag.png" alt=""><span><small>ROLLBOUND</small>场景工坊</span></a>
+<nav><a href="./table.html">立体桌面</a><a href="./reliquary/index.html#props">道具与色盘</a><a aria-current="page" href="./mix.html">战斗与声音</a></nav>
+<div class="actions"><button id="file">导入 / 导出</button><button id="copy" class="gold">复制方案</button></div></header>
+<main>
+<div class="left">
+<section id="monitor">
+<div class="toolbar"><div class="row" id="shots">
+<button data-shot="shop">商店</button><button data-shot="reveal">对手</button><button data-shot="rise">起身</button><button data-shot="stand">列阵</button><button data-shot="fight">交战</button>
+</div>
+<div class="row"><select id="count" aria-label="双方人数"><option value="3">3 对 3</option><option value="7" selected>7 对 7</option><option value="12">12 对 12</option><option value="16">16 对 16</option></select>
+<button id="compare" aria-pressed="false">对比线上</button><button id="expand" title="放大预览">放大</button></div></div>
+<div id="scene"><canvas id="table-world" aria-label="桌面实战画面"></canvas><canvas id="table-hud"></canvas>
+<div id="table-overlay"><div id="inspect" hidden></div><div id="visitor-name" hidden><i></i><strong></strong><div class="traits"></div></div></div>
+<span id="stamp" hidden>线上画面</span><p id="loading">正在布置棋局…</p></div>
+<div class="transport"><button id="play" class="gold">▶ 播放</button><button id="restart">重播开场</button>
+<div id="rail"><input type="range" min="0" max="16" step=".001" id="clock" aria-label="战斗进度"></div><output id="clockText"></output>
+<select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+<label class="check"><input type="checkbox" id="loop" checked>循环交战</label></div>
+</section>
+<section id="score">
+<div class="heading"><h2>场景配乐</h2><span class="dim" id="now">未开启声音</span><button id="sound" class="gold">开启声音</button></div>
+<div class="tracks" id="tracks"></div><div class="split" id="musicParams"></div>
+</section>
+</div>
+<aside>
+<div class="tabs"><button data-pane="units" aria-pressed="true">棋子画面</button><button data-pane="effects" aria-pressed="false">攻击音效</button></div>
+<div id="panel">
+<div id="units"><div id="looks" class="row"></div><p class="note">仅调整战场，卡面保持原样。点「对比线上」在同一帧查看差异。</p>
+<div id="visual"></div></div>
+<div id="effects" hidden><label class="check"><input id="solo" type="checkbox">只听出手音</label><p class="note">勾选的音色会随机轮换，全部取消即静音。可为每类出手叠一层声音。普通受击保持静音。</p><div id="banks"></div><div id="fxParams"></div></div>
+</div>
+<div class="foot"><span class="dim" id="saved">独立草稿</span><button id="reset">还原当前页</button></div>
+</aside>
+</main>
+<dialog id="dialog"><form method="dialog"><div class="heading"><h2>战斗与声音方案</h2><button>关闭</button></div>
+<p>复制下方方案发回对话，或粘贴已保存的 RB-MIX-1 参数。</p>
+<textarea spellcheck="false" aria-label="方案内容" id="json"></textarea>
+<div class="heading"><span id="problem"></span><button type="button" id="download">下载 JSON</button><button type="button" class="gold" id="import">导入</button></div></form></dialog>
+<div role="status" hidden id="toast"></div>
+<script type="module" src="./atelier/mix/main.js"></script>
+</body></html>

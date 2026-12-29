@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {initial,decode,variation,looks,lanes,patches,songs} from '../atelier/mix/settings.js'
+import {match} from '../atelier/mix/match.js'
+import {camera,timing} from '../atelier/table/plan.js'
+import {direction,timeline} from '../atelier/table/arrival.js'
+import {newRun} from '../src/engine.ts'
+import {shopSpellKinds,spellOffer,tagOffer} from '../src/data.ts'
+import {cardsFor} from '../src/tabletop/model.js'
+
+const read=file=>readFileSync(new URL(file,import.meta.url))
+test('shop scrolls and shop tags inherit paper while owned tags retain their count',()=>{
+ const run=newRun(12)
+ for(const key of shopSpellKinds){
+  run.shop.offers=[spellOffer(key),tagOffer('lock')]
+  const [scroll,tag]=cardsFor(run,{[key]:key}).handCards
+  assert.ok(scroll.spell)
+  assert.equal(scroll.icon,key)
+  assert.equal(scroll.tint,undefined)
+  assert.equal(tag.tint,undefined)
+ }
+})
+test('the live lens stays locked after returning to the board, including the former shake window',()=>{
+ const p=JSON.parse(read('../src/tabletop/plan.json')).table
+ const {ready,rise}=timeline(p)
+ const v=direction(p,rise).view
+ const pose=t=>camera({...direction(p,ready+t).view,steady:true},t,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+ const {hit}=timing(v)
+ for(let i=0;i<=80;i++)assert.deepEqual(pose(hit-.6+.02*i),pose(rise-ready))
+})
+test('all soundbench sizes start with one stable position per fighter and all three attack classes',()=>{
+ for(const n of [3,7,12,16]){
+  const {first,frames}=match(n,300)
+  assert.equal(new Set(Object.values(first.runtime.actors).map(a=>JSON.stringify(a.position))).size,n*2)
+  assert.deepEqual(new Set(frames.flatMap(f=>f.sounds)),new Set(Object.keys(lanes)))
+  assert.equal(first.runtime.tick,0)
+  assert.ok(frames.every((f,i)=>!i||f.at>frames[i-1].at))
+ }
+})
+test('mix settings round-trip presets and silence and reject invalid controls or clips',()=>{
+ for(const figures of Object.values(looks)){
+  const set=initial();set.figures=figures;set.audio.attackBow.pool=[]
+  assert.deepEqual(decode(JSON.stringify(set)),set)
+ }
+ const bad=initial()
+ bad.audio.attackCast.pool=['missing']
+ assert.throws(()=>decode(JSON.stringify(bad)))
+ bad.audio.attackCast.pool=['native'];bad.figures.sharp=2
+ assert.throws(()=>decode(JSON.stringify(bad)))
+ assert.equal(variation([],null),undefined)
+ assert.equal(variation(['a','b'],'a',()=>0),'b')
+ assert.equal(variation(['a'],'a',()=>0),'a')
+})
+test('every attack slice exists in the mono 24 kHz reel and all four music files ship',()=>{
+ const wav=read('../public/soundbench/gestures.wav'),cuts=JSON.parse(read('../atelier/mix/cuts.json'))
+ assert.equal(wav.readUInt32LE(24),24000)
+ assert.equal(wav.readUInt16LE(22),1)
+ for(const lane of Object.values(patches))for(const key of Object.keys(lane)){
+  const [start,count]=cuts[key]
+  assert.ok(start>=0&&count>0&&44+2*(start+count)<=wav.length)
+ }
+ for(const id of Object.keys(songs))if(id!=='off')assert.ok(read('../public/soundbench/'+id+'.mp3').length>100000)
+})

@@ -28,8 +28,12 @@ const docCanvas=(w,h)=>{const el=document.createElement('canvas');el.width=w;el.
 function portrait(art,kind,saturation){
  const img=docCanvas(80,64),c=img.getContext('2d'),[l,t]=art.frames[kind].idle[0]
  c.drawImage(art.roster,Math.floor(l*art.roster.width),Math.floor(t*art.roster.height),80,64,0,0,80,64)
+ return printInk(img,saturation)
+}
+function printInk(img,saturation){
  if(saturation===1)return img
- const frame=c.getImageData(0,0,80,64),d=frame.data
+ const c=img.getContext('2d')
+ const frame=c.getImageData(0,0,img.width,img.height),d=frame.data
  for(let i=0;i<d.length;i+=4){
   const y=(d[i]*.28+d[i+1]*.57+d[i+2]*.15)*(1-saturation)
   d[i]=d[i]*saturation+.99*y
@@ -53,7 +57,8 @@ function face(p,card,art,grain,icon,scale=1){
  c.scale(scale,scale);c.textAlign='center';c.textBaseline='middle'
  const {box,text,path,disk,edge,crest}=engraving(c)
  const dY=309-p.descH,stat=dY-22,top=51,bottom=stat-22,cy=(top+bottom)/2
- box(0,0,240,320,card.tint??p.paper)
+ box(0,0,240,320,p.paper)
+ if(card.count)box(0,0,240,320,'#4b241a50')
  const shade=c.createRadialGradient(113,133,32,113,133,201)
  shade.addColorStop(0,'#fff1bc2b');shade.addColorStop(1,'#61200467')
  box(0,0,240,320,shade)
@@ -88,7 +93,7 @@ function face(p,card,art,grain,icon,scale=1){
   if(card.badge)c.drawImage(card.badge,173,bottom-57,54,54)
  }else{
   const w=Math.min(130,bottom-top-8)
-  if(card.icon)c.drawImage(card.icon,120-w*.5,cy-w*.5,w,w)
+  if(card.icon){c.imageSmoothingEnabled=false;c.drawImage(icon??card.icon,120-w*.5,cy-w*.5,w,w)}
   text(card.caption,120,stat+1,26,ink,195)
  }
  for(let i=0;i<card.grade;i++)disk(25,top+13+i*13,4.5,ink)
@@ -124,7 +129,12 @@ export function prefab(atlas,art,heroes,price){
    if(!entry||key!==entry.key){
     const kind=card.kind
     if(kind&&!sprites.has(kind))sprites.set(kind,portrait(art,kind,p.saturation))
-    const print=scale=>face(p,card,art,grain,sprites.get(kind),scale)
+    if(card.spell&&!sprites.has(card.icon)){
+     const img=docCanvas(card.icon.naturalWidth,card.icon.naturalHeight)
+     img.getContext('2d').drawImage(card.icon,0,0)
+     sprites.set(card.icon,printInk(img,p.saturation))
+    }
+    const print=scale=>face(p,card,art,grain,sprites.get(card.spell?card.icon:kind),scale)
     c.drawImage(print(1),page%8*256+4,(page>>3)*336+4)
     entry={uv:tile(page),key,print,disabled:card.disabled}
     pages.set(page,entry);atlas.dirty=true

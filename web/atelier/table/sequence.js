@@ -27,7 +27,7 @@ export function scene(canvas,atlas,art,wood){
  }
  function render(p,s,clock,w,h){
   const t=s.t,{deploy}=timing(p)
-  cam=camera(p,t,s.orbit);aspect=w/h
+  cam=camera(s.live?{...p,steady:true}:p,t,s.orbit);aspect=w/h
   s.studio?.camera(cam,p,s)
   const live=s.live
   const newInk=[live?.revision,s.money,s.locked,p.ink,p.paper,p.fiber].join('/')
@@ -46,13 +46,13 @@ export function scene(canvas,atlas,art,wood){
   }
   m.reset()
   desk(m,p,s,cam,t,normalizedTime)
-  function portrait(k,foot,basis,scale,action,sec,flip=false,flash=0){
+  function portrait(k,foot,basis,scale,action,sec,flip=false,flash=0,side){
    const frames=art.frames[k],b=frames.bounds
    const strip=frames[action==='card'?'idle':action]
    const i=action==='attack'||action==='death'?Math.min(strip.length-1,Math.floor(sec*strip.length)):Math.floor(sec*10)%strip.length
    const [x,y,n]=basis,dir=flip?-1:1
    const pos=add(add(foot,x,dir*(40-b.mid)*scale),y,(b.bottom-32)*scale)
-   panel(pos,80*scale,64*scale,[mul(x,dir),y,n],white,action==='card'?9:4,strip[i],flash)
+   panel(pos,80*scale,64*scale,[mul(x,dir),y,n],white,action==='card'?9:4,strip[i],flash+(side===1?2:0))
   }
   for(let i=0;i<WHEEL_SIZE;i++){
    const pos=slot(p,i),mark=s.target===i||live?.lit?.has('s'+i)

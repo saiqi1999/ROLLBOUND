@@ -1,0 +1,225 @@
+import './style.css'
+import {figures,soundFields,looks,lanes,patches,names,songs,initial,decode,live} from './settings.js'
+import {stage,shots,opening,rise} from './stage.js'
+import {player} from './player.js'
+
+const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)]
+const key='rollbound.battle-mix.1'
+let cfg=initial(),notice,view,at=shots.fight,end=opening+8,boost=32
+let comparing=false,playing=false,track=null,dirty=true,pane='units',previous=0
+try{const saved=localStorage.getItem(key);if(saved)cfg=decode(saved)}catch{}
+function message(text){
+ clearTimeout(notice)
+ $('toast').textContent=text;$('toast').hidden=false
+ notice=setTimeout(()=>$('toast').hidden=true,2600)
+}
+const sound=player(()=>cfg.audio,message)
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(cfg));$('saved').textContent='已保存至本机'}catch{$('saved').textContent='本机未保存，请复制方案'}
+}
+const attr=(node,on)=>node.setAttribute('aria-pressed',String(on))
+const opts=(items,chosen)=>Object.entries(items).map(([id,name])=>'<option value="'+id+'" '+(id===chosen?'selected':'')+'>'+name+'</option>').join('')
+const isBattle=()=>at>=rise-1.05
+function syncSong(){
+ const solo=$('solo').checked
+ const slot=track??(isBattle()?'battle':'shop')
+ if(sound.on)sound.song(solo?'off':cfg.audio[slot])
+ $('sound').textContent=sound.on?'关闭声音':'开启声音'
+ $('now').textContent=sound.on?solo?'只听出手音':(track?'试听 · ':slot==='shop'?'商店 · ':'战斗 · ')+songs[cfg.audio[slot]][0]:'未开启声音'
+ for(const el of all('.track'))el.classList.toggle('active',el.dataset.slot===slot&&sound.on&&!solo)
+ for(const el of all('[data-listen]'))el.textContent=el.dataset.listen===track&&sound.on?'随画面':'试听'
+}
+function enable(){$('solo').checked=false;sound.enable();syncSong()}
+$('solo').onchange=()=>{track=null;if($('solo').checked)sound.enable();syncSong()}
+$('sound').onclick=()=>{track=null;if(sound.on)sound.silence();else sound.enable();syncSong()}
+function buildScore(){
+ const list=Object.fromEntries(Object.entries(songs).map(([id,v])=>[id,v[0]]))
+ $('tracks').innerHTML=['shop','battle'].map(id=>'<div class="track" data-slot="'+id+'"><div class="name">'+(id==='shop'?'商店':'战斗')+'<small>'+songs[cfg.audio[id]][1]+'</small></div><select aria-label="'+(id==='shop'?'商店配乐':'战斗配乐')+'">'+opts(list,cfg.audio[id])+'</select><button data-listen="'+id+'">试听</button></div>').join('')
+ for(const el of all('.track')){
+  const slot=el.dataset.slot
+  el.querySelector('select').onchange=e=>{
+   cfg.audio[slot]=e.target.value;el.querySelector('small').textContent=songs[e.target.value][1]
+   track=slot;enable();save()
+  }
+  el.querySelector('button').onclick=()=>{track=track===slot?null:slot;enable()}
+ }
+ controls($('musicParams'),soundFields.slice(0,2),cfg.audio)
+ syncSong()
+}
+function chooseOnline(on){
+ comparing=on;dirty=true
+ $('stamp').hidden=!on
+ attr($('compare'),on);$('compare').textContent=on?'返回草稿':'对比线上'
+}
+function selectLook(){
+ for(const b of $('looks').children)attr(b,Object.keys(cfg.figures).every(k=>cfg.figures[k]===looks[b.textContent][k]))
+}
+function controls(container,rows,obj){
+ for(const [id,label,value,min,max,step,unit=''] of rows){
+  const line=document.createElement('label');line.className='control'
+  const color=typeof value==='string'
+  line.innerHTML='<span>'+label+'</span><input aria-label="'+label+'" type="'+(color?'color':'range')+'"><output></output>'
+  const input=line.querySelector('input'),out=line.querySelector('output')
+  if(!color)Object.assign(input,{min,max,step})
+  input.value=obj[id]
+  const refresh=()=>out.textContent=(color?input.value:Number(input.value).toFixed(step===1?0:step===.1?1:2))+unit
+  refresh()
+  input.oninput=()=>{
+   obj[id]=color?input.value:input.valueAsNumber;refresh()
+   if(obj===cfg.figures){chooseOnline(false);selectLook()}
+   else sound.levels()
+   save()
+  }
+  container.append(line)
+ }
+}
+function group(host,label){
+ const g=document.createElement('div');g.className='group'
+ if(label)g.innerHTML='<h3>'+label+'</h3>'
+ host.append(g);return g
+}
+function buildVisual(){
+ $('looks').replaceChildren();$('visual').replaceChildren()
+ for(const [name,preset] of Object.entries(looks)){
+  const btn=document.createElement('button');btn.textContent=name
+  btn.onclick=()=>{cfg.figures={...preset};chooseOnline(false);buildVisual();save()}
+  $('looks').append(btn)
+ }
+ selectLook()
+ for(const [name,rows] of Object.entries(figures)){
+  const host=group($('visual'),name);controls(host,rows,cfg.figures)
+  if(name==='棋子比例'){
+   const row=document.createElement('label');row.className='layer'
+   row.innerHTML='首位加血<select aria-label="预览首位加血">'+opts({'0':'无加成','32':'+32','300':'+300','3000':'+3K','1000000':'+1M'},String(boost))+'</select>'
+   row.querySelector('select').onchange=e=>{boost=Number(e.target.value);prepare()}
+   host.append(row)
+  }
+ }
+}
+function buildEffects(){
+ $('banks').replaceChildren();$('fxParams').replaceChildren()
+ for(const [id,title] of Object.entries(lanes)){
+  const channel=cfg.audio[id],g=group($('banks'))
+  const options={...patches[id],native:'线上原声'}
+  g.innerHTML='<div class="bankhead"><h3>'+title+'</h3><span class="dim"></span><button class="preview">试听组合</button></div><div class="options"></div>'+
+   '<label class="layer">叠加音色<select aria-label="'+title+'叠加音色">'+opts({off:'不叠加',...names},channel.accent)+'</select></label>'
+  const update=()=>g.querySelector('.dim').textContent=channel.pool.length?channel.pool.length+' 种轮换':'已静音'
+  const audition=choice=>{
+   if(!choice&&!channel.pool.length){message('请先勾选一种音色');return}
+   sound.enable();syncSong();sound.hit(id,choice,true)
+  }
+  update()
+  g.querySelector('.preview').onclick=()=>audition()
+  for(const [code,label] of Object.entries(options)){
+   const row=document.createElement('div');row.className='source'
+   row.innerHTML='<label><input type="checkbox" '+(channel.pool.includes(code)?'checked':'')+'>'+label+'</label><button class="preview" aria-label="试听'+title+label+'">▶</button>'
+   row.querySelector('button').onclick=()=>audition(code)
+   row.querySelector('input').onchange=e=>{
+    if(e.target.checked)channel.pool.push(code)
+    else channel.pool=channel.pool.filter(k=>k!==code)
+    update();save()
+   }
+   g.querySelector('.options').append(row)
+  }
+  g.querySelector('select').onchange=e=>{channel.accent=e.target.value;save();audition()}
+  controls(g,[['gain',title+'音量',1,0,1.5,.01]],channel)
+ }
+ controls(group($('fxParams'),'出手变化与混音'),soundFields.slice(2),cfg.audio)
+}
+function rebuild(){
+ $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();sound.levels();chooseOnline(false)
+}
+for(const tab of all('[data-pane]'))tab.onclick=()=>{
+ pane=tab.dataset.pane
+ for(const t of all('[data-pane]'))attr(t,t===tab)
+ $('units').hidden=pane!=='units';$('effects').hidden=pane!=='effects';$('panel').scrollTop=0
+}
+$('reset').onclick=()=>{
+ if(pane==='units'){cfg.figures=initial().figures;chooseOnline(false);buildVisual()}
+ else{
+  const {shop,battle,volume,fade}=cfg.audio
+  cfg.audio={...initial().audio,shop,battle,volume,fade}
+  rebuild()
+ }
+ save();message('已还原'+(pane==='units'?'棋子画面':'攻击音效'))
+}
+$('compare').onclick=()=>{if(!at)seek(shots.stand);chooseOnline(!comparing)}
+function pause(next=false){
+ playing=next;previous=0
+ $('play').textContent=playing?'Ⅱ 暂停':'▶ 播放'
+}
+function position(){
+ const slot=at===0?'shop':at<rise?'reveal':at<opening-.25?'rise':at<opening?'stand':'fight'
+ for(const el of all('[data-shot]'))el.classList.toggle('selected',el.dataset.shot===slot)
+ $('clock').value=at;$('clockText').textContent=at.toFixed(1)+' s'
+}
+function seek(t,play=false){
+ at=Math.max(0,Math.min(t,end));dirty=true;track=null
+ pause(play);position();syncSong()
+}
+$('clock').oninput=e=>seek(e.target.valueAsNumber)
+$('restart').onclick=()=>seek(0,true)
+$('play').onclick=()=>{if(playing)pause();else seek(at>=end?0:at,true)}
+for(const btn of all('[data-shot]'))btn.onclick=()=>seek(shots[btn.dataset.shot])
+$('expand').onclick=()=>{
+ const big=$('monitor').classList.toggle('big')
+ $('expand').textContent=big?'退出':'放大'
+ dirty=true
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('monitor').classList.contains('big'))$('expand').click()
+ if(e.code==='Space'&&!$('dialog').open&&!e.target.closest('input,button,select,textarea')){e.preventDefault();$('play').click()}
+})
+function prepare(){
+ if(!view)return
+ end=view.prepare(Number($('count').value),boost)
+ $('clock').max=end;seek(Math.min(at,end))
+}
+$('count').onchange=prepare
+function showConfig(){
+ $('problem').textContent='';$('json').value=JSON.stringify(cfg)
+ $('dialog').showModal();$('json').select()
+}
+$('file').onclick=showConfig
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(JSON.stringify(cfg));message('已复制画面与声音方案')}catch{showConfig()}
+}
+$('download').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(cfg,null,2)],{type:'application/json'}));link.download='ROLLBOUND-Mix.json';link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+}
+$('import').onclick=()=>{
+ try{cfg=decode($('json').value);rebuild();save();$('dialog').close();message('已载入方案')}
+ catch(e){$('problem').textContent=e instanceof SyntaxError?'JSON 格式有误':e.message}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){pause();sound.silence();track=null;syncSong()}
+ previous=0
+})
+new ResizeObserver(()=>{dirty=true}).observe($('scene'))
+function frame(ms){
+ const dt=previous?Math.max(0,Math.min(.12,(ms-previous)/1000)):0
+ previous=ms
+ if(playing){
+  const old=isBattle()
+  at+=dt*Number($('speed').value)
+  if(at>=end){
+   if($('loop').checked)at=opening-.16
+   else{at=end;pause()}
+  }
+  if(isBattle()!==old){track=null;syncSong()}
+  position()
+ }
+ if(playing||dirty){
+  dirty=false
+  view.render(at,comparing?live:cfg.figures,playing)
+ }
+ requestAnimationFrame(frame)
+}
+rebuild();position()
+stage($('table-world'),$('table-hud'),$('table-overlay'),id=>sound.hit(id),()=>{dirty=true}).then(model=>{
+ view=model;prepare()
+ $('loading').hidden=true
+ requestAnimationFrame(frame)
+}).catch(e=>{$('loading').textContent='无法启动战斗预览 · '+e.message;console.error(e)})

@@ -1,0 +1,61 @@
+import preset from '../../src/tabletop/plan.json'
+import {fitCamera,tableScene} from '../../src/tabletop/game.js'
+import {combat,openingLength} from '../../src/tabletop/combat.js'
+import {cardsFor} from '../../src/tabletop/model.js'
+import {timeline} from '../table/arrival.js'
+import {newRun} from '../../src/engine.ts'
+import {unitOffer,spellOffer} from '../../src/data.ts'
+import {buy} from '../../src/shop/rules.ts'
+import {allies,match} from './match.js'
+
+export const base=preset.table
+const times=timeline(base)
+const plan={...base,delay:times.delay}
+export const rise=times.delay,opening=openingLength(plan)
+export const shots={shop:0,reveal:times.shown-times.ready+.45,rise:rise+1.38,stand:opening-.16,fight:opening+1.02}
+
+export async function stage(canvas,hud,viewport,play,invalidate){
+ const {view,art,studio,kit}=await tableScene(canvas,viewport,invalidate)
+ const live={alias:base.alias,labels:['转动 1','刷新 1','冻结','开战','12 金'],revision:1,disabled:[],exits:new Map(),lit:new Set()}
+ const s={kit,studio,live,orbit:[base.orbitYaw,base.orbitPitch,base.orbitZoom],chosen:-1,raised:[],target:-1,slides:new Map(),
+  money:12,locked:false,fold:0,spinAt:-1,bump:0,spin:0}
+ let clip,viewer,last=-1,index=0
+ function prepare(count,hp){
+  clip=match(count,hp)
+  live.party=clip.first.units.filter(u=>u.side===1).map(u=>u.kind)
+  const run=newRun(43)
+  run.gold=999
+  run.shop.offers=allies.slice(0,count).map(unitOffer)
+  run.shop.offers.forEach((_,i)=>buy(run,i,[5,10,1,7,9,4,3,8,13,0,11,12,2,6,14,15][i]))
+  run.shop.offers=[unitOffer('archer'),spellOffer('search'),spellOffer('fireball'),spellOffer('summonSkeletons')]
+  Object.assign(s,cardsFor(run,art.icons))
+  live.revision++
+  last=-1
+  return opening+clip.elapsed
+ }
+ function rewind(){
+  viewer?.close()
+  viewer=combat(clip.first,plan,canvas,hud,false)
+  canvas.after(hud)
+  live.battle=viewer.draw
+  index=0;last=0
+ }
+ function render(at,look,audible){
+  const rect=canvas.getBoundingClientRect(),{width,height}=rect
+  if(!width||!height)return
+  if(last<0||at<last)rewind()
+  while(index<clip.frames.length&&clip.frames[index].at+opening<=at){
+   const {at:offset,frame,sounds}=clip.frames[index++]
+   viewer.tick(Math.max(0,opening+offset-last),rect)
+   viewer.set(frame.state,frame,1,false)
+   last=opening+offset
+   if(audible&&at-last<.15)for(const sound of sounds)play(sound)
+  }
+  viewer.tick(Math.max(0,at-last),rect)
+  last=at;s.t=at;s.cursor=times.ready+at
+  const p=fitCamera(at?{...base,...look}:base,live.alias,width,height)
+  const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
+  view.render(p,s,at+times.ready,Math.round(width*dpi),Math.round(height*dpi))
+ }
+ return {prepare,render}
+}

@@ -9,12 +9,12 @@ import {buy,resolveSpin} from '../src/shop/rules.ts'
 import {playbackFrames} from '../src/playback.ts'
 import {camera,timing} from '../atelier/table/plan.js'
 import {parse,groups,timeline,direction} from '../atelier/table/arrival.js'
-import {fighterHeight,formation} from '../atelier/table/lab.js'
+import {fighterHeight} from '../atelier/table/lab.js'
 import {maxHealth} from '../src/battle/unit-state.ts'
 import {slot} from '../atelier/table/board.js'
 import {fanPose} from '../atelier/table/fan.js'
 import {cardsFor,closestOpen,project,corners} from '../src/tabletop/model.js'
-import {combat} from '../src/tabletop/combat.js'
+import {combat,field,openingLength} from '../src/tabletop/combat.js'
 
 const source=readFileSync(new URL('../src/tabletop/plan.json',import.meta.url),'utf8')
 const p=parse(source)
@@ -63,6 +63,8 @@ test('live cards retain prices, stacks, spell art and distinct per-unit stats wi
  assert.ok(slots[9].description.length)
  assert.ok(handCards.every(c=>c.description.length))
  assert.equal(slots[9].icon,'spell')
+ assert.equal(slots[9].spell,true)
+ assert.equal(slots[9].tint,undefined)
  assert.equal(handCards.at(-1).frozen,true)
  assert.deepEqual(run,copy)
  run.tagInventory=Object.fromEntries(tagIds.map(t=>[t,2]))
@@ -87,7 +89,7 @@ test('table combat presents actual fighters, handles pause, speed, fresh summons
  const hud={getContext:()=>mock,remove(){}}
  const plan={...p,delay:timeline(p).delay}
  const viewer=combat(run.battle,plan,{addEventListener(){},removeEventListener(){},width:926,height:398},hud,false)
- assert.equal(viewer.approach,8590)
+ assert.equal(viewer.approach,6990)
  viewer.playback(2,false)
  assert.equal(viewer.tick(.5,rect),1)
  viewer.playback(2,true)
@@ -100,10 +102,15 @@ test('table combat presents actual fighters, handles pause, speed, fresh summons
  assert.equal(visible.size,0)
  draw(timing(plan).deploy)
  const standing=run.battle.units.filter(u=>u.field)
- const sides=[0,0]
+
  for(const [i,u] of standing.entries()){
-  assert.deepEqual(seen[i].point,formation(plan,sides[u.side]++,standing.filter(v=>v.side===u.side).length,u.side))
+  assert.deepEqual(seen[i].point,field(run.battle.runtime.actors[u.id].position,plan))
   assert.ok(Math.abs(seen[i].size*30-fighterHeight(p,maxHealth(u)))<1e-8)
+ }
+ const formed=seen.map(v=>v.point)
+ for(const t of [plan.delay+plan.stagger*3+.01,openingLength(plan),timing(plan).hit+.03]){
+  seen.length=0;draw(t)
+  assert.deepEqual(seen.map(v=>v.point),formed)
  }
  assert.deepEqual(visible,new Set(run.battle.units.filter(u=>u.field).map(u=>u.kind)))
  const window=simulateBattleWindow(run.battle),prev=structuredClone(window)

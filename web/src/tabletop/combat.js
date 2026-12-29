@@ -6,27 +6,28 @@ import {attackContactMs,HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from '../battle/a
 import {ATTACK_MS,DEATH_MS,COMBAT_TICK_MS} from '../timing.ts'
 import {formatStat} from '../health.ts'
 import {axes,add,mix,clamp,ease,timing,rad} from '../../atelier/table/plan.js'
-import {fighterHeight,formation} from '../../atelier/table/lab.js'
+import {fighterHeight} from '../../atelier/table/lab.js'
 import {project} from './model.js'
 
 const up=[0,1,0],lerp=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t))
-const field=({x,y},p)=>[(x/COMBAT.width-.5)*8.5,.055,(y/COMBAT.height-.5)*p.gap*3]
+export const field=({x,y},p)=>[(x/COMBAT.width-.5)*(p.span??8.5),.055,(y/COMBAT.height-.5)*p.gap*3]
 const sideColor=[[.41,.91,1],[1,.42,.2]]
 
 // This is a view of PlaybackFrame. It never advances the simulation, selects
 // opponents, rolls for damage or decides when a unit leaves the field.
+export const openingLength=p=>timing(p).deploy+.18
 export function combat(initial,plan,canvas,hud,reduced){
- const {charge,hit}=timing(plan)
+ const hit=openingLength(plan)
  const opening=!initial.openingResolved&&!initial.runtime.tick&&!reduced
  const approach=opening?Math.round(hit*1000):0
  const effects=new Map(),c=hud.getContext('2d')
  let state=initial,from=initial,time=opening?0:hit+1,frameAt=-1,previousFrame
  let speed=1,paused=false,hits=[],rect
- // Assign positions once so deaths and summons never reorder the opening.
+ // Only the stand-up delay is staggered. The feet use the simulator from frame zero.
  const places=new Map()
  for(const side of [0,1]){
   const party=initial.units.filter(u=>u.side===side&&deployed(u))
-  party.forEach((u,i)=>places.set(u.id,{i,form:formation(plan,i,party.length,side)}))
+  party.forEach((u,i)=>places.set(u.id,i))
  }
  function set(next,frame,rate,stop){
   speed=rate;paused=stop
@@ -97,7 +98,6 @@ export function combat(initial,plan,canvas,hud,reduced){
   const actors=state.runtime.actors
   const elapsed=(time-frameAt)*1000,progress=reduced?1:clamp(elapsed/COMBAT_TICK_MS)
   const yaw=Math.atan2(cam.basis[2][0],cam.basis[2][2])/rad
-  const rush=ease((t-charge)/p.rush)
   const fighters=[]
   for(const unit of state.units){
    const id=unit.id,k=unit.kind,a=actors[id],fx=effects.get(id)
@@ -108,19 +108,18 @@ export function combat(initial,plan,canvas,hud,reduced){
    const end=(fx?.fly?KNOCKOUT_FLIGHT_MS:DEATH_MS)/1000
    if(dead>=end)continue
    const old=from.runtime.actors[id]?.position,b=art.frames[k].bounds
-   const start=p.delay+p.stagger*((base?.i??0)%3)
+   const start=p.delay+p.stagger*((base??0)%4)
    if(t<start)continue
    const r=ease((t-start)/p.rise)
    const foot=field(a.position,p)
-   const dest=old?lerp(field(old,p),foot,progress):foot
-   const q=base&&rush<1?lerp(base.form,dest,rush):dest
+   const q=old?lerp(field(old,p),foot,progress):foot
    const axis=axes(yaw,90*(1-r))
-   const moving=(rush>0&&rush<1)||(old&&progress<1&&
+   const moving=(old&&progress<1&&
     (old.x!==a.position.x||old.y!==a.position.y))
    const swing=(time-fx?.swing)*1000
    const hitAge=time-fx?.impact
    const attacking=swing>=0&&swing<ATTACK_MS
-   const flip=t<charge?!!unit.side:a.facing===-1
+   const flip=a.facing===-1
    if(attacking&&!reduced&&actors[fx.target]){
     const target=field(actors[fx.target].position,p)
     const point=clamp(swing/Math.max(1,attackContactMs(k)))
@@ -141,7 +140,7 @@ export function combat(initial,plan,canvas,hud,reduced){
    }
    const action=dead>=0?'death':attacking?'attack':moving?'walk':'idle'
    const sec=dead>=0?dead/end:attacking?swing/ATTACK_MS:r<1?0:time+fighters.length*.28
-   const height=fighterHeight(p,maxHealth(unit))
+   const height=Math.min(p.cap??Infinity,fighterHeight(p,maxHealth(unit)))
    const size=height/Math.max(21,b.h)*mix(.33,1,r)
    const flash=hitAge>=0&&hitAge<.095?.84:0
    if(r>.01)m.contact([q[0],.031,q[2]],height*1.37,height*.96,.83*r)
@@ -155,10 +154,10 @@ export function combat(initial,plan,canvas,hud,reduced){
      m.panel(pos,.043,.17*(1-u),spin(cam.basis,j*2.4),[1,.88,.46],8)
     }
    }
-   portrait(k,q,axis,size,action,sec,flip,flash)
+   portrait(k,q,axis,size,action,sec,flip,flash,unit.side)
    fighters.push({unit,q,height,dead,fx,hitAge})
   }
-  if(t>=charge)for(const {unit,q,height,dead,fx,hitAge} of fighters.sort((a,b)=>a.q[2]-b.q[2])){
+  if(t>=hit-.18)for(const {unit,q,height,dead,fx,hitAge} of fighters.sort((a,b)=>a.q[2]-b.q[2])){
    if(dead<0)bars(q,height,unit,fx)
    if(fx?.power&&hitAge>=0&&hitAge<.36){
     const [x,y]=project(cam,rect,add(q,up,height+.22+hitAge))

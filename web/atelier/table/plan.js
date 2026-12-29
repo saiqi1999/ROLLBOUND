@@ -89,8 +89,8 @@ export function axes(yaw,pitch){
  return [[c,0,-s],[-s*w,u,-c*w],[s*u,w,c*u]]
 }
 export function camera(p,time,orbit=[0,0,1]){
- const {charge,hit}=timing(p),t=ease(time/p.move),rush=ease((time-charge)/p.rush)
- const j=time-hit,shake=j<0?0:p.punch*Math.exp(-6*j)*Math.sin(j*49)
+ const {charge,hit}=timing(p),t=ease(time/p.move),rush=p.steady?0:ease((time-charge)/p.rush)
+ const j=time-hit,shake=p.steady||j<0?0:p.punch*Math.exp(-6*j)*Math.sin(j*49)
  const angle=mix(p.top,p.angle,t)+orbit[1]
  const yaw=mix(p.yaw,p.azimuth,t)+p.arc*Math.sin(t*Math.PI)+orbit[0]+2*rush
  const basis=axes(yaw,Math.max(4,Math.min(89,angle)))
