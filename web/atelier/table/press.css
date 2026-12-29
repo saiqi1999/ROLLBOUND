@@ -1,0 +1,44 @@
+@import './workshop.css';
+#kitbar{padding:10px 12px 2px}
+#sets,#compare,.test-row{display:flex;gap:4px}
+#sets button,#compare button{flex:1;white-space:nowrap;padding:6px 2px;font-size:12px}
+#sets button.active,#compare button.active,.test-row button.active{color:#261809;background:#edc485;border-color:#ffe0a3}
+#compare{margin:7px 0}
+#inks{display:flex;flex:1;overflow:hidden;height:22px;border-radius:2px;box-shadow:0 0 0 1px #95704466}
+#looks{margin:0 0 6px}
+.test-row{align-items:center;margin-top:7px;flex-wrap:wrap}
+.test-row button{color:#edcf95;padding:6px 10px;font-size:12px}
+.big .test-row{display:none}
+.source{display:flex;justify-content:flex-end;gap:10px;font-size:11px;color:var(--muted);line-height:18px}
+.source a{color:#e6c484;text-decoration:none}
+#controls .kit .param select{color:#f6e3c4;background:#201b19;border-color:#715740;font-size:13px;height:29px}
+.kit .param{grid-template-columns:6.5em minmax(30px,1fr) 4.2em}
+@media(max-width:650px),(max-height:620px){
+ .test-row{gap:3px;margin-top:3px}
+ .test-row button{padding:5px 6px;font-size:11px}
+ .test-row button:last-child{margin-left:auto}
+}
+@media(max-width:1000px){
+ #kitbar{display:grid;grid-template-columns:1.55fr 1fr;gap:8px;align-items:center}
+ #compare{margin:0}#pigments{grid-column:1/-1}
+ #looks{padding:4px 12px}
+}
+@media(max-width:520px),(max-height:620px) and (min-width:740px){#kitbar{display:block}#compare{margin:6px 0}}
+@media(max-height:620px) and (orientation:landscape){
+ #player:not(.big) #viewport{max-height:calc(100dvh - 145px)}
+ .under:last-child{display:none}
+}
+
+#pigments{display:flex;align-items:center;gap:7px}
+#inks input{min-width:0;width:16.667%;height:100%;appearance:none;border:0;border-radius:0}
+#inks input::-webkit-color-swatch-wrapper{padding:0}
+#inks input::-webkit-color-swatch{border:0}
+#inks input::-moz-color-swatch{border:0}
+#inks input:hover,#inks input:focus-visible{outline:1px solid #ffda95;outline-offset:-2px}
+#reset-inks{font-size:11px;padding:4px}
+@media(max-height:620px) and (min-width:740px){
+ #controls{display:block}
+ #sets,#compare{gap:3px}
+ #sets button{font-size:11px}
+ .table-studio .under{display:none}
+}
