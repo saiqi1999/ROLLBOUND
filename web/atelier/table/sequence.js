@@ -28,6 +28,7 @@ export function scene(canvas,atlas,art,wood){
  function render(p,s,clock,w,h){
   const t=s.t,{deploy}=timing(p)
   cam=camera(p,t,s.orbit);aspect=w/h
+  s.studio?.camera(cam,p,s)
   const live=s.live
   const newInk=[live?.revision,s.money,s.locked,p.ink,p.paper,p.fiber].join('/')
   if(ink!==newInk||atlas.live!==live){atlas.live=live;ink=newInk;paint(atlas,p,s.money,live)}

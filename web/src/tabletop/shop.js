@@ -7,6 +7,7 @@ import {REFRESH_COST} from '../data.ts'
 import {formatStat} from '../health.ts'
 import {spinCost,frozenShopSlots} from '../shop/rules.ts'
 import {linkLength,rollTiming} from '../../atelier/table/lab.js'
+import {toolDuration} from '../../atelier/table/implements.js'
 import {playSound} from '../audio/mixer.ts'
 
 function position(node,points,z){
@@ -55,10 +56,20 @@ export function bindTable(root,run,s,icons,view,reduce){
  observer.observe(find('#shop-hand'),{childList:true})
  observer.observe(reels,{childList:true})
  refreshCards()
+ // Short physical responses are independent of card movement and never
+ // gate a paid action. A cancelled countdown stops the bell immediately.
+ function respond(type){
+  if(!reduce)live.motion={type,start:now,elapsed:0,locked:s.locked}
+ }
  function actions(){
   const countdown=fight.dataset.fightStage
   s.money=run.gold
-  s.locked=freeze.getAttribute('aria-pressed')==='true'
+  const locked=freeze.getAttribute('aria-pressed')==='true'
+  if(labels&&locked!==s.locked)respond('ice')
+  if(countdown&&!live.countdown)respond('fight')
+  if(!countdown&&live.motion?.type==='fight')live.motion=null
+  live.countdown=countdown
+  s.locked=locked
   live.cue=fight.classList.contains('fight-cued')||!!countdown||fight.classList.contains('lesson-focus')
   live.labels=[spin.hidden?'跳过':('转动 '+spinCost(run.shop.paidSpins)),'刷新 '+REFRESH_COST,s.locked?'解冻':'冻结',
    fight.hidden?'重开':countdown==='matching'?'匹配中':countdown?'取消':'开战',formatStat(s.money)+' 金']
@@ -153,6 +164,10 @@ export function bindTable(root,run,s,icons,view,reduce){
   p=plan;rect=bounds;now=clock;cam=camera(p,0,s.orbit)
   if(!spinning&&changed)refreshCards()
   actions()
+  if(live.motion){
+   live.motion.elapsed=clock-live.motion.start
+   if(live.motion.elapsed>=toolDuration(s.kit,live.motion.type))live.motion=null
+  }
   live.lit.clear()
   s.chosen=faces.findIndex(el=>el.querySelector('[aria-pressed=true]'))
   dragging=s.chosen>=0&&root.classList.contains('hand-dragging')
@@ -174,6 +189,7 @@ export function bindTable(root,run,s,icons,view,reduce){
   get hoverMs(){return p.hoverMs},
   get pressMs(){return p.pressMs},
   refresh(){
+   respond('refresh')
    hide()
    live.exits.clear()
    s.handCards.forEach((k,i)=>{
@@ -205,14 +221,19 @@ export function bindTable(root,run,s,icons,view,reduce){
   async fold(){
    shop.removeAttribute('data-hand-collapsed')
    hide();s.slides.clear();live.exits.clear();s.hover=null
-   if(!reduce)await new Promise(resolve=>setTimeout(resolve,p.foldMs))
+   if(!reduce){
+    // Wind up the die and open the mimic while the hand folds. Resolve
+    // the real roll only after folding, as before.
+    s.spinAt=now;live.motion=null
+    s.fx={type:'roll',start:performance.now(),elapsed:0}
+    await new Promise(resolve=>setTimeout(resolve,p.foldMs))
+   }
    s.fold=1
   },
   async play(result,stop,onEvent){
-   spinning=true
+   spinning=true;live.motion=null
    if(stop.aborted)return
    if(reduce){playSound('stop',{signal:stop});return}
-   s.spinAt=now
    const indices=result.drawn.flatMap((k,i)=>k?[i]:[])
    const timing=rollTiming(p,indices.length)
    // The hand is folded. Keep the old lineup until it is inside the mouth.

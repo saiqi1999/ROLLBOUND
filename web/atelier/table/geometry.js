@@ -74,6 +74,13 @@ export function vertexStream(){
   return hit
  }
  return {panel,box,turn,targets,pick,
+  triangles(batch){
+   if(count+batch.length>data.length){
+    const next=new Float32Array(Math.max(data.length*2,count+batch.length))
+    next.set(data);data=next
+   }
+   data.set(batch,count);count+=batch.length
+  },
   reset(){count=dark.length=lights.length=targets.length=0},
   contact(p,w,h,a=.65,axis=flat){dark.push([p,w,h,axis,[.018,.008,0],7,plain,a])},
   glow(p,w,h,axis,col,a){lights.push([p,w,h,axis,col,6,plain,a])},

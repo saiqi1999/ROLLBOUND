@@ -19,14 +19,14 @@ void main(){
  vec3 q=(pos-eye)*basis;
  gl_Position=casting?vec4(L,1.):vec4(q.xy*proj,-q.z*1.004008-.240481,-q.z);
 }`
-const fragment=`#version 300 es
+const fragment=grade=>`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 P,N,C,L;
 in vec2 tex;
 flat in vec2 type;
 out vec4 outColor;
-uniform sampler2D paper,grain,sprites;
+uniform sampler2D paper,grain,sprites,props;
 uniform sampler2DShadow shade;
 uniform bool casting;
 uniform vec3 eye,source,key,ambient,candle,flame,burnColor;
@@ -41,6 +41,7 @@ void main(){
  int id=int(type.x+.5);
  vec4 texel=vec4(1.);
  if(id==3||id==5||id==10||id==11||id==12)texel=texture(paper,tex,-.91);
+ if(id==15){texel=texture(props,tex,-.91);id=10;}
  if(id==11){
   // Atlas pages have a four-pixel inset. Stable grain travels with each card.
   vec2 uv=(mod(tex*2048.,vec2(256.,336.))-4.)/vec2(240.,320.);
@@ -117,6 +118,7 @@ void main(){
  if(id==1||id==2||id==3)rgb*=1.-battle*.43*smoothstep(3.,5.,abs(P.x));
  if(id==1)rgb+=albedo*battle*vec3(.41,.31,.19)*max(0.,1.-.071*dot(P.xz,P.xz));
  if(id==4)rgb+=vec3(.78,.58,.22)*type.y;
+ ${grade?.material??''}
  // Soft shoulder for highlights on pale paper and brass.
  outColor=vec4(min(rgb,vec3(.76))+.24*(1.-exp(-max(rgb-.76,vec3(0.))*4.)),1.);
 }`
@@ -126,32 +128,35 @@ void main(){
  uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
  gl_Position=vec4(uv*2.-1.,0.,1.);
 }`
-const lens=`#version 300 es
+const lens=grade=>`#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D frame,z;
 uniform float focus,dof,glow,vignette,exposure,bars;
+${grade?.shader??''}
 void main(){
  if(min(uv.y,1.-uv.y)<bars){color=vec4(.007,.006,.009,1.);return;}
- float depth=.1202405/(1.002004-texture(z,uv).r);
+ vec2 coord=${grade?'samplePoint(gl_FragCoord.xy)':'uv'};
+ float depth=.1202405/(1.002004-texture(z,coord).r);
  float blur=smoothstep(.11,.68,abs(focus-depth)/max(depth,1.))*dof;
  vec2 px=vec2(1./float(textureSize(frame,0).x),1./float(textureSize(frame,0).y));
  vec2 size=px/px.y;
- vec3 source=texture(frame,uv).rgb;
+ vec3 source=texture(frame,coord).rgb;
  vec3 c=source,bloom=vec3(0.);
  vec2 rot=vec2(.86,.51);
  for(int i=0;i<12;i++){
   vec2 delta=rot*size*sqrt(float(i)+.5);
-  if(blur>.012)c+=texture(frame,uv+delta*blur*.0047).rgb;
-  bloom+=max(texture(frame,uv+delta*.006).rgb-.71,vec3(0.));
+  if(blur>.012)c+=texture(frame,coord+delta*blur*.0047).rgb;
+  bloom+=max(texture(frame,coord+delta*.006).rgb-.71,vec3(0.));
   rot=mat2(-.737,.676,-.676,-.737)*rot;
  }
  if(blur>.012)c/=13.;
  c=(c+glow*bloom*.18)*exposure;
- vec2 edge=(uv-.5)*vec2(1.6,1.36);
+ vec2 edge=(coord-.5)*vec2(1.6,1.36);
  c*=max(.05,1.-vignette*smoothstep(.08,1.17,dot(edge,edge)));
  c+=vec3(.013,.006,.01);
+ ${grade?'c=gradeColor(c,gl_FragCoord.xy);':''}
  color=vec4(c,1.);
 }`
 export const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
@@ -175,7 +180,7 @@ export function renderer(canvas,atlas,roster,wood){
   }
   return {use:()=>gl.useProgram(id),u:uniforms}
  }
- const world=program(vertex,fragment),post=program(screen,lens)
+ const world=program(vertex,fragment(atlas.grade)),post=program(screen,lens(atlas.grade))
  const tex=(unit,linear=false,repeat=false)=>{
   const t=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)
@@ -190,6 +195,7 @@ export function renderer(canvas,atlas,roster,wood){
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   }
  }
+ if(atlas.props)tex(6,true)
  tex(0,true);tex(1);upload(1,roster);tex(2,true,true);upload(2,wood,true)
  const depth=(w,h)=>gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
  const attach=slot=>gl.framebufferTexture2D(gl.FRAMEBUFFER,slot,gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),0)
@@ -208,6 +214,7 @@ export function renderer(canvas,atlas,roster,wood){
  }
  world.use()
  const u=world.u
+ gl.uniform1i(u.props,atlas.props?6:0)
  for(const [i,k] of ['paper','sprites','grain','shade'].entries())gl.uniform1i(u[k],i)
  post.use();gl.uniform1i(post.u.frame,4);gl.uniform1i(post.u.z,5)
  let width=0,height=0
@@ -217,6 +224,7 @@ export function renderer(canvas,atlas,roster,wood){
    gl.activeTexture(gl.TEXTURE4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
    gl.activeTexture(gl.TEXTURE5);depth(w,h)
   }
+  if(atlas.props?.dirty){upload(6,atlas.props,true);atlas.props.dirty=false}
   if(atlas.dirty){upload(0,atlas,true);atlas.dirty=false}
   gl.bufferData(gl.ARRAY_BUFFER,mesh.data.subarray(0,mesh.count),gl.DYNAMIC_DRAW)
   world.use()
@@ -246,6 +254,7 @@ export function renderer(canvas,atlas,roster,wood){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   post.use()
   for(const k of ['dof','glow','vignette','exposure','bars','focus'])gl.uniform1f(post.u[k],light[k]??p[k])
+  atlas.grade?.apply(gl,post.u,w,h)
   gl.drawArrays(gl.TRIANGLES,0,3)
  }
 }

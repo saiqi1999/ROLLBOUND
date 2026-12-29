@@ -57,6 +57,7 @@ function buttons(m,p,s,t){
  if(fade<=0)return
  // Only the four physical seals accept clicks. The gold plaque stays passive.
  for(let i=0;i<4;i++){
+  if(s.studio?.tool(m,p,s,t,i,fade))continue
   const id='b'+i,r=p.buttons*p['markSize'+i]*fade,hover=s.hover===id,pressed=s.pressed===id
   const x=p.buttonX+p['markX'+i],z=p['markZ'+i],h=p.buttonY*(pressed?.39:hover?1.27:1)*fade,w=1.09*r
   const top=[x,.12+h,z],trim=rgb(p.gold)
@@ -133,7 +134,8 @@ export function stage(atlas,art,heroes,price,viewport){
   const fx=s.fx,u=fx?.elapsed||0,roll=fx?.type==='roll',idx=s.slots.flatMap((k,i)=>k?[i]:[])
   const rt=fx?.timing??rollTiming(p,idx.length)
   const jaw=roll?ease(u/rt.open)*(1-ease((u-rt.landed+.09)/.27)):0
-  const mouth=mimic(m,p,time,jaw,roll?Math.max(0,Math.sin((u-rt.swallowed)*22))*jaw:0,ease(t/.97))
+  const kick=roll?Math.max(0,Math.sin((u-rt.swallowed)*22))*jaw:0,away=ease(t/.97)
+  const mouth=s.studio?.pet(m,p,time,jaw,kick,away)??mimic(m,p,time,jaw,kick,away)
   const chosen=fx?.chosen??links(s.slots,p)
   const linkTime=roll?u-rt.landed:fx?.type==='link'?u:-1
   const vanish=ease((t-p.move*.6)/p.burnTime)
@@ -180,11 +182,11 @@ export function stage(atlas,art,heroes,price,viewport){
    card(m,p,images.get(id),pose,null,ease(u),false)
   }
   poses.length=0
-  if(!s.watch&&t<p.burnTime)s.handCards.forEach((k,i)=>{
+  if(!s.watch&&!s.closeUp&&t<p.burnTime)s.handCards.forEach((k,i)=>{
    const id='h'+i,pose=s.drag&&s.chosen===i?held(p,cam,s.drag):
     fanPose(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,0,s.chosen===i)
    poses[i]=pose
-   const fade=fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime)
+   const fade=s.studio?.hand(ctx,p,s,pose,i)??(fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime))
    card(m,p,images.get(id),pose,t||fx?null:id,fade,s.hover===id||i===s.chosen)
   })
  }}

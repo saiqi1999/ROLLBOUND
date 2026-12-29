@@ -16,8 +16,8 @@ export const catalog={
   ['荆冠巫妖','crown','Mint','https://mint.gg/free-3d-models/lich-undead-sorcerer'],
   ['蒙面游盗','thief','Grab3D','https://grab3d.com/models/characters/hooded-rogue/']]
 }
-// The GLBs are normalized by the importer to 10 units tall. We sample the
-// original maps in reserved workshop pages 22–23 and the portrait strip.
+// The importer normalizes GLBs to 10 units tall. A full live fan needs
+// pages 22–23 for cards, so its mimic uses a separate prop texture.
 function prepare({points,indices,maps},key){
  const a=new Vector3(),b=new Vector3()
  for(const pt of points){pt.n=new Vector3();pt.out=new Vector3()}
@@ -30,10 +30,12 @@ function prepare({points,indices,maps},key){
  const batch=new Float32Array(indices.length*13)
  let dirty=true
  return {key,paint(m,atlas,pet,warp){
-  const [l,t,w,h]=pet?[1538,676,506,324]:[2,1352,508,686]
-  if(dirty||atlas.dirty){
-   atlas.getContext('2d').drawImage(maps[0],l,t,w,h)
-   dirty=false;atlas.dirty=true
+  const separate=pet&&atlas.props, sheet=separate||atlas
+  const [l,t,w,h]=separate?[3,3,506,506]:pet?[1538,676,506,324]:[2,1352,508,686]
+  if(dirty||(separate?sheet.petKey!==key:atlas.dirty)){
+   sheet.getContext('2d').drawImage(maps[0],l,t,w,h)
+   if(separate)sheet.petKey=key
+   dirty=false;sheet.dirty=true
   }
   for(const v of points)warp(v)
   let ptr=0
@@ -41,9 +43,9 @@ function prepare({points,indices,maps},key){
    const pt=points[i],{uv,n,out,k}=pt
    batch[ptr++]=out.x;batch[ptr++]=out.y;batch[ptr++]=out.z
    batch[ptr++]=n.x;batch[ptr++]=n.y;batch[ptr++]=n.z
-   batch[ptr++]=(l+clamp(uv[0])*w)/2048;batch[ptr++]=(t+clamp(uv[1])*h)/2048
+   batch[ptr++]=(l+clamp(uv[0])*w)/sheet.width;batch[ptr++]=(t+clamp(uv[1])*h)/sheet.height
    batch[ptr++]=k;batch[ptr++]=k;batch[ptr++]=k
-   batch[ptr++]=10;batch[ptr++]=1
+   batch[ptr++]=separate?15:10;batch[ptr++]=1
   }
   m.triangles(batch)
  }}
@@ -149,7 +151,7 @@ export function collection(atlas,original,s,notify){
   m.glow(mouth,S*1.72,S*1.4,flat,rgb(p.petEye),.63*jaw)
   return mouth
  }
- return {update,rig,pet,get custom(){return custom},setCustom(mesh){
+ return {update,rig,pet,setKeeper(value){original=value},get custom(){return custom},setCustom(mesh){
   request.rival='';custom=!!mesh;costume=null;original.set(mesh);atlas.dirty=true
   status.rival=custom?'本地模型':'原版';notify(status)
  }}

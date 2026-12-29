@@ -23,10 +23,14 @@ const rect={width:926,height:398,left:0,top:32}
 test('live table uses the complete approved workshop preset',()=>{
  assert.deepEqual(JSON.parse(source).table,p)
  assert.equal(Object.keys(p).length,199)
- assert.deepEqual([p.fiber,p.saturation,p.descRows,p.descH,p.descW,p.descSize],[.9,.69,4,86,218,18])
- assert.deepEqual([p.move,p.rise,p.circleTime,p.circleCount,p.burnTime],[.55,1.95,.81,2,1.19])
+ assert.deepEqual([p.fiber,p.saturation,p.descRows,p.descH,p.descW,p.descSize],[.6,.31,4,84,218,17])
+ assert.deepEqual([p.move,p.rise,p.circleTime,p.circleCount,p.burnTime],[.55,1.95,.81,2,.46])
  assert.equal(Object.keys(p).length,Object.values(groups).flat().length)
- assert.deepEqual([p.foldMs,p.edge,p.slide,p.center,p.fire,p.key,p.stain,p.paper],[155,5,190,.5,3,'#ffff00','#a5bace','#ada078'])
+ assert.deepEqual([p.foldMs,p.edge,p.slide,p.center,p.fire,p.key,p.stain,p.paper],[155,5,190,.5,.9,'#dba670','#c39169','#eeb670'])
+ const {kit}=JSON.parse(source)
+ assert.deepEqual([kit.pet,kit.rival,kit.roll,kit.fight,kit.deck,kit.ice],[1,0,2,2,1,1])
+ assert.deepEqual([kit.palette,kit.mix,kit.gain,kit.bands,kit.dither,kit.glints,kit.color],[0,.38,1.43,16,.87,.92,.64])
+ assert.deepEqual([p.bars,p.curtain,p.height,p.gap,p.sparks,p.trace,p.petScale,p.beat],[11,1.4,1.28,1.8,.74,1,1.35,.034])
 })
 test('projected touch targets round-trip across the whole 4×4 wheel and skip occupied and reserved slots',()=>{
  const run=newRun(1)

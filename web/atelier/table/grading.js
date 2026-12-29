@@ -6,7 +6,7 @@ export const inks=[
  ['冷月银盐','#07060f','#1b192e','#3c3b58','#5e7990','#b4c5c1','#fff1db'],
  ['赤蜡封印','#080507','#291118','#622026','#a54432','#ee9054','#ffe8ba']
 ]
-// Workshop-only material IDs. Simulated soft boxes make bevels and curved
+// Brass and ivory. Simulated soft boxes make bevels and curved
 // edges readable even when the table's key light is behind the props.
 const material=`
  if(id==13||id==14){

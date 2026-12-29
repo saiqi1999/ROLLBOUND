@@ -16,18 +16,19 @@ const unit=v=>mul(v,1/(Math.hypot(...v)||1))
 function at(p,i){return [p.buttonX+p['markX'+i],0,p['markZ'+i]]}
 function scale(p,i){return p.buttons*p['markSize'+i]}
 function atlasIcons(atlas){
- // Transparent gold inlays. The letterpress and the emblems use the same atlas.
- const c=atlas.getContext('2d')
+ // The live game has a dedicated atlas. The standalone preview can still
+ // pack these four transparent inlays into one unused page of its own.
+ const sheet=atlas.props||atlas,c=sheet.getContext('2d')
  const paths=[
   'M5 4H19V19H5ZM8 7H10V9H8ZM14 7H16V9H14ZM11 10H13V13H11ZM8 14H10V16H8ZM14 14H16V16H14Z',
   'M3 6H5V20H15V22H3ZM6 4H8V17H18V19H6ZM9 2H21V16H9ZM11 4V14H19V4ZM15 5L18 9L15 13L12 9Z',
   'M11 1H13V5L16 2L17 4L13 8V11H16L20 7L22 9L19 11H23V13H19L22 15L20 17L16 13H13V16L17 20L15 22L13 19V23H11V19L9 22L7 20L11 16V13H8L4 17L2 15L5 13H1V11H5L2 9L4 7L8 11H11V8L7 4L9 2L11 5Z',
   'M2 2L7 3L18 15L20 13L22 15L19 18L22 21L20 23L17 20L14 23L12 21L15 18L3 7ZM22 2L21 7L15 13L12 10L17 3ZM3 14L5 16L9 12L12 15L8 19L10 21L8 23L5 20L3 23L1 21Z']
  return paths.map((path,i)=>{
-  const x=1800+(i%2)*120,y=1016+(i>>1)*154
+  const x=atlas.props?518+i*126:1800+(i%2)*120,y=atlas.props?6:1016+(i>>1)*154
   c.save();c.translate(x,y);c.scale(4.8,4.8)
   c.fillStyle=i===2?'#c6ffff':'#ffe39b';c.fill(new Path2D(path),'evenodd');c.restore()
-  return [x,y,x+115,y+115].map(v=>v/2048)
+  return [x/sheet.width,y/sheet.height,(x+115)/sheet.width,(y+115)/sheet.height]
  })
 }
 function die(m,center,r,rotation,color){
@@ -55,8 +56,36 @@ function die(m,center,r,rotation,color){
  }
 }
 export const toolDuration=(k,type)=>({refresh:k.drawTime,ice:k.sprayTime,fight:k.ringTime})[type]
-export function studioTools(atlas,s){
- const uv=atlasIcons(atlas)
+// Keep the real roll price, cancellation and skip states legible on physical
+// controls. Four label tiles occupy the lower right of the prop texture.
+function livePlaques(sheet){
+ const cache=[]
+ return (m,live,i,spot,fade)=>{
+  const label=live.labels[i],cost=label.match(/\d+$/)?.[0]
+  const special=['跳过','重开','取消','匹配中','解冻'].includes(label)
+  if(!special&&!cost)return
+  const x=516+i%2*254,y=136+(i>>1)*176,w=246,h=160
+  if(cache[i]!==label){
+   const c=sheet.getContext('2d')
+   c.clearRect(x,y,w,h);c.save();c.translate(x+w/2,y+h/2)
+   c.fillStyle='#291719';c.strokeStyle='#ffc77a';c.lineWidth=8
+   c.beginPath()
+   if(cost)c.arc(0,0,73,0,tau)
+   else c.roundRect(-119,-61,238,122,17)
+   c.fill();c.stroke()
+   c.fillStyle='#ffe19b';c.textAlign='center';c.textBaseline='middle'
+   c.font='900 '+(cost?114:79)+'px sans-serif'
+   c.fillText(cost||label,0,4,cost?124:221)
+   c.restore();sheet.dirty=true;cache[i]=label
+  }
+  const uv=[x/sheet.width,y/sheet.height,(x+w)/sheet.width,(y+h)/sheet.height]
+  const pos=cost?spot(.34,.36,.36):spot(0,i===0?.43:.37,.39)
+  const size=(cost?.46:.58)*fade
+  m.panel(pos,size*w/h,size,flat,[2,2,2],15,uv)
+ }
+}
+export function studioTools(atlas){
+ const uv=atlasIcons(atlas),plaque=atlas.props&&livePlaques(atlas.props)
  let nozzle
  function camera(cam,p,state){
   if(!state.closeUp||state.t)return
@@ -68,20 +97,27 @@ export function studioTools(atlas,s){
  }
  function tool(m,p,s,t,i,fade){
   const k=s.kit,style=k[keys[i]],id='b'+i
-  const hot=s.hover===id||s.pressed===id,fx=s.fx,elapsed=fx?.elapsed??0
+  const disabled=s.live?.disabled[i],hot=!disabled&&(s.hover===id||s.pressed===id)
+  const fx=s.fx??s.live?.motion,elapsed=fx?.elapsed??0
   const active=fx?.type===['roll','refresh','ice','fight'][i]
   const u=active?clamp(elapsed/(toolDuration(k,fx.type)??.58)):0
   const pulse=Math.sin(Math.PI*u),r=scale(p,i)*fade
   const base=at(p,i),h=(p.buttonY*(hot?1.27:1)+.065)*fade
   const spot=(x,y,z)=>add(base,[x,y,z],r)
-  const metal=rgb(k.trim),shine=hot?mul(metal,1.65):metal
+  const metal=rgb(k.trim),shine=mul(metal,disabled?.42:hot?1.65:1)
   const disk=(profile,col,mat=2,n=24,center=base)=>m.turn(center,profile.map(([w,y])=>[w*r,y*r]),col,mat===2?13:mat,n)
-  const crest=(pos,size,axis=flat)=>m.panel(pos,r*size,r*size,axis,mul([1,1,1],hot?1.48:1.06),10,uv[i])
+  const crest=(pos,size,axis=flat)=>m.panel(pos,r*size,r*size,axis,mul([1,1,1],disabled?.52:hot?1.48:1.06),atlas.props?15:10,uv[i])
   const top=add(base,Y,h)
   if(i===2)nozzle=top
   if(!style)return false
   const hue=i===2?(s.locked?blue:[.1,.26,.36]):i===3?wax:i===1?[.13,.27,.21]:[.36,.19,.085]
   const reach=i===1&&style>1?1.37:1.15
+  if(s.live?.labels&&plaque)plaque(m,s.live,i,spot,fade)
+  if(s.live?.cue&&i===3){
+   const light=s.live.countdown?[1,.76,.17]:[.39,1,.61]
+   disk([[.55,.04],[.61,.075],[.58,.111],[.53,.113]],light,8,24)
+   m.glow(spot(0,.14,0),r*2.4,r*2.4,flat,light,.8)
+  }
   m.contact(add(base,Y,.021),r*1.87,r*1.69,.93)
   if(!t)m.targets.push([id,add(top,Y,r*(style===1?.02:.24)),r*1.19,r*reach,flat])
   if(hot||pulse)m.glow(spot(0,.075,0),r*2.35,r*2.35,flat,i===2?blue:metal,.42+.61*pulse)
@@ -162,8 +198,11 @@ export function studioTools(atlas,s){
   return true
  }
  function hand({m,cam},p,s,pose,i){
-  const f=s.fx,k=s.kit
+  const f=s.fx??s.live?.motion,k=s.kit
   if(!f)return
+  // The live shop already resolved refresh and owns the outgoing cards.
+  // Never freeze owned tags, reposition a dragged card, or delay a purchase.
+  if(s.live&&(f.type!=='ice'||s.chosen>=0||s.handCards[i]?.price==null))return
   if(f.type==='refresh'&&k.deck>=2){
    const u=f.elapsed/k.drawTime
    if(u<.32)return ease(u/.32)

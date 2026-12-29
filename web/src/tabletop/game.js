@@ -7,6 +7,9 @@ import {pages,walnut} from '../../atelier/table/surfaces.js'
 import {parse,timeline,direction} from '../../atelier/table/arrival.js'
 import {audience} from '../../atelier/table/audience.js'
 import {createKeeper} from '../../atelier/table/keeper.js'
+import {studioTools} from '../../atelier/table/implements.js'
+import {grading} from '../../atelier/table/grading.js'
+import {collection} from '../../atelier/table/collectibles.js'
 import {opponentName} from '../mirror-lineups.ts'
 import {cardsFor} from './model.js'
 import {bindTable} from './shop.js'
@@ -52,11 +55,22 @@ export async function createTable(root,onError){
  const image=new Image()
  image.src=import.meta.env.BASE_URL+'keeper-study.png'
  // A slow portrait download must not keep the shop from opening.
- const atlas=pages()
+ const atlas=pages(),kit=preset.kit
+ // Page 31 and the two pages beside the hand are occupied in full shops.
+ // Isolate the pet, action glyphs and prices from the live card cache.
+ atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
+ atlas.grade=grading({kit})
+ const models=collection(atlas,null,{kit},()=>{})
+ const studio={...studioTools(atlas),pet:models.pet}
+ models.update()
  const keeper=image.decode().then(()=>createKeeper(atlas,image)).catch(()=>null)
  const art=await loadArt()
  const view=audience(scene(canvas,atlas,art,walnut()),viewport.querySelector('#visitor-name'),null,null,atlas,art,viewport)
- void keeper.then(view.setKeeper)
+ if(kit.rival)view.setKeeper(models.rig)
+ void keeper.then(value=>{
+  if(kit.rival)models.setKeeper(value)
+  else view.setKeeper(value)
+ })
  const plan=parse(JSON.stringify(preset))
  const {ready,delay}=timeline(plan)
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -110,7 +124,7 @@ export async function createTable(root,onError){
   root.prepend(canvas,viewport)
   viewport.classList.remove('introducing')
   const live={exits:new Map(),lit:new Set(),revision:0,disabled:[],project:null}
-  s={live,cursor:0,orbit:[plan.orbitYaw,plan.orbitPitch,plan.orbitZoom],money:run.gold,
+  s={live,studio,kit,cursor:0,orbit:[plan.orbitYaw,plan.orbitPitch,plan.orbitZoom],money:run.gold,
    locked:false,chosen:-1,target:-1,fold:0,raised:[],spinAt:-1,t:0,spin:0,bump:0,slides:new Map()}
  }
  return {
