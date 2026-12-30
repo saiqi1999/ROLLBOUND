@@ -1,22 +1,22 @@
 <!doctype html><html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png">  <script type="module" crossorigin src="./assets/mix-DL6ZwhJq.js"></script>
+<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png"><script src="./workshop-boot.js"></script>  <script type="module" crossorigin src="./assets/mix-DnpwoI9k.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
-  <link rel="modulepreload" crossorigin href="./assets/common-Bzi3AXIz.js">
-  <link rel="modulepreload" crossorigin href="./assets/mirror-lineups-D1mHSTsk.js">
-  <link rel="modulepreload" crossorigin href="./assets/playback-CPK53F94.js">
-  <link rel="modulepreload" crossorigin href="./assets/game-DY0s77PX.js">
+  <link rel="modulepreload" crossorigin href="./assets/common-zg9G9CCJ.js">
+  <link rel="modulepreload" crossorigin href="./assets/mirror-lineups-BCiBuYiH.js">
+  <link rel="modulepreload" crossorigin href="./assets/playback-w9e5MjSq.js">
+  <link rel="modulepreload" crossorigin href="./assets/game-BAmmUGz5.js">
   <link rel="modulepreload" crossorigin href="./assets/entry-plan-D8K64Q5e.js">
-  <link rel="modulepreload" crossorigin href="./assets/options-DHHKlzc1.js">
+  <link rel="modulepreload" crossorigin href="./assets/options-DS_gJZ_S.js">
   <link rel="modulepreload" crossorigin href="./assets/route-Bl-B5xUk.js">
-  <link rel="modulepreload" crossorigin href="./assets/nav-D_W4YgDO.js">
-  <link rel="modulepreload" crossorigin href="./assets/scheme-UsK7SWxA.js">
-  <link rel="modulepreload" crossorigin href="./assets/engine-DcngbsN4.js">
-  <link rel="modulepreload" crossorigin href="./assets/battle-sounds-r9bK3dYo.js">
-  <link rel="stylesheet" crossorigin href="./assets/nav-BVwTWcQ2.css">
+  <link rel="modulepreload" crossorigin href="./assets/nav-BpRH7o-s.js">
+  <link rel="modulepreload" crossorigin href="./assets/scheme-esWqpeyL.js">
+  <link rel="modulepreload" crossorigin href="./assets/engine-Bh5Bhwz_.js">
+  <link rel="modulepreload" crossorigin href="./assets/battle-sounds-WadDKQ1M.js">
   <link rel="stylesheet" crossorigin href="./assets/common-D4YangXH.css">
   <link rel="stylesheet" crossorigin href="./assets/game-Cm-2H-Sb.css">
-  <link rel="stylesheet" crossorigin href="./assets/mix-yOQYuURH.css">
+  <link rel="stylesheet" crossorigin href="./assets/nav-BVwTWcQ2.css">
+  <link rel="stylesheet" crossorigin href="./assets/mix-BbT1H-ia.css">
 </head>
 <body>
 <header><a class="brand" href="./mix.html"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC" alt=""><span><small>ROLLBOUND</small>场景工坊</span></a>
@@ -50,6 +50,16 @@
 <p class="note">纸张、桌面和环境光共用一组参数。战斗棋子的侧光可在「法线光照」单独调整。</p><div id="tableControls"></div></div>
 <div id="pane-props" hidden><div class="row"><button data-go="shop">查看桌面</button><button data-go="reveal">查看对手</button><a class="more" href="./table.html#props">演练 ↗</a></div>
 <div id="propControls"></div></div>
+<div id="pane-wallet" hidden>
+<div class="row"><button data-go="shop">查看商店</button><button id="centerPurse">恢复位置</button></div>
+<p class="note">在商店画面点按或拖动，可直接放置金币。预览金额仅用于查看散币和数字的变化。</p>
+<label class="control"><span>预览金额</span><input aria-label="预览金额" type="range" min="0" max="99" value="12" id="walletFunds"><output id="amount">12 金</output></label>
+<div id="walletControls"></div></div>
+<div id="pane-cards" hidden>
+<div class="row"><button id="demoBurn" class="gold">火焰烧牌</button><button id="demoGift">赠牌入手</button><button id="fxPause" disabled>暂停</button></div>
+<label class="control"><span id="fxName">特效进度</span><input aria-label="特效进度" id="fxTime" type="range" min="0" max="1" step=".001" value="0"><output id="fxSeconds">0.00 s</output></label>
+<p class="note">点击效果重播，拖动进度逐帧查看。赠牌示例含一张麦达斯炸弹和两张点金，重复标签会叠放。</p>
+<div id="fxControls"></div></div>
 <div id="pane-lighting" hidden>
 <div class="row" id="lightLooks"></div>
 <div class="row" id="focus" aria-label="局部放大"><button data-focus="0" aria-pressed="true">全景</button><button data-focus="1">我方近看</button><button data-focus="2">敌方近看</button></div>
