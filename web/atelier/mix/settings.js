@@ -1,17 +1,18 @@
+import {checkEdits} from './clip.js'
 import preset from '../../src/tabletop/plan.json' with {type:'json'}
 
 const table=preset.table
 export const figures={
  '棋子比例':[
-  ['height','基础高度',.88,.45,1.8,.01],['growth','血量缩放',.62,0,1,.01],['cap','最高尺寸',1.35,.6,4,.05],
-  ['span','横向间距',8.5,6,11,.1],['gap','纵深间距',1.8,1,2.5,.05]],
+  ['height','基础高度',.88,.45,2.7,.01],['growth','血量缩放',.62,0,1.5,.01],['cap','最高尺寸',1.35,.6,4,.05],
+  ['span','横向间距',8.5,6,11,.1],['gap','纵深间距',1.8,.7,2.5,.05]],
  '色彩与细节':[
   ['unitColor','棋子原色',.91,0,1,.01],['unitLight','棋子补光',1.26,.5,2,.01],['unitContrast','明暗对比',1.12,.65,1.8,.01],
   ['sharp','保留清晰度',.96,0,1,.01],['preserve','减弱调色',.65,0,1,.01],['rim','金色轮廓光',.33,0,1.8,.01],
   ['teamEdge','阵营描边',.4,0,1,.01],['allyInk','我方','#7ddfff'],['enemyInk','对方','#ff8261']],
  '战场与镜头':[
-  ['angle','战斗俯角',17,7,44,1,'°'],['dolly','战斗距离',10.8,8,16,.1],['aim','取景高度',1.12,.1,2,.02],
-  ['trace','牌面残影',.34,0,1,.01],['sparks','火花',.52,0,1.6,.01],['dof','景深',.92,0,2,.01],['glow','泛光',1.38,0,2,.02]]
+  ['angle','战斗俯角',17,7,58,1,'°'],['dolly','战斗距离',10.8,5,18,.1],['aim','取景高度',1.12,-.3,2.6,.02],
+  ['trace','牌面残影',.34,0,1,.01],['sparks','火花',.52,0,2,.01],['dof','景深',.92,0,2.5,.01],['glow','泛光',1.38,0,2,.02]]
 }
 export const soundFields=[
  ['volume','配乐音量',.52,0,1,.01],['fade','转场淡化',1.3,.1,4,.1,' s'],
@@ -31,15 +32,33 @@ export const live={...clear,...Object.fromEntries(Object.keys(clear).filter(k=>k
  unitColor:table.saturation,unitLight:1,unitContrast:1,sharp:0,preserve:0,teamEdge:0,cap:4}
 export const looks={'清晰像素':clear,'印墨暖调':{...clear,unitColor:.57,unitLight:1.18,teamEdge:.22,preserve:.31,angle:14,trace:.52},
  '密集列阵':{...clear,height:.66,cap:1.05,angle:21,teamEdge:.58,unitLight:1.32,aim:.94},'线上原版':live}
+export const lightFields=[
+ ['mode','显示模式',1,['原光照','法线打光','法线贴图']],
+ ['strength','表面起伏',1.24,0,3,.01],['azimuth','光源方位',-56,-180,180,1,'°'],
+ ['elevation','光源仰角',32,-60,90,1,'°'],['light','光源颜色','#ffd69a'],['power','侧光强度',1.32,0,3,.01],
+ ['fill','暗部补光',.55,.05,1.5,.01],['spec','镜面高光',.42,0,1.6,.01],['rough','表面粗糙',.62,0,1.5,.01]]
+export const candle=defaults(lightFields)
+export const lightingLooks={'烛火左照':candle,'冷月右照':{...candle,light:'#9cd9ff',azimuth:62,elevation:24,spec:.61,rough:.35},
+ '逆光金边':{...candle,light:'#ffb45e',azimuth:111,elevation:8,strength:2.1,spec:.82,power:2.45,fill:.62}}
 export function initial(){
- const audio={...defaults(soundFields),shop:'ember',battle:'march'}
+ const audio={edits:{},...defaults(soundFields),shop:'ember',battle:'march'}
  for(const k of Object.keys(lanes))audio[k]={pool:Object.keys(patches[k]),accent:'off',gain:1}
- return {version:'RB-MIX-1',figures:{...clear},audio}
+ return {version:'RB-MIX-1',figures:{...clear},lighting:{...candle},audio}
 }
 export function decode(text){
  const v=JSON.parse(text)
  if(v?.version!=='RB-MIX-1')throw Error('请使用 RB-MIX-1 方案')
  const result=initial()
+ result.audio.edits=checkEdits(v.audio?.edits)
+ if(v.lighting!==undefined){
+  for(const [k,label,value,min,max] of lightFields){
+   const x=v.lighting?.[k]
+   const ok=typeof value==='string'?typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x):Array.isArray(min)?
+    Number.isInteger(x)&&x>=0&&x<min.length:Number.isFinite(x)&&x>=min&&x<=max
+   if(!ok)throw Error('请检查'+label)
+   result.lighting[k]=x
+  }
+ }
  for(const [id,rows] of [['figures',Object.values(figures).flat()],['audio',soundFields]]){
   for(const [k,name,original,min,max] of rows){
    const x=v[id]?.[k]

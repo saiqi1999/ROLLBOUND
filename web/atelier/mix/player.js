@@ -1,6 +1,5 @@
-import cuts from './cuts.json'
+import {clips,slicePCM,processPCM} from './clip.js'
 import oldUrl from '../../src/audio/assets/effects.wav?url'
-import {effectSlices} from '../../src/audio/effect-slices.ts'
 import {lanes,variation} from './settings.js'
 
 const file=name=>import.meta.env.BASE_URL+'soundbench/'+name
@@ -8,14 +7,55 @@ export function player(settings,message){
  let ctx,music,fx,delay,wet,nowPlaying,requested,epoch=0,enabled=false
  let lastTime=-1
  const buffers=new Map(),previous={},active=new Set()
+ let decoder,soloVoice
+ const rendered=new Map()
  function buffer(key){
   if(!buffers.has(key)){
    const url=key==='native'?oldUrl:file(key==='hits'?'gestures.wav':key+'.mp3')
    const pending=fetch(url).then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
-    .then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{buffers.delete(key);throw Error('音频载入失败，请重新试听')})
+    .then(bytes=>{
+     if(key==='hits'||key==='native'){
+      decoder??=new OfflineAudioContext(1,1,24000)
+      return decoder.decodeAudioData(bytes)
+     }
+     return ctx.decodeAudioData(bytes)
+    }).catch(()=>{buffers.delete(key);throw Error('音频载入失败，请重新试听')})
    buffers.set(key,pending)
   }
   return buffers.get(key)
+ }
+ async function clip(id){
+  const buf=await buffer(clips[id].file)
+  const edit=settings().edits[id],signature=JSON.stringify(edit)
+  const saved=rendered.get(id)
+  if(saved&&saved.signature===signature)return saved
+  const raw=saved?.raw??slicePCM(buf,id)
+  const pcm=processPCM(raw,edit)
+  const data={raw,pcm,rate:buf.sampleRate,signature}
+  rendered.set(id,data)
+  return data
+ }
+ function sample(data,original=false){
+  const key=original?'dry':'wet'
+  if(!data[key]){
+   const pcm=original?data.raw:data.pcm
+   data[key]=ctx.createBuffer(1,pcm.length,data.rate)
+   data[key].copyToChannel(pcm,0)
+  }
+  return data[key]
+ }
+ function stop(){
+  if(soloVoice){soloVoice.stop();soloVoice=null}
+ }
+ function audition(data,original,loop,done){
+  stop();enable()
+  const src=ctx.createBufferSource()
+  src.buffer=sample(data,original);src.loop=loop;src.connect(fx)
+  soloVoice=src
+  src.onended=()=>{if(soloVoice===src){soloVoice=null;done()}}
+  const start=ctx.currentTime
+  src.start(start)
+  return ()=>soloVoice===src?((ctx.currentTime-start)/src.buffer.duration)%1:null
  }
  function levels(){
   if(!ctx)return
@@ -64,7 +104,7 @@ export function player(settings,message){
   }catch(e){if(ticket===epoch){requested=null;message(e.message)}}
  }
  function silence(){
-  enabled=false;epoch++;requested=null
+  stop();enabled=false;epoch++;requested=null
   if(!ctx)return
   fadeOut(.06)
   for(const voice of active)voice.stop()
@@ -80,22 +120,21 @@ export function player(settings,message){
   if(!solo)lastTime=t
   const alt=track.accent,extra=alt!=='off'&&alt!==key&&!choice&&cfg.layer>0
   try{
-   const [sample,layer]=await Promise.all([buffer(key==='native'?'native':'hits'),extra?buffer('hits'):null])
+   const id=key==='native'?lane+(Math.random()<.5?0:1):key
+   const [main,layer]=await Promise.all([clip(id),extra?clip(alt):null])
    if(!enabled||(!solo&&ctx.currentTime-t>.24))return
    const rate=choice?1:1+(2*Math.random()-1)*cfg.variation/100
    const volume=track.gain*(choice?1:1-Math.random()*cfg.distance/100)
-   function play(buf,id,level,offset){
-    const native=id==='native'
-    const [start,n]=native?effectSlices[lane][Math.random()<.5?0:1]:cuts[id]
+   function play(buf,level,offset){
     const src=ctx.createBufferSource(),gain=ctx.createGain()
-    src.buffer=buf;src.playbackRate.value=rate
+    src.buffer=sample(buf);src.playbackRate.value=rate
     gain.gain.value=volume*level
     src.connect(gain).connect(fx);active.add(src);src.onended=()=>active.delete(src)
-    src.start(ctx.currentTime+offset,start/24000,n/24000)
+    src.start(ctx.currentTime+offset)
    }
-   play(sample,key,1,0)
-   if(extra)play(layer,alt,cfg.layer,.017)
+   play(main,1,0)
+   if(extra)play(layer,cfg.layer,.017)
   }catch(e){message(e.message)}
  }
- return {enable,levels,song,silence,hit,get on(){return enabled}}
+ return {clip,audition,stop,enable,levels,song,silence,hit,get on(){return enabled}}
 }

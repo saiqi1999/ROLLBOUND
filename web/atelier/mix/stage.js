@@ -1,4 +1,5 @@
 import preset from '../../src/tabletop/plan.json'
+import {normalPass} from './relight.js'
 import {fitCamera,tableScene} from '../../src/tabletop/game.js'
 import {combat,openingLength} from '../../src/tabletop/combat.js'
 import {cardsFor} from '../../src/tabletop/model.js'
@@ -8,14 +9,29 @@ import {unitOffer,spellOffer} from '../../src/data.ts'
 import {buy} from '../../src/shop/rules.ts'
 import {allies,match} from './match.js'
 
-export const base=preset.table
-const times=timeline(base)
-const plan={...base,delay:times.delay}
-export const rise=times.delay,opening=openingLength(plan)
-export const shots={shop:0,reveal:times.shown-times.ready+.45,rise:rise+1.38,stand:opening-.16,fight:opening+1.02}
+export let rise,opening,shots
+let times,plan
+export function retime(base){
+ times=timeline(base)
+ plan={...base,delay:times.delay}
+ rise=times.delay;opening=openingLength(plan)
+ shots={shop:0,reveal:times.shown-times.ready+.45,rise:rise+.7*base.rise,stand:opening-.16,fight:opening+1.02}
+}
 
-export async function stage(canvas,hud,viewport,play,invalidate){
- const {view,art,studio,kit}=await tableScene(canvas,viewport,invalidate)
+export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight){
+ const pass=await normalPass(getLight)
+ const {view,art,studio,kit,refreshModels}=await tableScene(canvas,viewport,invalidate,{kit:{...scheme.desk.kit},normalPass:pass})
+ let base=scheme.desk.table
+ function configure(compare=false){
+  const active=compare?preset:scheme.desk
+  base=active.table
+  if(!active.kit.swatches)delete kit.swatches
+  Object.assign(kit,active.kit)
+  live.alias=base.alias
+  s.orbit=[base.orbitYaw,base.orbitPitch,base.orbitZoom]
+  live.revision++
+  refreshModels()
+ }
  const live={alias:base.alias,labels:['转动 1','刷新 1','冻结','开战','12 金'],revision:1,disabled:[],exits:new Map(),lit:new Set()}
  const s={kit,studio,live,orbit:[base.orbitYaw,base.orbitPitch,base.orbitZoom],chosen:-1,raised:[],target:-1,slides:new Map(),
   money:12,locked:false,fold:0,spinAt:-1,bump:0,spin:0}
@@ -57,5 +73,5 @@ export async function stage(canvas,hud,viewport,play,invalidate){
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
   view.render(p,s,at+times.ready,Math.round(width*dpi),Math.round(height*dpi))
  }
- return {prepare,render}
+ return {prepare,render,configure}
 }

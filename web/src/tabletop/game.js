@@ -19,7 +19,7 @@ import {tagIds} from '../magic-tags.ts'
 import {spellArt,tagArt} from '../view/common.ts'
 import {frozenShopSlots} from '../shop/rules.ts'
 
-async function loadArt(){
+export async function loadArt(){
  const roster=new Image(),icons={},frames={}
  roster.src=sheetURL
  const {width,height}=sheet
@@ -43,11 +43,12 @@ async function loadArt(){
 }
 
 // The sound workshop uses the production atlas, lights, props and card printer.
-export async function tableScene(canvas,viewport,invalidate=()=>{}){
+export async function tableScene(canvas,viewport,invalidate=()=>{},workshop){
  const image=new Image()
  image.src=import.meta.env.BASE_URL+'keeper-study.png'
  // A slow portrait download must not keep the shop from opening.
- const atlas=pages(),kit=preset.kit
+ const atlas=pages(),kit=workshop?.kit??preset.kit
+ if(workshop)atlas.normalPass=workshop.normalPass
  // Page 31 and the two pages beside the hand are occupied in full shops.
  // Isolate the pet, action glyphs and prices from the live card cache.
  atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
@@ -58,13 +59,19 @@ export async function tableScene(canvas,viewport,invalidate=()=>{}){
  const keeper=image.decode().then(()=>createKeeper(atlas,image)).catch(()=>null)
  const art=await loadArt()
  const view=audience(scene(canvas,atlas,art,walnut()),viewport.querySelector('#visitor-name'),null,null,atlas,art,viewport)
+ let original
+ function refreshModels(){
+  models.update()
+  view.setKeeper(kit.rival?models.rig:original)
+  invalidate()
+ }
  if(kit.rival)view.setKeeper(models.rig)
  void keeper.then(value=>{
-  if(kit.rival)models.setKeeper(value)
-  else view.setKeeper(value)
+  original=value;models.setKeeper(value)
+  if(!kit.rival)view.setKeeper(value)
   invalidate()
  })
- return {art,view,studio,kit}
+ return {art,view,studio,kit,refreshModels}
 }
 
 export function fitCamera(plan,alias,width,height){

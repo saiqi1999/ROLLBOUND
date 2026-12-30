@@ -1,0 +1,22 @@
+/* One route strip, independent of the layout of the individual tools. */
+body header.workshop-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(14px,3vw,44px);height:70px;padding-block:0}
+header.workshop-bar nav.studionav{display:flex;align-items:stretch;gap:clamp(12px,1.9vw,28px);border:0;height:100%;overflow:auto;margin:0;min-width:0;scrollbar-width:thin}
+header.workshop-bar nav.studionav a{position:relative;display:grid;place-items:center;white-space:nowrap;text-decoration:none;flex:none;background:none;border:0;padding:0;font-size:14px;font-weight:650;color:#c1ac94}
+header.workshop-bar nav.studionav a[aria-current],header.workshop-bar nav.studionav a:hover{color:#ffce79}
+header.workshop-bar nav.studionav a[aria-current]:after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:#ffce79}
+header.workshop-bar .brand{white-space:nowrap}
+body:not(.studio) header.workshop-bar+main:not(:has(.left)){margin-top:12px}
+nav#design-pages{border-top:1px solid var(--edge);margin:0 0 10px}
+@media(max-width:1060px){
+ body header.workshop-bar{height:auto;padding-block:9px 0;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+ header.workshop-bar nav.studionav{grid-column:1/-1;grid-row:2;height:38px;justify-content:flex-start}
+}
+@media(max-width:670px){
+ header.workshop-bar nav.studionav{justify-content:space-between;gap:8px}
+ header.workshop-bar nav.studionav a{font-size:12px}
+ header.workshop-bar .actions{gap:4px}
+ header.workshop-bar .actions button{padding:7px 6px;font-size:12px}
+ header.workshop-bar .brand img{width:25px}
+ body header.workshop-bar .brand{gap:6px;font-size:16px}
+}
+@media(max-width:380px){header.workshop-bar .brand img,header.workshop-bar .brand small{display:none}}

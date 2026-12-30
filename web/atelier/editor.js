@@ -1,3 +1,5 @@
+import {unpack as parseRoute} from './route.js'
+import {readPart,writeParts} from './draft.js'
 import {nav} from "./nav.js"
 nav("route")
 import {drawCamp,drawLayers,drawLandscape,rate} from '../src/view/landscape.ts'
@@ -19,7 +21,7 @@ const themes=[
  ['熔岩裂谷','#b83325','#ff912b',[11,10,13,12,22]]
 ]
 const defaults=[0,6,10,20,19,14,25,26,30]
-const key='rollbound.scenery.1',history=[],W=960,H=504,canvas=$('land'),ctx=canvas.getContext('2d')
+const history=[],W=960,H=504,canvas=$('land'),ctx=canvas.getContext('2d')
 const image=url=>{const im=new Image();im.src=url;return im}
 const ground=image(groundURL),cavern=image(cavernURL)
 const army=['guard','ivoryHussar','archer','wizard','templar','woodlandArbalist','orc','armoredOrc','bone','orcRider','orc','warlock'].map(k=>['idle','walk'].map(a=>image('./art/'+k+'-'+a+'.png')))
@@ -44,36 +46,14 @@ function preset(i){
 }
 function note(t){$('toast').textContent=t;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('toast').textContent='',2600)}
 function save(){
- try{localStorage.setItem(key,state());$('saved').textContent='✓ 已保存到本机'}catch{$('saved').textContent='本机保存不可用';note('请复制方案备份')}
+ try{writeParts({route:JSON.parse(state())});$('saved').textContent='✓ 已保存到本机'}catch{$('saved').textContent='本机保存不可用';note('请复制方案备份')}
  $('undo').disabled=!history.length
 }
 function before(){
  history.push([state(),index,shop]);if(history.length>70)history.shift()
 }
 function edit(fn){before();fn();save();render()}
-function unpack(text){
- const val=JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1))
- const test=b=>{if(!b)throw Error('无效方案')}
- test(val.version==='RB1'&&Array.isArray(val.rounds)&&val.rounds.length===9)
- test(new Set(val.rounds.map(v=>v.scene)).size===9)
- function clean(raw,model){
-  return Object.fromEntries(Object.entries(model).map(([k,v])=>{
-   const t=raw[k]
-   if(Array.isArray(v))test(Array.isArray(t))
-   else if(typeof v==='number')test(Number.isInteger(t)&&t>=0&&t<=200)
-   else if(typeof v==='boolean')test(typeof t==='boolean')
-   else test(typeof t==='string'&&/^#[0-9a-f]{6}$/i.test(t))
-   return [k,t]
-  }))
- }
- return val.rounds.map((raw,i)=>{
-  const v=clean(raw,preset(i))
-  test(scenes[v.scene]&&themes[v.theme]&&v.items.length<=40&&v.horizon>=20&&v.horizon<=85&&v.zoom>=100)
-  v.layer=v.layer.map(n=>{test(n===null||Number.isInteger(n)&&n>=0&&n<=150);return n})
-  v.items=v.items.map(o=>{const x=clean(o,decor(0));test(props[x.id]&&x.x<=100&&x.y<=100);return x})
-  return v
- })
-}
+function unpack(text){return parseRoute(text,scenes.length,themes.length,props.length)}
 function thumb(id,label,active,badge=''){
  return `<button class="thumb ${active?'active':''}"><canvas width="240" height="112" data-bg="${id}"></canvas><strong>${label}</strong>${badge?`<i class="mark">${badge}</i>`:''}<span>${scenes[id].name}</span></button>`
 }
@@ -324,7 +304,7 @@ async function init(){
  scenes.forEach(s=>s.layers=s.layers.map(image))
  await Promise.all([ground,cavern,...army.flat(),...scenes.flatMap(s=>s.layers)].map(im=>im.decode()))
  rounds=defaults.map((_,i)=>preset(i))
- try{const old=localStorage.getItem(key);if(old)rounds=unpack(old)}catch{note('未能恢复上次布景，已打开示例')}
+ try{const old=readPart('route');if(old)rounds=unpack(old)}catch{note('未能恢复上次布景，已打开示例')}
  if(location.hash==='#live')rounds=structuredClone(approved.rounds)
  wire();render();requestAnimationFrame(frame)
  if(location.hash==='#credits')showCredits()

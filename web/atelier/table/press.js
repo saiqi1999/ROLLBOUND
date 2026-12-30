@@ -1,9 +1,13 @@
+import {loadArt} from '../../src/tabletop/game.js'
+import {loadScheme,importScheme,align} from '../scheme.js'
+import {writeParts} from '../draft.js'
+import {normalPass} from '../mix/relight.js'
 import '../style.css'
 import preset from '../../src/tabletop/plan.json'
 import './press.css'
 import {nav} from '../nav.js'
 import {groups,initial,parse,timeline,moon,cue} from './arrival.js'
-import {load,walnut,pages,price,heroes} from './surfaces.js'
+import {walnut,pages,price,heroes} from './surfaces.js'
 import {effectDuration,rollTiming} from './lab.js'
 import {clamp} from './plan.js?visitor'
 import {marks} from './prefab.js'
@@ -13,27 +17,25 @@ import {initialShop,scene} from './sequence.js'
 import {audience} from './audience.js'
 import {createKeeper,parseModel} from './keeper.js'
 
-import {sections,defaults,decodeKit,sets,sources,paletteStrip} from './kits.js'
+import {sections,decodeKit,sets,sources,paletteStrip} from './kits.js'
 import {studioTools,toolDuration} from './implements.js'
 import {collection} from './collectibles.js'
 import {grading,swatches} from './grading.js'
 
 const $=id=>document.getElementById(id), canvas=$('stage')
 nav('table')
-document.querySelector('nav [aria-current]').removeAttribute('aria-current')
-document.querySelector('.studionav').insertAdjacentHTML('beforeend','<a href="./reliquary/index.html#props" aria-current="page">道具与色盘</a>')
-document.querySelector('nav [aria-current]').scrollIntoView({block:'nearest',inline:'nearest'})
-const key='rollbound.table.reliquary.1',undo=[]
+const undo=[],scheme=loadScheme()
 const published=parse(JSON.stringify(preset))
 // Give the longer nozzle a clear lane between the bell and the deck.
 const nozzleSlot={markX2:.75,markZ2:.58}
-let p={...published,...nozzleSlot},kit={...defaults},models
+let p=scheme.desk.table,kit=scheme.desk.kit,models
 const encode=p=>JSON.stringify({version:'RB3D-1',table:p,kit:s.kit})
 const restore=json=>[parse(json),decodeKit(JSON.parse(json).kit)]
-try{const data=localStorage.getItem(key)??localStorage.getItem('rollbound.table.laboratory.1')??localStorage.getItem('rollbound.table.audience.1')??localStorage.getItem('rollbound.table.1');if(data){
- [p,kit]=restore(data)
- if(!JSON.parse(data).kit&&p.markX2===published.markX2&&p.markZ2===published.markZ2)Object.assign(p,nozzleSlot)
-}}catch{$('saved').textContent='本机草稿不可读'}
+function pack(){
+ scheme.desk={version:'RB3D-1',table:p,kit:s.kit}
+ align(scheme,'desk')
+ return JSON.stringify(scheme)
+}
 let view,clock=0,stamp=0,infoUntil=0,dirty=true
 const s={...initialShop(),kit,compare:'ink',orbit:[0,0,1],fold:0,raised:[],spinAt:-1,hover:null,pressed:null,cursor:0,t:0,play:true,entry:true,spin:0,bump:0}
 let inspectTimer,inspectId,holding=false
@@ -148,7 +150,7 @@ function frame(now){
  const w=Math.max(1,Math.round(box.width*scale)),h=Math.max(1,Math.round(box.height*scale))
  if(dirty||animating||(!s.t&&now-lastPaint>41)||canvas.width!==w||canvas.height!==h){
   lastPaint=now
-  view.render(p,s,clock,w,h)
+  view.render({...scheme.mix.figures,...p},s,clock,w,h)
   update();dirty=false
  }
  requestAnimationFrame(frame)
@@ -198,8 +200,9 @@ cues()
 async function start(){
  const image=new Image()
  image.src=import.meta.env.BASE_URL+'keeper-study.png'
- const [art]=await Promise.all([load(),image.decode().catch(()=>null)])
+ const [art,pass]=await Promise.all([loadArt(),normalPass(()=>scheme.mix.lighting),image.decode().catch(()=>null)])
  const atlas=pages(),rig=image.naturalWidth?createKeeper(atlas,image):null
+ atlas.normalPass=pass
  atlas.grade=grading(s)
  models=collection(atlas,rig,s,status=>{sources(s,status);dirty=true})
  s.studio={...studioTools(atlas,s),pet:models.pet}
@@ -257,7 +260,7 @@ function showKit(){
 }
 function save(){
  showKit()
- try{localStorage.setItem(key,encode(p));$('saved').textContent='已保存至本机'}catch{$('saved').textContent='请复制备份'}
+ try{pack();writeParts({desk:scheme.desk,mix:scheme.mix});$('saved').textContent='已保存至本机'}catch{$('saved').textContent='请复制备份'}
  s.orbit=[p.orbitYaw,p.orbitPitch,p.orbitZoom]
  retime()
  cues()
@@ -390,23 +393,31 @@ for(const btn of $('looks').children)btn.onclick=()=>{
  apply(Object.fromEntries([...keys].map(k=>[k,looks[+btn.dataset.look][k]??initial[k]])))
 }
 function transfer(){
- $('json').value=encode(p);$('error').textContent=''
+ $('json').value=pack();$('error').textContent=''
  if(!$('transfer').open)$('transfer').showModal()
 }
 async function copy(){
- try{await navigator.clipboard.writeText(encode(p));message('已复制桌面方案');$('error').textContent='已复制桌面方案'}
+ try{await navigator.clipboard.writeText(pack());message('已复制工坊方案');$('error').textContent='已复制工坊方案'}
  catch{transfer();$('json').select();$('error').textContent='请复制已选中的文本'}
 }
 $('file').onclick=transfer
 $('close').onclick=()=>$('transfer').close()
 $('copy').onclick=$('copy2').onclick=copy
 $('import').onclick=()=>{
- try{apply(...restore($('json').value));$('transfer').close();message('已载入桌面方案')}
+ try{
+  const patch=importScheme($('json').value)
+  if(!patch.desk&&!patch.mix)throw Error('请在联合预览导入平面或布景方案')
+  const next={...scheme,...patch}
+  align(next,patch.mix?'mix':'desk')
+  writeParts(next)
+  Object.assign(scheme,next)
+  apply(next.desk.table,next.desk.kit);$('transfer').close();message('已载入工坊方案')
+ }
  catch(e){$('error').textContent=e.message}
 }
 $('download').onclick=()=>{
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([encode(p)],{type:'application/json'}))
+ a.href=URL.createObjectURL(new Blob([pack()],{type:'application/json'}))
  a.download='ROLLBOUND-table.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 $('expand').onclick=()=>{$('player').classList.add('big');dirty=true}

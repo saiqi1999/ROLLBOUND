@@ -1,3 +1,4 @@
+import {normalFrame} from "./table-normals.mjs";
 import {PNG} from 'pngjs';
 import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -10,6 +11,7 @@ export async function writeTableAtlas(dir,manifest,sheets){
   const cols=Math.ceil(Math.sqrt(count*64/80)),width=cols*80,height=Math.ceil(count/cols)*64;
   if(Math.max(width,height)>4096)throw Error('Split the tabletop atlas before adding more sprites');
   const atlas=new PNG({width,height}),frames={};
+  const normals=new PNG({width,height});
   let next=0;
   for(const [name,moves] of entries){
     const set=frames[name]={};
@@ -28,10 +30,12 @@ export async function writeTableAtlas(dir,manifest,sheets){
             left=Math.min(left,k);right=Math.max(right,k);top=Math.min(top,j);bottom=Math.max(bottom,j);
           }
         }
+        normalFrame(atlas.data,normals.data,width,x,y);
         if(move==='idle'&&!i)set.bounds={mid:(left+right+1)/2,bottom:bottom+1,w:right+1-left,h:bottom+1-top};
       }
     }
   }
   await writeFile(path.join(dir,'table.png'),PNG.sync.write(atlas));
+  await writeFile(path.join(dir,'table-normals.png'),PNG.sync.write(normals));
   await writeFile(path.join(dir,'table.json'),JSON.stringify({width,height,frames}));
 }

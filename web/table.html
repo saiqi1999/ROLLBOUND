@@ -1,9 +1,9 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>立体桌面 · ROLLBOUND 场景工坊</title><link rel="icon" href="./src/view/pixel/finish-flag.png"></head>
+<title>动作演练 · ROLLBOUND 场景工坊</title><link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC"></head>
 <body class="table-studio">
-<header><div class="brand"><img src="./src/view/pixel/finish-flag.png" alt=""><div><small>ROLLBOUND</small><h1>场景工坊</h1></div></div>
-<div class="actions"><span id="saved">独立草稿</span><button id="undo">撤销</button><button id="file">导入 / 导出</button><button id="copy" class="gold">复制桌面方案</button></div></header>
+<header><div class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC" alt=""><div><small>ROLLBOUND</small><h1>场景工坊</h1></div></div>
+<div class="actions"><span id="saved">共享方案</span><button id="undo">撤销</button><button id="file">导入 / 导出</button><button id="copy" class="gold">复制方案</button></div></header>
 <nav class="studionav" aria-label="工坊页面"></nav>
 <main>
 <section id="player">
@@ -16,6 +16,7 @@
 <div id="loading">正在铺设木桌与棋子…</div>
 <button id="leave">退出放大</button>
 </div>
+<div id="tests" class="test-row"><button id="pet-lens">宝箱近看</button><button id="tool-lens">道具近看</button><button id="deal-test">抽牌</button><button id="frost-test">冻结</button><button id="bell-test">敲铃开战</button></div>
 <div class="bench" id="bench">
 <button id="sample">样牌</button><button id="link">联动</button><button id="burn">溶解</button><button id="roll">宝箱摇盘</button><button id="fxpause">暂停</button>
 <input id="fxclock" type="range" min="0" max="1" step=".001" value="0" aria-label="效果进度">
@@ -28,13 +29,18 @@
 <span>拖动绕看 · 滚轮或双指缩放</span></div>
 </section>
 <aside>
-<div class="head"><h2>桌面参数</h2><a style="color:#ffcf82;font-size:13px;font-weight:700;text-decoration:none" href="./reliquary/index.html#props">道具与色盘 ↗</a><button id="reset">全部还原</button></div>
+<div class="head"><h2>桌面参数</h2><button id="reset">全部还原</button></div>
+<section id="kitbar">
+<div id="sets" aria-label="道具套装"></div>
+<div id="compare"><button data-mode="raw">原色</button><button data-mode="split">左右对照</button><button data-mode="ink" class="active">上色</button></div>
+<div id="pigments"><div id="inks" aria-label="六色印墨"></div><button id="reset-inks" title="恢复当前预设色盘">还原色盘</button></div>
+</section>
 <div id="looks"><button data-look="0">暖烛</button><button data-look="1">月夜</button><button data-look="2">琥珀</button></div>
 <div id="controls"></div>
 </aside>
 </main>
-<dialog id="transfer"><div class="head"><h2>立体桌面 · RB3D-1</h2><button id="close">关闭</button></div>
-<p>粘贴配置即可恢复参数。对手名称、演示阵容和节奏随方案保存，播放进度、手牌操作与导入的模型不保存。</p>
+<dialog id="transfer"><div class="head"><h2>工坊方案 · RB-WORKSHOP-1</h2><button id="close">关闭</button></div>
+<p>粘贴配置即可恢复参数。内置模型、道具和调色参数随方案保存。临时对照、近看机位、牌局进度及本地导入的 GLB 不保存。</p>
 <textarea id="json" spellcheck="false" aria-label="桌面方案"></textarea>
 <div class="actions"><button id="download">下载 JSON</button><button id="import">导入文本</button><button id="copy2" class="gold">复制</button></div><p role="status" id="error"></p></dialog>
-<script type="module" src="./atelier/table/workshop.js"></script></body></html>
+<script type="module" src="./atelier/table/press.js"></script></body></html>

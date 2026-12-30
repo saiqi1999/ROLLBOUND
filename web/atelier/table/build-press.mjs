@@ -1,10 +1,7 @@
-// Rebuild the stand-alone preview from web/ with node atelier/table/build-press.mjs.
-// The renderer now supports props and grading directly, in the game and the preview.
-import {build} from 'esbuild'
+// Retain the old command, but build the same Vite entries as Pages.
+// A separately bundled version would fork the workshop navigation and draft.
+import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-await build({
- absWorkingDir:fileURLToPath(new URL('../../',import.meta.url)),
- entryPoints:['atelier/table/press.js'],outfile:'public/reliquary/desk.js',
- bundle:true,format:'esm',target:'es2022',minify:true,legalComments:'inline',
- define:{'import.meta.env.BASE_URL':'"./"'}
+execFileSync(process.platform==='win32'?'npm.cmd':'npm',['run','build'],{
+ cwd:fileURLToPath(new URL('../../',import.meta.url)),stdio:'inherit'
 })

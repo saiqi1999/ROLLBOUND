@@ -1,3 +1,4 @@
+import {readPart,writeParts} from './draft.js'
 import {timing,liveEntry} from '../src/view/entry-plan.ts'
 import {presets} from './entrance-options.js'
 import {liveWheel,livePrice,liveFace} from '../src/view/selection.ts'
@@ -12,17 +13,17 @@ import {tagArt} from '../src/view/common.ts'
 import {units,unitKinds} from '../src/data.ts'
 const $=id=>document.getElementById(id)
 const frame=$('frame'),controls=$('controls'),quick=$('quick'),gallery=$('gallery2')
-const key='rollbound.design.2',history=[]
+const history=[]
 let plan=defaults(),page,tag='sacrifice',screen='shop',part='',outcome=0,scene=0,model='guard',base=false,outline=false
 let regions=[],timer,last,stamp,queued
 function notice(text){
  clearTimeout(timer);$('status').textContent=text
  timer=setTimeout(()=>$('status').textContent='',2500)
 }
-try{const value=localStorage.getItem(key);if(value)plan=parse(value)}catch{notice('本机草稿不可用，请导入备份')}
+try{const value=readPart('design');if(value)plan=parse(value)}catch{notice('本机草稿不可用，请导入备份')}
 const pack=()=>JSON.stringify(plan)
 function save(){
- try{localStorage.setItem(key,pack());$('saved').textContent='已保存至本机'}catch{$('saved').textContent='请导出备份';notice('本机存储不可用，请复制方案')}
+ try{writeParts({design:plan});$('saved').textContent='已保存至本机'}catch{$('saved').textContent='请导出备份';notice('本机存储不可用，请复制方案')}
  $('back').disabled=!history.length
 }
 function record(id){

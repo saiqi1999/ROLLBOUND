@@ -1,21 +1,38 @@
 import './style.css'
-import {figures,soundFields,looks,lanes,patches,names,songs,initial,decode,live} from './settings.js'
-import {stage,shots,opening,rise} from './stage.js'
+import {figures,soundFields,looks,lanes,patches,names,songs,initial,live,lightFields,lightingLooks} from './settings.js'
+import {stage,shots,opening,rise,retime} from './stage.js'
 import {player} from './player.js'
 
+import {nav,panels,tabs,currentPanel} from '../nav.js'
+import {writeParts} from '../draft.js'
+import {desk,align,importScheme,loadScheme} from '../scheme.js'
+import {groups} from '../table/arrival.js'
+import {sections} from '../table/kits.js'
+import {waveform} from './wave.js'
+
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)]
-const key='rollbound.battle-mix.1'
-let cfg=initial(),notice,view,at=shots.fight,end=opening+8,boost=32
+nav('mix')
+const scheme=loadScheme()
+retime(scheme.desk.table)
+const start=currentPanel(),startShop=start==='table'||start==='props'
+if(start==='lighting')$('count').value='3'
+let sweep=false,phase=0
+let cfg=scheme.mix,notice,view,at=startShop?0:start==='lighting'?shots.stand:shots.fight,end=opening+8,boost=32
 let comparing=false,playing=false,track=null,dirty=true,pane='units',previous=0
-try{const saved=localStorage.getItem(key);if(saved)cfg=decode(saved)}catch{}
+
 function message(text){
  clearTimeout(notice)
  $('toast').textContent=text;$('toast').hidden=false
  notice=setTimeout(()=>$('toast').hidden=true,2600)
 }
 const sound=player(()=>cfg.audio,message)
+const wave=waveform(sound,()=>cfg.audio,save,message,wasOn=>{
+ if(!wasOn)$('solo').checked=true
+ syncSong()
+})
 function save(){
- try{localStorage.setItem(key,JSON.stringify(cfg));$('saved').textContent='已保存至本机'}catch{$('saved').textContent='本机未保存，请复制方案'}
+ align(scheme)
+ try{writeParts({desk:scheme.desk,mix:cfg});$('saved').textContent='已保存至本机'}catch{$('saved').textContent='本机未保存，请复制方案'}
 }
 const attr=(node,on)=>node.setAttribute('aria-pressed',String(on))
 const opts=(items,chosen)=>Object.entries(items).map(([id,name])=>'<option value="'+id+'" '+(id===chosen?'selected':'')+'>'+name+'</option>').join('')
@@ -47,6 +64,7 @@ function buildScore(){
  syncSong()
 }
 function chooseOnline(on){
+ if(comparing!==on)view?.configure(on)
  comparing=on;dirty=true
  $('stamp').hidden=!on
  attr($('compare'),on);$('compare').textContent=on?'返回草稿':'对比线上'
@@ -54,9 +72,14 @@ function chooseOnline(on){
 function selectLook(){
  for(const b of $('looks').children)attr(b,Object.keys(cfg.figures).every(k=>cfg.figures[k]===looks[b.textContent][k]))
 }
-function controls(container,rows,obj){
+function controls(container,rows,obj,change){
  for(const [id,label,value,min,max,step,unit=''] of rows){
   const line=document.createElement('label');line.className='control'
+  if(Array.isArray(min)){
+   line.innerHTML='<span>'+label+'</span><select aria-label="'+label+'">'+opts(min,String(obj[id]))+'</select>'
+   line.querySelector('select').onchange=e=>{obj[id]=Number(e.target.value);change(id);save()}
+   container.append(line);continue
+  }
   const color=typeof value==='string'
   line.innerHTML='<span>'+label+'</span><input aria-label="'+label+'" type="'+(color?'color':'range')+'"><output></output>'
   const input=line.querySelector('input'),out=line.querySelector('output')
@@ -66,7 +89,8 @@ function controls(container,rows,obj){
   refresh()
   input.oninput=()=>{
    obj[id]=color?input.value:input.valueAsNumber;refresh()
-   if(obj===cfg.figures){chooseOnline(false);selectLook()}
+   if(change)change(id)
+   else if(obj===cfg.figures){chooseOnline(false);selectLook()}
    else sound.levels()
    save()
   }
@@ -114,6 +138,10 @@ function buildEffects(){
    const row=document.createElement('div');row.className='source'
    row.innerHTML='<label><input type="checkbox" '+(channel.pool.includes(code)?'checked':'')+'>'+label+'</label><button class="preview" aria-label="试听'+title+label+'">▶</button>'
    row.querySelector('button').onclick=()=>audition(code)
+   const edit=document.createElement('button')
+   edit.className='edit-wave';edit.textContent='波形';edit.ariaLabel='编辑'+title+label+'波形'
+   edit.onclick=()=>{select('wave');wave.open(code==='native'?id+'0':code)}
+   row.insertBefore(edit,row.querySelector('button'))
    row.querySelector('input').onchange=e=>{
     if(e.target.checked)channel.pool.push(code)
     else channel.pool=channel.pool.filter(k=>k!==code)
@@ -126,23 +154,120 @@ function buildEffects(){
  }
  controls(group($('fxParams'),'出手变化与混音'),soundFields.slice(2),cfg.audio)
 }
-function rebuild(){
- $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();sound.levels();chooseOnline(false)
+const tableGroups={
+ '卡面与手牌':['paper','ink','fiber','saturation','fill','icon','size','spread','fan','front'],
+ '桌面材质':['wood','stain','grain','freq','relief','rough','gold','metal'],
+ '烛火与打光':['key','power','kx','ky','kz','sky','ambient','fire','flame','candleX','candleH','shadow'],
+ '镜头与氛围':['top','distance','center','fov','vignette','exposure','motes']
 }
-for(const tab of all('[data-pane]'))tab.onclick=()=>{
- pane=tab.dataset.pane
- for(const t of all('[data-pane]'))attr(t,t===tab)
- $('units').hidden=pane!=='units';$('effects').hidden=pane!=='effects';$('panel').scrollTop=0
-}
-$('reset').onclick=()=>{
- if(pane==='units'){cfg.figures=initial().figures;chooseOnline(false);buildVisual()}
- else{
-  const {shop,battle,volume,fade}=cfg.audio
-  cfg.audio={...initial().audio,shop,battle,volume,fade}
-  rebuild()
+const tableFields=Object.fromEntries(Object.values(groups).flat().map(row=>[row[0],row]))
+const kitGroups=Object.fromEntries(Object.entries(sections).map(([title,rows])=>[title,rows.filter(([key])=>!['divider','drawTime','sprayTime','mist','ringTime'].includes(key))]))
+function buildDesk(){
+ const {table,kit}=scheme.desk
+ $('tableControls').replaceChildren();$('propControls').replaceChildren()
+ const change=()=>{chooseOnline(false);view?.configure()}
+ for(const [title,ids] of Object.entries(tableGroups)){
+  controls(group($('tableControls'),title),ids.map(id=>tableFields[id]),table,change)
  }
- save();message('已还原'+(pane==='units'?'棋子画面':'攻击音效'))
+ for(const [title,rows] of Object.entries(kitGroups)){
+  controls(group($('propControls'),title),rows,kit,id=>{
+   if(id==='palette')delete kit.swatches
+   change()
+  })
+ }
 }
+const optics=$('optics')
+let centerX,centerY,drag
+function locate(x,y){
+ centerX=Math.min(1,Math.max(0,x));centerY=Math.min(1,Math.max(0,y))
+ optics.style.transformOrigin=(centerX*100)+'% '+(centerY*100)+'%'
+ dirty=true
+}
+$('unzoom').onclick=()=>focus(0)
+function focus(id){
+ $('unzoom').hidden=!id
+ optics.classList.toggle('close',id!==0)
+ locate([.5,.19,.81][id],.59)
+ for(const b of all('[data-focus]'))attr(b,Number(b.dataset.focus)===id)
+}
+for(const b of all('[data-focus]'))b.onclick=()=>{
+ if(b.dataset.focus!=='0'&&at<rise)seek(shots.stand)
+ focus(Number(b.dataset.focus))
+}
+optics.onpointerdown=e=>{
+ if(!optics.classList.contains('close'))return
+ optics.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,u:centerX,v:centerY}
+}
+optics.onpointermove=e=>{
+ if(drag)locate(drag.u-(e.clientX-drag.x)/optics.clientWidth/1.8,drag.v-(e.clientY-drag.y)/optics.clientHeight/1.8)
+}
+optics.onlostpointercapture=()=>drag=null
+function sweepLight(on){
+ sweep=on;phase=0;dirty=true
+ attr($('sweep'),on);$('sweep').textContent=on?'停止扫光':'扫光预览'
+}
+function lighting(){
+ if(comparing)return null
+ const light=cfg.lighting
+ return sweep?{...light,azimuth:light.azimuth+Math.sin(phase)*95}:light
+}
+function buildLighting(){
+ $('lightLooks').replaceChildren();$('lightControls').replaceChildren()
+ for(const [name,values] of Object.entries(lightingLooks)){
+  const b=document.createElement('button')
+  b.textContent=name
+  b.onclick=()=>{cfg.lighting={...values};chooseOnline(false);buildLighting();save()}
+  $('lightLooks').append(b)
+ }
+ controls($('lightControls'),lightFields,cfg.lighting,id=>{
+  if(id==='mode')sweepLight(false)
+  chooseOnline(false)
+ })
+}
+$('sweep').onclick=()=>{
+ chooseOnline(false)
+ if(!sweep){
+  if(at<rise)seek(shots.stand)
+  cfg.lighting.mode=1;buildLighting();save()
+ }
+ sweepLight(!sweep)
+}
+function rebuild(){
+ $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();buildLighting();sound.levels();chooseOnline(false)
+}
+const select=tabs(document.querySelector('.tabs'),next=>{
+ if(pane==='wave')wave.stop()
+ if(pane==='lighting')sweepLight(false)
+ pane=next;$('panel').scrollTop=0
+ if(next==='wave')wave.open()
+ if(matchMedia('(max-width:739px), (max-width:1020px) and (orientation:portrait)').matches){
+  const top=document.querySelector('.tabs').getBoundingClientRect().top
+  const height=$('monitor').offsetHeight
+  if(top<height)window.scrollBy(0,top-height-8)
+ }
+ $('reset').textContent=pane==='wave'?'还原此音效':'还原当前页'
+})
+$('reset').onclick=()=>{
+ if(pane==='wave'){wave.reset();message('已还原此音效');return}
+ if(pane==='units')cfg.figures=initial().figures
+ if(pane==='lighting'){cfg.lighting=initial().lighting;sweepLight(false);focus(0)}
+ if(pane==='table'){
+  const original=desk().table
+  for(const key of Object.values(tableGroups).flat())scheme.desk.table[key]=original[key]
+ }
+ if(pane==='props'){
+  const original=desk().kit
+  for(const [key] of Object.values(kitGroups).flat())scheme.desk.kit[key]=original[key]
+  delete scheme.desk.kit.swatches
+ }
+ if(pane==='effects'){
+  const {shop,battle,volume,fade,edits}=cfg.audio
+  cfg.audio={...initial().audio,shop,battle,volume,fade,edits}
+ }
+ rebuild();save();view?.configure();message('已还原'+panels[pane])
+}
+for(const b of all('[data-go]'))b.onclick=()=>seek(shots[b.dataset.go],b.dataset.go==='rise')
 $('compare').onclick=()=>{if(!at)seek(shots.stand);chooseOnline(!comparing)}
 function pause(next=false){
  playing=next;previous=0
@@ -154,6 +279,7 @@ function position(){
  $('clock').value=at;$('clockText').textContent=at.toFixed(1)+' s'
 }
 function seek(t,play=false){
+ if(t<rise)focus(0)
  at=Math.max(0,Math.min(t,end));dirty=true;track=null
  pause(play);position();syncSong()
 }
@@ -167,7 +293,10 @@ $('expand').onclick=()=>{
  dirty=true
 }
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&$('monitor').classList.contains('big'))$('expand').click()
+ if(e.key==='Escape'&&!$('dialog').open){
+  if(optics.classList.contains('close'))focus(0)
+  else if($('monitor').classList.contains('big'))$('expand').click()
+ }
  if(e.code==='Space'&&!$('dialog').open&&!e.target.closest('input,button,select,textarea')){e.preventDefault();$('play').click()}
 })
 function prepare(){
@@ -177,20 +306,30 @@ function prepare(){
 }
 $('count').onchange=prepare
 function showConfig(){
- $('problem').textContent='';$('json').value=JSON.stringify(cfg)
+ $('problem').textContent='';$('json').value=JSON.stringify(scheme)
  $('dialog').showModal();$('json').select()
 }
 $('file').onclick=showConfig
 $('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText(JSON.stringify(cfg));message('已复制画面与声音方案')}catch{showConfig()}
+ try{await navigator.clipboard.writeText(JSON.stringify(scheme));message('已复制完整工坊方案')}catch{showConfig()}
 }
 $('download').onclick=()=>{
  const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([JSON.stringify(cfg,null,2)],{type:'application/json'}));link.download='ROLLBOUND-Mix.json';link.click()
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(scheme,null,2)],{type:'application/json'}));link.download='ROLLBOUND-Workshop.json';link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),5000)
 }
 $('import').onclick=()=>{
- try{cfg=decode($('json').value);rebuild();save();$('dialog').close();message('已载入方案')}
+ try{
+  const patch=importScheme($('json').value)
+  Object.assign(scheme,patch)
+  align(scheme,patch.desk&&!patch.mix?'desk':'mix')
+  cfg=scheme.mix
+  wave.stop();sweepLight(false);retime(scheme.desk.table)
+  rebuild();view?.configure();prepare()
+  if(pane==='wave')wave.open()
+  try{writeParts(scheme)}catch{message('已载入，未能保存到本机');$('dialog').close();return}
+  $('dialog').close();message('已载入方案')
+ }
  catch(e){$('problem').textContent=e instanceof SyntaxError?'JSON 格式有误':e.message}
 }
 document.addEventListener('visibilitychange',()=>{
@@ -211,6 +350,7 @@ function frame(ms){
   if(isBattle()!==old){track=null;syncSong()}
   position()
  }
+ if(sweep){phase+=dt*1.35;dirty=true}
  if(playing||dirty){
   dirty=false
   view.render(at,comparing?live:cfg.figures,playing)
@@ -218,8 +358,8 @@ function frame(ms){
  requestAnimationFrame(frame)
 }
 rebuild();position()
-stage($('table-world'),$('table-hud'),$('table-overlay'),id=>sound.hit(id),()=>{dirty=true}).then(model=>{
- view=model;prepare()
+stage($('table-world'),$('table-hud'),$('table-overlay'),id=>sound.hit(id),()=>{dirty=true},scheme,lighting).then(model=>{
+ view=model;view.configure(comparing);prepare()
  $('loading').hidden=true
  requestAnimationFrame(frame)
 }).catch(e=>{$('loading').textContent='无法启动战斗预览 · '+e.message;console.error(e)})

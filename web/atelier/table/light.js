@@ -19,7 +19,7 @@ void main(){
  vec3 q=(pos-eye)*basis;
  gl_Position=casting?vec4(L,1.):vec4(q.xy*proj,-q.z*1.004008-.240481,-q.z);
 }`
-const fragment=grade=>`#version 300 es
+const fragment=(grade,pass)=>`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 P,N,C,L;
@@ -32,6 +32,7 @@ uniform bool casting;
 uniform vec3 eye,source,key,ambient,candle,flame,burnColor;
 uniform vec4 burn;
 uniform vec4 figure;
+${pass?.uniforms??''}
 uniform vec3 allyInk,enemyInk;
 uniform float fill,battle,metal,rough,frequency,relief,contrast,shadow,rim,chroma;
 vec3 torch(vec3 D,vec3 n,vec3 v,float gloss){
@@ -40,6 +41,7 @@ vec3 torch(vec3 D,vec3 n,vec3 v,float gloss){
  return flame*(.1+max(dot(n,l),0.)+s*gloss*2.)/(.72+dot(D,D)*.42);
 }
 void main(){
+ ${pass?.derivatives??''}
  int id=int(type.x+.5);
  vec4 texel=vec4(1.);
  if(id==3||id==5||id==10||id==11||id==12)texel=texture(paper,tex,-.91);
@@ -103,6 +105,7 @@ void main(){
   if(id==4)albedo=max(vec3(0.),(albedo-.38)*figure.y+.38);
   lights=mix(lights,max(lights,vec3(.99,.86,.78)),id==4?.86:.52);
   if(id==4){
+   ${pass?.shade??''}
    float a=texture(sprites,tex+vec2(-1.,-1.)/vec2(textureSize(sprites,0))).a;
    vec3 accent=type.y>1.5?enemyInk:allyInk;
    spec+=mix(vec3(1.,.72,.27),accent,figure.w)*(1.-a)*rim;
@@ -138,12 +141,13 @@ void main(){
  uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
  gl_Position=vec4(uv*2.-1.,0.,1.);
 }`
-const lens=grade=>`#version 300 es
+const lens=(grade,pass)=>`#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D frame,z;
 uniform vec2 clarity;
+${pass?'uniform bool normalDebug;':''}
 uniform float focus,dof,glow,vignette,exposure,bars;
 ${grade?.shader??''}
 void main(){
@@ -153,6 +157,7 @@ void main(){
  // Opaque fighters set zero alpha as a coverage mask in the offscreen frame.
  vec4 sampleColor=texture(frame,coord);
  float unit=1.-sampleColor.a;
+ ${pass?'if(normalDebug&&unit>.5){color=vec4(sampleColor.rgb,1.);return;}':''}
  float blur=smoothstep(.11,.68,abs(focus-depth)/max(depth,1.))*dof*(1.-unit*clarity.x);
  vec2 px=vec2(1./float(textureSize(frame,0).x),1./float(textureSize(frame,0).y));
  vec2 size=px/px.y;
@@ -194,7 +199,8 @@ export function renderer(canvas,atlas,roster,wood){
   }
   return {use:()=>gl.useProgram(id),u:uniforms}
  }
- const world=program(vertex,fragment(atlas.grade)),post=program(screen,lens(atlas.grade))
+ const pass=atlas.normalPass
+ const world=program(vertex,fragment(atlas.grade,pass)),post=program(screen,lens(atlas.grade,pass))
  const tex=(unit,linear=false,repeat=false)=>{
   const t=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)
@@ -228,6 +234,7 @@ export function renderer(canvas,atlas,roster,wood){
  }
  world.use()
  const u=world.u
+ if(pass){tex(7);upload(7,pass.image);gl.uniform1i(u.reliefMap,7)}
  gl.uniform1i(u.props,atlas.props?6:0)
  for(const [i,k] of ['paper','sprites','grain','shade'].entries())gl.uniform1i(u[k],i)
  post.use();gl.uniform1i(post.u.frame,4);gl.uniform1i(post.u.z,5)
@@ -242,6 +249,7 @@ export function renderer(canvas,atlas,roster,wood){
   if(atlas.dirty){upload(0,atlas,true);atlas.dirty=false}
   gl.bufferData(gl.ARRAY_BUFFER,mesh.data.subarray(0,mesh.count),gl.DYNAMIC_DRAW)
   world.use()
+  pass?.apply(gl,u)
   gl.uniformMatrix3fv(u.basis,false,cam.basis.flat())
   gl.uniform4f(u.figure,p.unitColor??p.saturation,p.unitContrast??1,p.unitLight??1,p.teamEdge??0)
   gl.uniform3fv(u.allyInk,rgb(p.allyInk??'#74edff'))
@@ -271,6 +279,7 @@ export function renderer(canvas,atlas,roster,wood){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   post.use()
   for(const k of ['dof','glow','vignette','exposure','bars','focus'])gl.uniform1f(post.u[k],light[k]??p[k])
+  if(pass)gl.uniform1i(post.u.normalDebug,pass.debug()?1:0)
   gl.uniform2f(post.u.clarity,p.sharp??0,p.preserve??0)
   atlas.grade?.apply(gl,post.u,w,h)
   gl.drawArrays(gl.TRIANGLES,0,3)
