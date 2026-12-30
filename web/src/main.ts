@@ -2,6 +2,8 @@ import type {TableView} from './tabletop/game.js';
 import {entryPlayer,illuminate} from './view/entry.ts';
 import {mountCamp,mountBackdrop} from './view/scenery.ts';
 import './style.css';
+import './view/shop-hints.css';
+import {bindShopHints} from './view/shop-hints.ts';
 import {renderFinale} from './view/finale.ts';
 import './view/game-theme.css';
 import {battleSoundCues} from './audio/battle-sounds.ts';
@@ -60,6 +62,7 @@ let replayIndex:number|undefined,resumeAfterDialog=false;
 let settlingBattle=false;
 let battleTotals:BattleTotals|undefined=run.phase==='battle'&&!run.history.length?new Map():undefined;
 const mirrorLoads=new WeakMap<Run,Promise<void>>();
+const shopHints=bindShopHints(app,loaded,()=>run.phase==='shop'&&!teaching&&!spinController&&!fightConfirmation);
 const entryFX=entryPlayer(app);
 const clearShopHand=bindShopHand(app,playHandCard,face=>{
   const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
@@ -159,6 +162,7 @@ function prepareMirrors(){
 
 function launchBattle(){
   if(!startBattle(run))return false;
+  shopHints.learn('fight');
   battleTotals=new Map();
   if(!teaching)startLineupLog(run,lineupLogging||playtestEnabled);
   paused=false;
@@ -172,6 +176,7 @@ function cancelFightConfirmation(announce=false){
   if(!fightConfirmation)return;
   fightConfirmation.abort();
   fightConfirmation=undefined;
+  shopHints.restart();
   const button=app.querySelector<HTMLButtonElement>('[data-act="fight"]');
   if(!button||run.phase!=='shop')return;
   delete button.dataset.fightStage;
@@ -386,6 +391,7 @@ async function spinShop(){
     const previous=wheelFrame(run.shop.board,run.roster,[...shopReservations(run).keys()]);
     const result=resolveSpin(run);
     if(!result)return;
+    shopHints.learn('spin');
     save();
     shopSpend(cost,.76);
     if(table?.hand){
@@ -405,6 +411,7 @@ async function spinShop(){
       if(teaching)coach(app,run);
       paintSpinSummary(app,run);
       table?.hand?.finish();
+      shopHints.restart();
       showSearch();
       const spin=app.querySelector<HTMLElement>('[data-act="spin"]:enabled');
       if(document.activeElement===document.body)spin?.focus({preventScroll:true});
@@ -649,6 +656,7 @@ function mountBattle(){
 }
 
 function render(gifts:TagId[]=[]){
+  shopHints.restart();
   dismissTooltip();
   cancelFightConfirmation();
   clearShopHand();
@@ -719,6 +727,7 @@ function buyFromHand(index:number,slot?:number){
   const priorSpells=run.spells.length;
   const priorGold=run.gold;
   if(!buy(run,index,slot))return;
+  if(kind)shopHints.learn('buy');
   save();
   paintShopBoard(app,run);
   paintShopControls(app,run);

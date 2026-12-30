@@ -4,9 +4,12 @@ import {add,dot,clamp} from '../table/plan.js'
 import {project} from '../../src/tabletop/model.js'
 import {dissolve} from '../table/lab.js'
 
-const forced=new URLSearchParams(location.search).get('lite')==='1'
-function retry(lite=false){
+const params=new URLSearchParams(location.search)
+const forced=params.get('lite')==='1',standard=params.get('standard')==='1'
+function retry(lite=false,basic=false){
  const url=new URL(location.href)
+ if(basic)url.searchParams.set('standard','1')
+ else url.searchParams.delete('standard')
  if(lite)url.searchParams.set('lite','1')
  else url.searchParams.delete('lite')
  url.searchParams.set('reload',Date.now())
@@ -33,14 +36,18 @@ export function graphics(canvas){
  if(!forced){
   try{
    gl=canvas.getContext('webgl2',{alpha:false,antialias:false})
-   if(gl&&gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)gl=null
   }catch{gl=null}
  }
  if(gl)canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault()
-  location.replace(retry(true))
+  // After memory pressure try the game's own texture budget first.
+  location.replace(standard?retry(true):retry(false,true))
  },{once:true})
- return {lite:!gl,fallback:portable}
+ return {lite:!gl,reason:!forced&&!gl?Error('浏览器未提供 WebGL 2'):null,fallback:portable,standardLighting}
+}
+function standardLighting(error){
+ if(error)console.warn('法线光照不可用',error)
+ notice('已使用游戏原版 3D 光照 · 点击重试法线光照',retry())
 }
 export async function optional(promise,ms=8000){
  let alarm
@@ -50,14 +57,16 @@ export async function optional(promise,ms=8000){
 }
 export async function lightingPass(settings,pass){
  if(settings.lite)return null
+ if(standard){standardLighting();return null}
  const result=await optional(pass())
- if(!result)notice('法线贴图暂不可用 · 已使用基础光照，点此重试',retry())
+ if(!result)standardLighting()
  return result
 }
 const css=(col,k=1)=>'rgb('+col.map(v=>Math.round(clamp(v*k)*255)).join(',')+')'
 function portable(canvas,atlas,roster,error){
  if(error)console.warn('切换到兼容预览',error)
- notice('兼容预览 · 已简化模型和光照，点击重试 3D',retry())
+ const reason=error?' · '+String(error.message||error).replace(/\s+/g,' ').slice(0,90):''
+ notice('兼容预览'+reason+' · 已简化模型和光照，点击重试游戏原版 3D',retry(false,true))
  let ctx=canvas.getContext('2d')
  if(!ctx){
   // A context which failed shader compilation cannot switch API.

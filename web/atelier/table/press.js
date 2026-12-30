@@ -548,8 +548,4 @@ function release(e){
 canvas.onpointerup=canvas.onpointercancel=release
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerleave=()=>{if(s.inspect!=='sample')closeCard();s.hover=null;s.target=-1}
-canvas.addEventListener('webglcontextlost',e=>{
- e.preventDefault();$('loading').hidden=false;$('loading').textContent='图形设备正在恢复…'
-})
-canvas.addEventListener('webglcontextrestored',()=>location.reload())
 start().catch(failed)

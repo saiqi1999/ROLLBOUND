@@ -313,7 +313,7 @@ $('reset').onclick=()=>{
  rebuild();save();view?.configure();message('已还原'+panels[pane])
 }
 for(const b of all('[data-go]'))b.onclick=()=>seek(shots[b.dataset.go],b.dataset.go==='rise')
-$('compare').onclick=()=>{if(!at&&!extraGroups[pane]&&!demo)seek(shots.stand);chooseOnline(!comparing)}
+$('compare').onclick=()=>chooseOnline(!comparing)
 function pause(next=false){
  playing=next;previous=0
  $('play').textContent=playing?'Ⅱ 暂停':'▶ 播放'

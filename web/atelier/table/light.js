@@ -4,7 +4,7 @@ const vertex=`#version 300 es
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
-layout(location=3) in vec3 tint;
+layout(location=3) in vec3 vertexTint;
 layout(location=4) in vec2 mat;
 uniform mat3 basis,sun;
 uniform vec3 eye;
@@ -14,7 +14,7 @@ out vec3 P,N,C,L;
 out vec2 tex;
 flat out vec2 type;
 void main(){
- P=pos;N=normal;C=tint;tex=uv;type=mat;
+ P=pos;N=normal;C=vertexTint;tex=uv;type=mat;
  L=(pos*sun)/vec3(11.,11.,-22.);
  vec3 q=(pos-eye)*basis;
  gl_Position=casting?vec4(L,1.):vec4(q.xy*proj,-q.z*1.004008-.240481,-q.z);
@@ -207,7 +207,7 @@ void main(){
 }`
 export const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
 export function renderer(canvas,atlas,roster,wood){
- if(atlas.lite)return atlas.fallback(canvas,atlas,roster)
+ if(atlas.lite)return atlas.fallback(canvas,atlas,roster,atlas.reason)
  try{return webGL(canvas,atlas,roster,wood)}
  catch(e){
   if(!atlas.fallback)throw e
@@ -216,26 +216,48 @@ export function renderer(canvas,atlas,roster,wood){
 }
 function webGL(canvas,atlas,roster,wood){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})
- if(!gl)throw Error('立体桌面需要 WebGL 2。请开启浏览器硬件加速，或换用支持 WebGL 2 的浏览器。')
+ if(!gl)throw Error('浏览器未提供 WebGL 2')
+ if(atlas.fallback&&gl.getParameter(gl.MAX_TEXTURE_SIZE)<Math.max(roster.width,roster.height,atlas.width,atlas.height))
+  throw Error('设备纹理尺寸不足')
  function program(v,f){
   const id=gl.createProgram()
   for(const [src,kind] of [[v,gl.VERTEX_SHADER],[f,gl.FRAGMENT_SHADER]]){
    const sh=gl.createShader(kind)
    gl.shaderSource(sh,src);gl.compileShader(sh)
-   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){
+    const log=gl.getShaderInfoLog(sh)
+    gl.deleteShader(sh);gl.deleteProgram(id)
+    throw Error(log||'着色器编译失败')
+   }
    gl.attachShader(id,sh);gl.deleteShader(sh)
   }
   gl.linkProgram(id)
-  if(!gl.getProgramParameter(id,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(id))
+  if(!gl.getProgramParameter(id,gl.LINK_STATUS)){
+   const log=gl.getProgramInfoLog(id)
+   gl.deleteProgram(id)
+   throw Error(log||'着色器链接失败')
+  }
   const uniforms={}
   for(let i=0;i<gl.getProgramParameter(id,gl.ACTIVE_UNIFORMS);i++){
    const {name}=gl.getActiveUniform(id,i)
    uniforms[name]=gl.getUniformLocation(id,name)
   }
-  return {use:()=>gl.useProgram(id),u:uniforms}
+  return {use:()=>gl.useProgram(id),dispose:()=>gl.deleteProgram(id),u:uniforms}
  }
- const pass=atlas.normalPass
- const world=program(vertex,fragment(atlas.grade,pass)),post=program(screen,lens(atlas.grade,pass))
+ // Some mobile linkers reject an optional shader extension. Compile both
+ // programs before allocating textures, and keep the same canvas and models.
+ let pass=atlas.normalPass,world,post
+ try{
+  world=program(vertex,fragment(atlas.grade,pass))
+  post=program(screen,lens(atlas.grade,pass))
+ }catch(error){
+  if(!pass)throw error
+  world?.dispose()
+  pass=atlas.normalPass=null
+  world=program(vertex,fragment(atlas.grade,null))
+  post=program(screen,lens(atlas.grade,null))
+  atlas.standardLighting?.(error)
+ }
  const tex=(unit,linear=false,repeat=false)=>{
   const t=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)

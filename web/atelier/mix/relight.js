@@ -12,7 +12,7 @@ export async function normalPass(state){
  uniforms:`
  uniform sampler2D reliefMap;
  uniform vec4 sculpt;
- uniform vec3 lamp,tint;
+ uniform vec3 lamp,normalLightColor;
  uniform int lightingMode;`,
  derivatives:`
  vec3 dxP=dFdx(P),dyP=dFdy(P);
@@ -31,8 +31,8 @@ export async function normalPass(state){
   vec3 specDir=normalize(v+lamp);
   float glossSpot=pow(max(0.,dot(face,specDir)),mix(68.,5.,sculpt.z));
   vec3 bounce=torch(candle-P,face,v,.06)+torch(vec3(5.,2.,-4.6)-P,face,v,.05)*.78;
-  lights=lights*sculpt.y+(diffuse*tint+.4*bounce+key*.35*max(0.,dot(l,face)))*att;
-  spec+=tint*(glossSpot*sculpt.w+edge*.35*diffuse)*att;
+  lights=lights*sculpt.y+(diffuse*normalLightColor+.4*bounce+key*.35*max(0.,dot(l,face)))*att;
+  spec+=normalLightColor*(glossSpot*sculpt.w+edge*.35*diffuse)*att;
  }`,
  apply(gl,u){
   const p=state()
@@ -40,7 +40,7 @@ export async function normalPass(state){
   if(!p?.mode)return
   const a=p.azimuth*Math.PI/180,b=p.elevation*Math.PI/180
   gl.uniform3f(u.lamp,Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b))
-  gl.uniform3fv(u.tint,rgb(p.light).map(x=>x*p.power))
+  gl.uniform3fv(u.normalLightColor,rgb(p.light).map(x=>x*p.power))
   gl.uniform4f(u.sculpt,p.strength,p.fill,p.rough,p.spec)
  },
  debug:()=>state()?.mode===2}
