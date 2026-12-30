@@ -1,22 +1,26 @@
 <!doctype html><html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>战斗与声音 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png">  <script type="module" crossorigin src="./assets/mix-BtxUoUYN.js"></script>
+<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png">  <script type="module" crossorigin src="./assets/mix-DL6ZwhJq.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
-  <link rel="modulepreload" crossorigin href="./assets/data-r4DGVBt0.js">
-  <link rel="modulepreload" crossorigin href="./assets/wheel-COrOwepm.js">
-  <link rel="modulepreload" crossorigin href="./assets/fan-CuZQwieO.js">
-  <link rel="modulepreload" crossorigin href="./assets/common-dnKigcBV.js">
-  <link rel="modulepreload" crossorigin href="./assets/engine-BHpv8w_W.js">
-  <link rel="modulepreload" crossorigin href="./assets/playback-mS18-C45.js">
-  <link rel="modulepreload" crossorigin href="./assets/game-BiT-82rI.js">
-  <link rel="modulepreload" crossorigin href="./assets/battle-sounds-CYaRxPX4.js">
+  <link rel="modulepreload" crossorigin href="./assets/common-Bzi3AXIz.js">
+  <link rel="modulepreload" crossorigin href="./assets/mirror-lineups-D1mHSTsk.js">
+  <link rel="modulepreload" crossorigin href="./assets/playback-CPK53F94.js">
+  <link rel="modulepreload" crossorigin href="./assets/game-DY0s77PX.js">
+  <link rel="modulepreload" crossorigin href="./assets/entry-plan-D8K64Q5e.js">
+  <link rel="modulepreload" crossorigin href="./assets/options-DHHKlzc1.js">
+  <link rel="modulepreload" crossorigin href="./assets/route-Bl-B5xUk.js">
+  <link rel="modulepreload" crossorigin href="./assets/nav-D_W4YgDO.js">
+  <link rel="modulepreload" crossorigin href="./assets/scheme-UsK7SWxA.js">
+  <link rel="modulepreload" crossorigin href="./assets/engine-DcngbsN4.js">
+  <link rel="modulepreload" crossorigin href="./assets/battle-sounds-r9bK3dYo.js">
+  <link rel="stylesheet" crossorigin href="./assets/nav-BVwTWcQ2.css">
   <link rel="stylesheet" crossorigin href="./assets/common-D4YangXH.css">
   <link rel="stylesheet" crossorigin href="./assets/game-Cm-2H-Sb.css">
-  <link rel="stylesheet" crossorigin href="./assets/mix-CO_pFlOP.css">
+  <link rel="stylesheet" crossorigin href="./assets/mix-yOQYuURH.css">
 </head>
 <body>
-<header><a class="brand" href="./table.html"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC" alt=""><span><small>ROLLBOUND</small>场景工坊</span></a>
-<nav><a href="./table.html">立体桌面</a><a href="./reliquary/index.html#props">道具与色盘</a><a aria-current="page" href="./mix.html">战斗与声音</a></nav>
+<header><a class="brand" href="./mix.html"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC" alt=""><span><small>ROLLBOUND</small>场景工坊</span></a>
+<nav class="studionav" aria-label="工坊页面"></nav>
 <div class="actions"><button id="file">导入 / 导出</button><button id="copy" class="gold">复制方案</button></div></header>
 <main>
 <div class="left">
@@ -26,9 +30,9 @@
 </div>
 <div class="row"><select id="count" aria-label="双方人数"><option value="3">3 对 3</option><option value="7" selected>7 对 7</option><option value="12">12 对 12</option><option value="16">16 对 16</option></select>
 <button id="compare" aria-pressed="false">对比线上</button><button id="expand" title="放大预览">放大</button></div></div>
-<div id="scene"><canvas id="table-world" aria-label="桌面实战画面"></canvas><canvas id="table-hud"></canvas>
+<div id="scene"><div id="optics"><canvas id="table-world" aria-label="桌面实战画面"></canvas><canvas id="table-hud"></canvas>
 <div id="table-overlay"><div id="inspect" hidden></div><div id="visitor-name" hidden><i></i><strong></strong><div class="traits"></div></div></div>
-<span id="stamp" hidden>线上画面</span><p id="loading">正在布置棋局…</p></div>
+</div><button id="unzoom" hidden>返回全景</button><span id="stamp" hidden>线上画面</span><p id="loading">正在布置棋局…</p></div>
 <div class="transport"><button id="play" class="gold">▶ 播放</button><button id="restart">重播开场</button>
 <div id="rail"><input type="range" min="0" max="16" step=".001" id="clock" aria-label="战斗进度"></div><output id="clockText"></output>
 <select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
@@ -40,17 +44,38 @@
 </section>
 </div>
 <aside>
-<div class="tabs"><button data-pane="units" aria-pressed="true">棋子画面</button><button data-pane="effects" aria-pressed="false">攻击音效</button></div>
+<div class="tabs" aria-label="联合预览"></div>
 <div id="panel">
-<div id="units"><div id="looks" class="row"></div><p class="note">仅调整战场，卡面保持原样。点「对比线上」在同一帧查看差异。</p>
-<div id="visual"></div></div>
-<div id="effects" hidden><label class="check"><input id="solo" type="checkbox">只听出手音</label><p class="note">勾选的音色会随机轮换，全部取消即静音。可为每类出手叠一层声音。普通受击保持静音。</p><div id="banks"></div><div id="fxParams"></div></div>
+<div id="pane-table" hidden><div class="row"><button data-go="shop">查看商店</button><a class="more" href="./table.html#sample">卡牌与动作细调 ↗</a></div>
+<p class="note">纸张、桌面和环境光共用一组参数。战斗棋子的侧光可在「法线光照」单独调整。</p><div id="tableControls"></div></div>
+<div id="pane-props" hidden><div class="row"><button data-go="shop">查看桌面</button><button data-go="reveal">查看对手</button><a class="more" href="./table.html#props">演练 ↗</a></div>
+<div id="propControls"></div></div>
+<div id="pane-lighting" hidden>
+<div class="row" id="lightLooks"></div>
+<div class="row" id="focus" aria-label="局部放大"><button data-focus="0" aria-pressed="true">全景</button><button data-focus="1">我方近看</button><button data-focus="2">敌方近看</button></div>
+<div class="group" id="lightControls"></div>
+<div class="row"><button id="sweep" aria-pressed="false">扫光预览</button><button data-go="rise">重看起身</button><button data-go="stand">定格列阵</button></div>
+<p class="note">法线从每帧的轮廓与明暗估算。切换上方模式可原位对比，近看时可以拖动画面。扫光只用于预览，不写入方案。</p>
 </div>
-<div class="foot"><span class="dim" id="saved">独立草稿</span><button id="reset">还原当前页</button></div>
+<div id="pane-wave" hidden>
+<select id="clip" aria-label="音效片段"></select>
+<div class="wave-meta"><span id="waveInfo"></span><span id="peak"></span></div>
+<div id="plot"><canvas id="waveform" aria-label="上方拖动裁剪原声，下方添加和移动电平节点"></canvas><i id="head" hidden></i></div>
+<div class="wave-meta"><span>上 · 原声裁剪</span><span>下 · 输出波形 / 电平曲线</span></div>
+<div class="row wave-play"><button id="dry">原声</button><button class="gold" id="wet">▶ 处理后</button><button id="silence">停止</button><label class="check"><input type="checkbox" id="repeat">循环</label></div>
+<div class="group" id="nodes"><div class="row"><button id="previousNode" aria-label="上一节点">‹</button><span id="nodeIndex"></span><button id="nextNode" aria-label="下一节点">›</button><button id="removeNode">删除</button><button id="flat">拉平</button></div></div>
+<div class="group" id="shape"><label class="layer">波形处理<select id="shaper" aria-label="波形处理"><option>软饱和</option><option>硬削波</option><option>波形折叠</option></select></label></div>
+<p class="note">拖动上图两端裁剪。点下图加节点，拖动节点调整电平。输出长度按变速处理，音高会随之改变。红色提示峰值超过 0 dBFS。改动同时用于组合试听和交战。</p>
+</div>
+<div id="pane-units"><div id="looks" class="row"></div><p class="note">仅调整战场，卡面保持原样。点「对比线上」在同一帧查看差异。</p>
+<div id="visual"></div></div>
+<div id="pane-effects" hidden><label class="check"><input id="solo" type="checkbox">只听出手音</label><p class="note">勾选的音色会随机轮换，全部取消即静音。可为每类出手叠一层声音。普通受击保持静音。</p><div id="banks"></div><div id="fxParams"></div></div>
+</div>
+<div class="foot"><span class="dim" id="saved">共享方案</span><button id="reset">还原当前页</button></div>
 </aside>
 </main>
-<dialog id="dialog"><form method="dialog"><div class="heading"><h2>战斗与声音方案</h2><button>关闭</button></div>
-<p>复制下方方案发回对话，或粘贴已保存的 RB-MIX-1 参数。</p>
+<dialog id="dialog"><form method="dialog"><div class="heading"><h2>联合预览方案</h2><button>关闭</button></div>
+<p>完整方案包含桌面、道具、战斗与声音，以及已保存的平面设计和布景。也可单独导入 RB3D-1、RB-MIX-1、RB1 或 RB2。</p>
 <textarea spellcheck="false" aria-label="方案内容" id="json"></textarea>
 <div class="heading"><span id="problem"></span><button type="button" id="download">下载 JSON</button><button type="button" class="gold" id="import">导入</button></div></form></dialog>
 <div role="status" hidden id="toast"></div>
