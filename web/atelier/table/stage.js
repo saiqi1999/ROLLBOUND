@@ -1,3 +1,4 @@
+import {giftDuration,giftPose} from './rewards.js'
 import {add,mul,axes,rad,mix,ease,clamp} from './plan.js?visitor'
 import {rgb} from './light.js?visitor'
 import {slidePose,resting,held} from './board.js?visitor'
@@ -85,6 +86,23 @@ function card(m,p,entry,pose,id,fade,lit){
  }
  // The fragment mask is shared by the shadow pass and the visible face.
  m.panel(front,w,h,axis,tintCard,11,entry.uv,fade)
+ // Embers lift off the receding edge and cool above the card.
+ for(let i=0;i<18;i++){
+  const t=fade*2.8+i*.718,u=t-Math.floor(t),a=i*2.4
+  const f=clamp(fade-u*.25)
+  const heat=Math.sin(fade*Math.PI)*Math.sin(u*Math.PI)
+  const side=i%4,along=Math.sin(a)*.49
+  let x=along,y=(.5-f)*(p.burnFlow===0?1:-1)
+  if(p.burnFlow===2){x=Math.cos(a)*f*.59;y=Math.sin(a)*f*.59}
+  if(p.burnFlow===3){
+   x=(side<2?along:side===2?.5:-.5)*(1-f)
+   y=(side>=2?along:side===0?.5:-.5)*(1-f)
+  }
+  const here=add(add(add(front,axis[0],w*(x+.08*Math.sin(i+u*4)*u)),axis[1],h*(y+.31*u*u)),z,w*(.035+.16*u))
+  const scale=w*heat*(1-u*.5)
+  m.glow(here,.24*scale,.29*scale,axis,[1,.24,.018],heat*.89)
+  m.panel(here,.016*scale,.037*scale,spin(axis,a+u),[1,.31+.48*(1-u),.047],8)
+ }
 }
 function atmosphere({m,cam},p,time){
  const col=rgb(p.dustTint)
@@ -187,7 +205,28 @@ export function stage(atlas,art,heroes,price,viewport){
     fanPose(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,0,s.chosen===i)
    poses[i]=pose
    const fade=s.studio?.hand(ctx,p,s,pose,i)??(fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime))
-   card(m,p,images.get(id),pose,t||fx?null:id,fade,s.hover===id||i===s.chosen)
+   const entry=images.get(id)
+   const incoming=k.tagId&&k.count&&!t&&s.chosen!==i&&s.live?.gifts?.filter(g=>g.tag===k.tagId)
+   if(!incoming?.length||k.count>incoming.length)card(m,p,entry,pose,t||fx?null:id,fade,s.hover===id||i===s.chosen)
+   if(incoming?.length){
+    // Leave the underlying hand target available immediately.
+    if(k.count<=incoming.length)m.targets.push([id,pose.center,p.width*pose.size,p.length*pose.size,pose.axis])
+    for(const g of incoming){
+     const age=time-g.start
+     if(age<0||age>=giftDuration(p))continue
+     const fly=giftPose(pose,cam,p,age,g.index)
+     const w=p.width*fly.size,h=p.length*fly.size
+     if(w<.003)continue
+     const glow=add(fly.center,fly.axis[2],-.08)
+     m.glow(glow,w*2.5,h*2.3,fly.axis,[1,.55,.17],fly.light*1.3)
+     for(let n=0;n<12;n++){
+      const a=n*2.4,d=.58+age*.52
+      const q=add(add(glow,fly.axis[0],w*d*Math.sin(a)),fly.axis[1],h*d*Math.cos(a))
+      m.glow(q,w*.21,h*.15,fly.axis,[1,.73,.25],fly.light*.92)
+     }
+     card(m,p,images.get('gift'+i)??entry,fly,null,0,fly.light>.12)
+    }
+   }
   })
  }}
 }

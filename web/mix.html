@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./src/view/pixel/finish-flag.png"></head>
+<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./src/view/pixel/finish-flag.png"><script src="/workshop-boot.js"></script></head>
 <body>
 <header><a class="brand" href="./mix.html"><img src="./src/view/pixel/finish-flag.png" alt=""><span><small>ROLLBOUND</small>场景工坊</span></a>
 <nav class="studionav" aria-label="工坊页面"></nav>
@@ -33,6 +33,16 @@
 <p class="note">纸张、桌面和环境光共用一组参数。战斗棋子的侧光可在「法线光照」单独调整。</p><div id="tableControls"></div></div>
 <div id="pane-props" hidden><div class="row"><button data-go="shop">查看桌面</button><button data-go="reveal">查看对手</button><a class="more" href="./table.html#props">演练 ↗</a></div>
 <div id="propControls"></div></div>
+<div id="pane-wallet" hidden>
+<div class="row"><button data-go="shop">查看商店</button><button id="centerPurse">恢复位置</button></div>
+<p class="note">在商店画面点按或拖动，可直接放置金币。预览金额仅用于查看散币和数字的变化。</p>
+<label class="control"><span>预览金额</span><input aria-label="预览金额" type="range" min="0" max="99" value="12" id="walletFunds"><output id="amount">12 金</output></label>
+<div id="walletControls"></div></div>
+<div id="pane-cards" hidden>
+<div class="row"><button id="demoBurn" class="gold">火焰烧牌</button><button id="demoGift">赠牌入手</button><button id="fxPause" disabled>暂停</button></div>
+<label class="control"><span id="fxName">特效进度</span><input aria-label="特效进度" id="fxTime" type="range" min="0" max="1" step=".001" value="0"><output id="fxSeconds">0.00 s</output></label>
+<p class="note">点击效果重播，拖动进度逐帧查看。赠牌示例含一张麦达斯炸弹和两张点金，重复标签会叠放。</p>
+<div id="fxControls"></div></div>
 <div id="pane-lighting" hidden>
 <div class="row" id="lightLooks"></div>
 <div class="row" id="focus" aria-label="局部放大"><button data-focus="0" aria-pressed="true">全景</button><button data-focus="1">我方近看</button><button data-focus="2">敌方近看</button></div>

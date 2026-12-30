@@ -115,7 +115,7 @@ export function audience(view,caption,heroes,price,atlas,sprites,viewport,rig){
     const {cam}=ctx
     if(d.watch)cam.eye[1]+=2.54*p.bodyScale
     cam.eye[0]+=d.portrait*(p.seat+(p.side?-1:1)*p.portraitBias)
-    visitor(ctx,p,d,rig)
+    visitor(ctx,p,d,atlas.lite?null:rig)
     title(p,d,cam,aspect,s.live?.party)
     sceneCards.draw(ctx,p,s,d,clock,aspect)
     if(s.live)s.live.battle?.(ctx)

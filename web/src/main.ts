@@ -648,7 +648,7 @@ function mountBattle(){
   paint();
 }
 
-function render(){
+function render(gifts:TagId[]=[]){
   dismissTooltip();
   cancelFightConfirmation();
   clearShopHand();
@@ -657,10 +657,24 @@ function render(){
     renderShop(app,run);
     if(teaching){lessonHeader(app,run);coach(app,run);}
     if(table){
-      try{table.mountShop(run);}
+      try{table.mountShop(run,gifts);}
       catch(error){table.closeArena();table=undefined;console.warn('Table unavailable',error);}
     }
-    if(!table){illuminate(app);mountCamp(app,run.stage);}
+    if(!table){
+      illuminate(app);mountCamp(app,run.stage);
+      if(gifts.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        requestAnimationFrame(()=>gifts.forEach((tag,i)=>{
+          const node=app.querySelector<HTMLElement>('.hand-card[data-card-type="held-tag"] [data-hand-tag="'+tag+'"]');
+          if(!node)return;
+          const r=node.getBoundingClientRect();
+          const x=innerWidth/2-r.left-r.width/2,y=innerHeight/2-r.top-r.height/2;
+          const center='translate('+x+'px,'+y+'px) ';
+          node.animate([{transform:center+'scale(.2)',opacity:0},{transform:center+'scale(1.5)',offset:.18,opacity:1},
+            {transform:center+'scale(1.4)',offset:.52},{transform:'translate(0,0) scale(1)'}],
+            {duration:1000,delay:i*340,easing:'ease-in-out'});
+        }));
+      }
+    }
     showSearch();
   }else if(run.phase==='battle'){
     mountBattle();
@@ -863,12 +877,13 @@ app.addEventListener('click',event=>{
     case 'speed':stopTimer();speed=speed===1?2:speed===2?4:1;paintControls();schedule();break;
     case 'skip':void fastFinish();break;
     case 'advance':{
+      const gifts=run.battle?.tagRewards?.slice()??[];
       leaveBattle();
       advance(run);
       if(teaching)prepareLesson(run);
       if(run.phase==='shop')advanceShopMusic();
       save();
-      render();
+      render(gifts);
       void prepareMirrors();
       break;
     }

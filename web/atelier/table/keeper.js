@@ -120,7 +120,7 @@ function submit(m,vertices){
   const batch=finish(),size=vertices.length
   const data=new Float32Array(batch.count+size)
   data.set(vertices);data.set(batch.data.subarray(0,batch.count),size)
-  return {data,opaque:batch.opaque+size,shaded:batch.shaded+size,count:batch.count+size}
+  return {...batch,data,opaque:batch.opaque+size,shaded:batch.shaded+size,count:batch.count+size}
  }
 }
 export function createKeeper(atlas,image){

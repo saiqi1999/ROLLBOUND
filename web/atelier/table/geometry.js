@@ -13,7 +13,8 @@ export function tilt([x,y,z],t){
  const c=Math.cos(t),s=Math.sin(t)
  return [x,add(mul(y,c),z,-s),add(mul(z,c),y,s)]
 }
-export function vertexStream(){
+export function vertexStream(record=false){
+ const faces=[]
  let data=new Float32Array(13*65536),count=0
  const dark=[],lights=[],targets=[]
  function vertex(p,n,u,v,col,kind,value){
@@ -34,6 +35,7 @@ export function vertexStream(){
  }
  function panel(p,w,h,axis,col=white,id=0,uv=plain,value=1){
   const x=axis[0],y=axis[1],a=add(add(p,x,-w/2),y,h/2),b=add(a,x,w),d=add(a,y,-h)
+  if(record)faces.push({pos:p,w,a,b,d,col,id,uv,value})
   quad(a,b,add(b,y,-h),d,axis[2],col,id,uv,value)
  }
  function box(p,w,h,depth,axis,col,id=0){
@@ -81,7 +83,7 @@ export function vertexStream(){
    }
    data.set(batch,count);count+=batch.length
   },
-  reset(){count=dark.length=lights.length=targets.length=0},
+  reset(){faces.length=count=dark.length=lights.length=targets.length=0},
   contact(p,w,h,a=.65,axis=flat){dark.push([p,w,h,axis,[.018,.008,0],7,plain,a])},
   glow(p,w,h,axis,col,a){lights.push([p,w,h,axis,col,6,plain,a])},
   finish(){
@@ -89,6 +91,6 @@ export function vertexStream(){
    for(const f of dark)panel(...f)
    const shaded=count
    for(const f of lights)panel(...f)
-   return {data,count,opaque,shaded}
+   return {data,count,opaque,shaded,faces}
   }}
 }

@@ -7,7 +7,7 @@ import {simulateDifficulty,spendShopGold} from '../scripts/simulate-difficulty.m
 test('the simulation retains enough budget for the planned shop spins',()=>{
   const run=newRun(1);
   run.stage=2;
-  run.gold=6;
+  run.gold=5; // Two spins reserve one coin.
   run.shop.offers=[unitOffer('king'),unitOffer('soldier'),unitOffer('medic'),spellOffer('fireball')];
   spendShopGold(run);
   assert.equal(run.gold,0);
@@ -18,7 +18,7 @@ test('the simulation retains enough budget for the planned shop spins',()=>{
   assert.ok(canStartBattle(run));
 });
 
-test('the simulated shop carries its last coin when a refresh cannot lead to a purchase',()=>{
+test('the simulated shop does not spend its last coin when a refresh cannot lead to a purchase',()=>{
   const run=newRun(3);
   run.stage=1;
   run.gold=1;

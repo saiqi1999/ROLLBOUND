@@ -15,7 +15,7 @@ export const MIDAS_GOLD_GAIN=5;
 
 export const magicTags={
   remove:{name:'移除',price:2,grade:1,text:'将一个友方棋子移出队伍。'},
-  corner:{name:'角落',price:2,grade:1,text:'付费转动轮盘时，若棋子位于轮盘最外侧的四个角格之一，触发技能时额外激活一次。每次转动最多额外激活一次。'},
+  corner:{name:'角落',price:2,grade:1,text:'转动轮盘时，若棋子位于轮盘最外侧的四个角格之一，触发技能时额外激活一次。每次转动最多额外激活一次。'},
   center:{name:'中心',price:3,grade:2,text:'转动轮盘时，优先落在中央四格。'},
   double:{name:'双重',price:5,grade:3,text:'每次普攻最多命中射程内两个不同敌人。'},
   triple:{name:'三重',price:8,grade:4,text:'每次普攻最多命中射程内三个不同敌人。'},

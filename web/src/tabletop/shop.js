@@ -1,3 +1,5 @@
+import {giftDuration,rewards} from '../../atelier/table/rewards.js'
+import {tagIds} from '../magic-tags.ts'
 import {cardsFor,cardPages,closestOpen,corners,pointer} from './model.js'
 import {camera} from '../../atelier/table/plan.js'
 import {frameSize,boardZ,held,resting} from '../../atelier/table/board.js'
@@ -21,7 +23,7 @@ function position(node,points,z){
  node.style.cssText=css
 }
 
-export function bindTable(root,run,s,icons,view,reduce){
+export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
  const live=s.live,find=q=>root.querySelector(q),all=q=>[...root.querySelectorAll(q)]
  const shop=find('.shop'),panel=find('#wheel-panel'),reels=find('#reels')
  // The prompt belongs to the screen, outside the projected board clip.
@@ -34,7 +36,17 @@ export function bindTable(root,run,s,icons,view,reduce){
  const abort=new AbortController(),signal=abort.signal
  let board,faces=[],tiles=[],labels='',changed=true,spinning=false,exitId=0
  let point=null,dragging=false,cam,rect,p,now=0
+ let stock={...run.tagInventory}
+ const pending=reduce?[]:gifts.slice()
+ live.gifts=[]
  function refreshCards(){
+  if(!reduce){
+   for(const tag of tagIds){
+    const gained=(run.tagInventory[tag]??0)-(stock[tag]??0)
+    for(let j=0;j<gained;j++)pending.push(tag)
+   }
+   stock={...run.tagInventory}
+  }
   Object.assign(s,cardsFor(run,icons,frozenShopSlots(run),board))
   const occupied=new Set([...s.slots,...s.handCards].flatMap(k=>k?[k.tile]:[]))
   const free=cardPages.filter(i=>!occupied.has(i))
@@ -183,6 +195,11 @@ export function bindTable(root,run,s,icons,view,reduce){
   }
   if(s.fx)s.fx.elapsed=Math.max(0,(performance.now()-s.fx.start)/1000)
   updateFan(s,p,reduce?1:dt)
+  live.gifts=live.gifts.filter(g=>now-g.start<giftDuration(p)&&stock[g.tag]&&s.handCards[s.chosen]?.tagId!==g.tag)
+  if(pending.length&&!spinning&&!s.collapsed&&s.chosen<0&&s.fold<.12){
+   const delay=live.gifts.length?Math.max(now,live.gifts.at(-1).start+p.giftBeat):now
+   live.gifts.push(...rewards(pending.splice(0).filter(id=>stock[id]),delay,p))
+  }
  }
  return {
   update,inspect,hide,
@@ -205,6 +222,9 @@ export function bindTable(root,run,s,icons,view,reduce){
    const existing=new Set(run.shop.board.map(slot=>slot?.id))
    return {slot:target>=0?target:undefined,play(){
     if(tag){
+     const used=s.handCards[index]
+     // A copied tag can be consumed and regained in the same operation.
+     if(used?.count&&stock[used.tagId])stock[used.tagId]--
      leave(s.handCards[index],held(p,cam,pointer(rect,x,y)))
      s.slots.forEach((k,i)=>{
       const next=run.shop.board[i]

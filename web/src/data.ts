@@ -42,7 +42,7 @@ export const HELL_SLIME_PACT_COUNT=3;
 export const HELL_SLIME_PACT_STRENGTH=2;
 export const HELLHOUND_PACT_COUNT=2;
 export const BLOOD_MOUTH_PACT_COUNT=2;
-export const DEMON_IMP_ROUND_END_GOLD=2;
+export const DEMON_IMP_ROUND_START_GOLD=2;
 export const ironPigGain=(sacrifices=0)=>6*(1+sacrifices);
 export const wizardEntryGain=(spellCasts=0)=>1+spellCasts;
 export const necromancerKillGain=(sacrifices=0)=>NECROMANCER_GAIN+sacrifices;
@@ -140,7 +140,7 @@ export const units = {
   demonArcher: { name:'弓箭小鬼', race:'demon', hp:5, atk:2, text:
     `释放法术时，自身 +${DEMON_ARCHER_SPELL_ATTACK} 攻击。` },
   demonImp: { name:'小恶魔', race:'demon', hp:5, atk:2, text:
-    `回合结束时，获得 ${DEMON_IMP_ROUND_END_GOLD} 金币。` },
+    `回合开始时，获得 ${DEMON_IMP_ROUND_START_GOLD} 金币。` },
   tridentGuard: { name:'持叉侍卫', race:'demon', hp:8, atk:3, text:
     `释放法术时，自身 ${statGain(TRIDENT_GUARD_SPELL_GAIN,TRIDENT_GUARD_SPELL_GAIN)}。` },
   hammerPunisher: { name:'重锤惩罚者', race:'demon', hp:9, atk:4, text:'死亡时，恶魔契约强度 +1。' },

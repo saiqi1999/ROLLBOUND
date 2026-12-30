@@ -2,7 +2,7 @@ import {capStat} from './health.ts';
 import {grantGrowth} from './shop/model.ts';
 import {countHumans} from './data.ts';
 import {applyAura} from './summons.ts';
-import {DEMON_IMP_ROUND_END_GOLD,encounters} from './data.ts';
+import {DEMON_IMP_ROUND_START_GOLD,encounters} from './data.ts';
 import {expeditionProgress} from './expedition.ts';
 import {createBattle} from './battle/resolve.ts';
 import type {Battle,BattleWindow,Outcome} from './battle/model.ts';
@@ -61,7 +61,8 @@ export function startBattle(run:Run){
     if(unit.kind==='matchlockGunner')grantGrowth(unit,{attack:5*(1+countHumans(run.roster,unit))});
   }
   applyShopEndOrcs(run);
-  run.gold=capStat(run.gold+(run.roster.filter(unit=>unit.kind==='demonImp').length*DEMON_IMP_ROUND_END_GOLD));
+  // Clear unspent shop currency before battle rewards can be earned.
+  run.gold=0;
   const encounter=encounters[run.stage];
   const seed=(run.seed^Math.imul(run.stage+1,2654435761))>>>0;
   run.battle=createBattle({
@@ -80,7 +81,8 @@ export function advance(run:Run){
   if(expeditionProgress(run.results).finished||run.stage===encounters.length-1){run.phase='end';return;}
   const keptOffers=offersForNextShop(run);
   run.stage++;
-  run.gold=capStat(run.gold+(encounters[run.stage].gold));
+  const income=run.roster.filter(unit=>unit.kind==='demonImp').length*DEMON_IMP_ROUND_START_GOLD;
+  run.gold=capStat(encounters[run.stage].gold+income+(run.battle?.graveGold??0));
   run.shop=createShop(run.seed,run.stage,run.roster,keptOffers,run.spells,run);
   run.battle=null;
   run.history=[];

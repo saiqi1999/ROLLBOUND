@@ -1,3 +1,4 @@
+import type {TagId} from '../magic-tags.ts'
 import type {Run,Battle} from '../engine.ts'
 import type {ShopSpinResult,ShopEvent} from '../shop/model.ts'
 import type {PlaybackFrame} from '../playback.ts'
@@ -15,7 +16,7 @@ export type TableHand={
 }
 export type TableView={
   hand?:TableHand
-  mountShop(run:Run):void
+  mountShop(run:Run,gifts?:TagId[]):void
   mountBattle(run:Run,state:Battle):number
   paintArena(state:Battle,frame:PlaybackFrame|undefined,speed:number,paused:boolean):void
   setArenaPlayback(speed:number,paused:boolean):void

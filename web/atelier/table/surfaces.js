@@ -136,11 +136,22 @@ export function paint(atlas,p,money,live){
   c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(16,16,208,288)
  })
  cell(28,()=>{
-  box(0,0,240,320,'#41251a')
-  c.scale(1,3)
-  c.strokeStyle=gold;c.lineWidth=3;c.strokeRect(5,5,230,96)
-  for(const x of [17,223]){disk(x,54,6,gold);disk(x,54,3,ink)}
-  text(live?.labels?.[4]??money+' 金',120,56,live?56:60,'#ffe4a2',187)
+  c.clearRect(0,0,240,320)
+  const amount=live?.labels?.[4]??money+' 金'
+  const trim=p.purseMetal
+  if(p.purseStyle===1){
+   c.scale(1,4/3)
+   disk(120,120,120,trim);disk(120,120,109,p.purseBase)
+   for(let i=0;i<20;i++)disk(120+96*Math.sin(i*Math.PI/10),120+96*Math.cos(i*Math.PI/10),3,trim)
+   crest(120,64,19,trim);text(amount,120,122,62,p.purseInk,183)
+   path('M87 170H153',trim,3)
+  }else{
+   box(0,0,240,320,p.purseBase)
+   c.scale(1,3)
+   c.strokeStyle=trim;c.lineWidth=3;c.strokeRect(5,5,230,96)
+   for(const x of [18,222]){disk(x,54,6,trim);disk(x,54,3,ink)}
+   text(amount,120,56,62,p.purseInk,187)
+  }
  })
  cell(30,()=>{disk(120,160,118,'#b07228');disk(120,160,106,'#ffd971');disk(120,160,94,'#dd9831');crest(120,160,85,'#975220')})
  atlas.dirty=true

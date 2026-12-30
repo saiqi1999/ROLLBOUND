@@ -28,7 +28,7 @@ test('tutorial survives every placement, activates both recruits and wins both r
     for(let j=0;j<16;j++){
       const next=structuredClone(run);
       assert.ok(buy(next,0,j));
-      assert.equal(next.gold,1);
+      assert.equal(next.gold,0);
       assert.equal(lessonStep(next),'spin');
       assert.ok(resolveSpin(next));
       assert.equal(lessonStep(next),'linked');

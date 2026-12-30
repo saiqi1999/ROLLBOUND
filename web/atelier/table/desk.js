@@ -1,3 +1,4 @@
+import {treasury} from './treasury.js'
 import {boardZ,frameSize} from './board.js'
 import {axes,add,mul,rad,ease,mix} from './plan.js'
 import {flat,spin,white} from './geometry.js'
@@ -60,15 +61,7 @@ export function desk(m,p,s,cam,time,clock){
  const k=p.props
  candle(lamp(p),Math.min(k,p.candleH*.78))
  candle([5,2,-4.6],.87*k);candle([5.76,1.2,-4.12],.63*k)
- function stack(x,z,c){
-  contact([x,.01,z],.95*k,.95*k,.8)
-  for(let i=0;i<c;i++){
-   const pos=[x+(rand()-.5)*.081*k,.071*k*i,z+(rand()-.5)*.08*k]
-   turn(pos,[[.275*k,0],[.293*k,.033*k],[.272*k,.071*k]],gold,2,12)
-   if(i===c-1)panel(add(pos,[0,.073*k,0]),.56*k,.56*k,flat,white,3,tile(30))
-  }
- }
- stack(-4.29,.61,Math.min(12,Math.max(1,Math.ceil(s.money/3))));stack(-5.05,.49,4);stack(-4,1.24,2);stack(-5.22,1.27,1)
+ treasury(m,p,s,time)
  // A brass-stoppered ink bottle and scattered mineral counters.
  function bottle(x,z,size,c){
   const p=[x,0,z]
@@ -105,20 +98,4 @@ export function desk(m,p,s,cam,time,clock){
   box(pos,1.51*k,2.05*k,.056,axis,[.62,.36,.17])
   if(i===10)panel(add(pos,[0,.033,0]),1.51*k,2.05*k,axis,white,3,tile(17))
  }
- const away=ease(time/.85)
- function button(i,x,z,base,r){
-  const selected=s.hover==='b'+i||s.pressed==='b'+i
-  const cue=i===3&&s.live?.cue
-  const height=p.buttonY*(s.pressed==='b'+i?.37:selected?1.19:1)
-  const center=[x,.044,z],w=2.11*r,h=.94*r
-  contact([x,.016,z],w*1.56,h*1.78,.85)
-  if(cue&&!time)box(center,w+.19,h+.19,.079,flat,[.44,.96,.63],8)
-  box(center,w+.13,h+.13,.086,flat,mul(gold,.78),2)
-  box([x,.085+height*.5,z],w,h,height,flat,base,1)
-  box([x,.092+height,z],w,h,.038,flat,gold,2)
-  const top=[x,.115+height,z]
-  panel(top,w-.068,h-.063,flat,mul(white,(s.live?(s.live.disabled[i]?1.05:selected?2.55:2.02):selected?1.72:1.35)*(1-away*.65)),3,tile(24+i))
-  if((i<4||s.live)&&!time)m.targets.push(['b'+i,top,w,h,flat])
- }
- button(4,-4.52,.02+2.31,leather,.87*p.buttons)
 }

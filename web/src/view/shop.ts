@@ -78,10 +78,10 @@ type HandCardState={
 
 function handEffectText(text:string,live:boolean){
   if(live)return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-    .replace(/激活时|死亡时|招募时|被献祭时|充能 ?\d+|每当|回合结束时|[+]?\d+[/%+\d]*|召唤|随机|获得|提升|永久|献祭|搜寻|相邻|所有|标签|进化|法术/g,'<strong>$&</strong>');
+    .replace(/激活时|死亡时|招募时|被献祭时|充能 ?\d+|每当|回合开始时|回合结束时|[+]?\d+[/%+\d]*|召唤|随机|获得|提升|永久|献祭|搜寻|相邻|所有|标签|进化|法术/g,'<strong>$&</strong>');
 
   return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-    .replace(/^(激活时|死亡时|回合结束时|释放法术时|被移除时|被消灭时|被贴上标签时)(?=，)/gm,'<strong>$1</strong>')
+    .replace(/^(激活时|死亡时|回合开始时|回合结束时|释放法术时|被移除时|被消灭时|被贴上标签时)(?=，)/gm,'<strong>$1</strong>')
     .replace(/\+\d+\/\+\d+/g,'<strong class="hand-gain">$&</strong>');
 }
 
@@ -322,7 +322,7 @@ export function renderShop(root:HTMLElement,run:Run){
     '<span>重新开局</span><small>金币不足以招募</small></button></div>'+
     '<p id="spin-event" class="spin-event" role="status"></p></div></div>'+
     '<aside class="shop-purse" aria-label="金币余额"><span class="shop-balance" role="status" aria-atomic="true" tabindex="0"'+
-    ' data-tooltip="当前持有的金币，可用于招募、购买、刷新或转动轮盘。">'+
+    ' data-tooltip="当前持有的金币可用于招募、购买、刷新或转动轮盘。开战时余款清空。">'+
     '<strong id="shop-gold" style="--gold-digits:'+balance.length+'">'+balance+'</strong><small>金</small></span>'+
     '<div class="shop-spend" aria-hidden="true"></div></aside>'+
     '<section class="hand-tray" aria-label="手牌">'+

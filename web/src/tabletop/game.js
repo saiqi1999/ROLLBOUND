@@ -37,7 +37,8 @@ export async function loadArt(){
  template.innerHTML=tagIds.map(k=>tagArt(k)).join('')+Object.keys(spells).map(k=>spellArt(k)).join('')
  const names=[...tagIds,...Object.keys(spells)]
  await Promise.all([roster.decode(),...[...template.children].map(async (img,i)=>{
-  await img.decode();icons[names[i]]=img
+  try{await img.decode();icons[names[i]]=img}
+  catch{console.warn('图标未能加载',names[i]);icons[names[i]]=document.createElement('canvas')}
  })])
  return {roster,frames,icons}
 }
@@ -48,7 +49,7 @@ export async function tableScene(canvas,viewport,invalidate=()=>{},workshop){
  image.src=import.meta.env.BASE_URL+'keeper-study.png'
  // A slow portrait download must not keep the shop from opening.
  const atlas=pages(),kit=workshop?.kit??preset.kit
- if(workshop)atlas.normalPass=workshop.normalPass
+ if(workshop)Object.assign(atlas,workshop.graphics,{normalPass:workshop.normalPass})
  // Page 31 and the two pages beside the hand are occupied in full shops.
  // Isolate the pet, action glyphs and prices from the live card cache.
  atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
@@ -146,9 +147,9 @@ export async function createTable(root,onError){
    locked:false,chosen:-1,target:-1,fold:0,raised:[],spinAt:-1,t:0,spin:0,bump:0,slides:new Map()}
  }
  return {
-  mountShop(run){
+  mountShop(run,gifts=[]){
    attach(run,'shop')
-   shop=bindTable(root,run,s,art.icons,view,reduce)
+   shop=bindTable(root,run,s,art.icons,view,reduce,gifts)
    frame(performance.now());raf=requestAnimationFrame(loop)
   },
   get hand(){return shop},
@@ -158,7 +159,8 @@ export async function createTable(root,onError){
    Object.assign(s,cardsFor(run,art.icons,frozenShopSlots(run)))
    s.live.alias=opponentName(run)
    s.live.party=state.units.filter(u=>u.side===1&&!u.temporary).map(u=>u.kind)
-   if(old){s.live.labels=old.live.labels;s.live.disabled=old.live.disabled;s.fold=old.fold}
+   s.money=0
+   if(old){s.live.labels=old.live.labels.slice();s.live.labels[4]='0 金';s.live.disabled=old.live.disabled;s.fold=old.fold}
    canvas.after(hud)
    arena=combat(state,{...plan,delay},canvas,hud,reduce)
    s.live.battle=arena.draw

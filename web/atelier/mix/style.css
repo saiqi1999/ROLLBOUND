@@ -125,7 +125,8 @@ textarea{background:#140f12;border:1px solid var(--trim);padding:12px;width:100%
  #monitor:not(.big) #scene{max-height:calc(100dvh - 160px)}
  #looks button{font-size:11px}
 }
-.tabs{grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:3px}
+#optics.move-wallet{touch-action:none;cursor:move}
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr));flex:none;gap:3px}
 .tabs button{font-size:13px;padding:8px 2px}
 .studionav{min-width:0;overflow-x:auto;scrollbar-width:thin}
 .studionav a{flex:none}

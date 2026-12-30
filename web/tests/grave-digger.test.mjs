@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newRun,startBattle,commitBattleWindow} from '../src/engine.ts';
+import {advance,newRun,startBattle,commitBattleWindow} from '../src/engine.ts';
 import {resolveSpin,recruit} from '../src/shop/rules.ts';
 import {createEffects} from '../src/battle/effects.ts';
 import {NECROMANCER_GOLD,BONE_ATTACK_GAIN} from '../src/data.ts';
@@ -24,7 +24,10 @@ test('each surviving digger rolls separately for the same undead death as an arc
   const window={startTick:0,startedAfterOpening:false,next,events:[],ticks:[],outcome:'落败'};
   assert.ok(commitBattleWindow(run,window));
   assert.equal(commitBattleWindow(run,window),false);
+  assert.equal(gold,0);
   assert.equal(run.gold,gold+2);
+  advance(run);
+  assert.equal(run.gold,8+2);
 });
 
 test('no gold from own death, inactive diggers or enemy deaths',()=>{
@@ -58,7 +61,7 @@ test('shop sacrifices share the bone trigger, with both successful and failed go
     }
     const gold=run.gold;
     resolveSpin(run);
-    assert.equal(run.gold,gold-1+NECROMANCER_GOLD+bonus);
+    assert.equal(run.gold,gold+NECROMANCER_GOLD+bonus);
     assert.equal(run.roster.find(u=>u.kind==='bone').gainedAttack,BONE_ATTACK_GAIN);
   }
 });

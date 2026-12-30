@@ -16,7 +16,7 @@ export function prepareLesson(run:Run){
 }
 
 export function tutorialRun(){
-  // Seed 2 places the two recruits in the same column on the first paid spin.
+  // Seed 2 places the two recruits in the same column on the first spin.
   const run=newRun(2);
   run.mirrors={ruleset:BATTLE_RULESET,batchId:'tutorial',rounds:{1:skeletons(1),2:skeletons(2)}};
   prepareLesson(run);

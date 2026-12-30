@@ -18,7 +18,7 @@ export function initialShop(){
 }
 export function scene(canvas,atlas,art,wood){
  const draw=renderer(canvas,atlas,art.roster,wood)
- const m=vertexStream(),{panel,glow}=m
+ const m=vertexStream(draw.portable),{panel,glow}=m
  let cam,aspect,ink=''
  function dropInfo(p,s,pointer){
   const lens=camera(p,0,s.orbit)
@@ -30,7 +30,7 @@ export function scene(canvas,atlas,art,wood){
   cam=camera(s.live?{...p,steady:true}:p,t,s.orbit);aspect=w/h
   s.studio?.camera(cam,p,s)
   const live=s.live
-  const newInk=[live?.revision,s.money,s.locked,p.ink,p.paper,p.fiber].join('/')
+  const newInk=[live?.revision,s.money,s.locked,p.ink,p.paper,p.fiber,p.purseStyle,p.purseBase,p.purseInk,p.purseMetal].join('/')
   if(ink!==newInk||atlas.live!==live){atlas.live=live;ink=newInk;paint(atlas,p,s.money,live)}
   const normalizedTime=t>0?t:clock
   const onTable=ease(t/p.move),clear=ease((t-deploy+.52)/1.45)

@@ -1,6 +1,7 @@
 import {random,engraving,tile} from './surfaces.js'
 import {units,unitGrade,unitEffectText} from '../../src/data.ts'
 import {scaledHealth,formatStat} from '../../src/health.ts'
+import {cardPages} from '../../src/tabletop/model.js'
 import {firstHP} from './lab.js'
 export {tile as rect}
 export function linesFor(text,n,width){
@@ -115,11 +116,13 @@ function face(p,card,art,grain,icon,scale=1){
 // a full-resolution print. Slot identity and stats can change independently.
 export function prefab(atlas,art,heroes,price){
  const c=atlas.getContext('2d'),grain=paperTexture(),sprites=new Map(),pages=new Map()
- let code,images,slots,hand,exits,previous
+ let code,images,slots,hand,exits,previous,lastGifts
  function build(p,state){
+  const gifts=state.live?.gifts?.map(g=>g.tag).join()??''
   const key=[p.paper,p.ink,p.fiber,p.saturation,p.frameGold,p.icon,p.descH,p.descW,p.descSize,p.descRows,p.descColor,p.descBg,p.healthDemo,p.sample,state.locked,state.live?'':state.slots.join(),state.live?'':state.handCards.join()].join('/')
   if(code!==key){sprites.clear();pages.clear();code=key}
-  else if(slots===state.slots&&hand===state.handCards&&exits===state.live?.exits&&previous===state)return images
+  else if(slots===state.slots&&hand===state.handCards&&exits===state.live?.exits&&previous===state&&lastGifts===gifts)return images
+  lastGifts=gifts
   slots=state.slots;hand=state.handCards;previous=state;exits=state.live?.exits
   images=new Map()
   function paint(id,card,page){
@@ -130,7 +133,7 @@ export function prefab(atlas,art,heroes,price){
     const kind=card.kind
     if(kind&&!sprites.has(kind))sprites.set(kind,portrait(art,kind,p.saturation))
     if(card.spell&&!sprites.has(card.icon)){
-     const img=docCanvas(card.icon.naturalWidth,card.icon.naturalHeight)
+     const img=docCanvas(card.icon.naturalWidth||card.icon.width,card.icon.naturalHeight||card.icon.height)
      img.getContext('2d').drawImage(card.icon,0,0)
      sprites.set(card.icon,printInk(img,p.saturation))
     }
@@ -145,6 +148,15 @@ export function prefab(atlas,art,heroes,price){
    slots.forEach((card,i)=>paint('s'+i,card,i))
    hand.forEach((card,i)=>paint('h'+i,card,card.tile))
    for(const [id,exit] of exits??[])paint(id,exit.card,exit.page)
+   if(gifts){
+    const used=new Set([...slots,...hand].filter(Boolean).map(k=>k.tile))
+    for(const exit of exits.values())used.add(exit.page)
+    const free=cardPages.filter(i=>!used.has(i))
+    hand.forEach((card,i)=>{
+     if(free.length&&card.count>1&&state.live.gifts.some(g=>g.tag===card.tagId))
+      paint('gift'+i,{...card,count:1},free.pop())
+    })
+   }
   }else{
    const first=slots.findIndex(Boolean)
    function sample(kind,inHand=false,boost=false){

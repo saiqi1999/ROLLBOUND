@@ -37,7 +37,7 @@ test('red feather counts only adjacent humans, drummer includes reserves and its
   for(let i=0;i<18;i++)recruit(r,'fleshImp');
   const gold=r.gold;
   resolveSpin(r);
-  assert.equal(r.gold,gold-1+3);
+  assert.equal(r.gold,gold+3);
   assert.deepEqual([hunter.charge,drummer.charge],[0,0]);
   for(const u of r.roster){
     const gain=u===hunter?47:2;

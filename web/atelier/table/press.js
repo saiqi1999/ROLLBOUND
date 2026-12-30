@@ -1,3 +1,5 @@
+import {workshopFrame,failed} from '../mix/portable.js'
+import {graphics,lightingPass,optional} from '../mix/portable.js'
 import {loadArt} from '../../src/tabletop/game.js'
 import {loadScheme,importScheme,align} from '../scheme.js'
 import {writeParts} from '../draft.js'
@@ -131,6 +133,7 @@ function updateEffects(){
 }
 
 let lastPaint=0
+const renderFrame=workshopFrame(frame)
 function frame(now){
  const step=stamp?Math.min(.15,(now-stamp)*.001):0
  clock+=step;stamp=now
@@ -153,7 +156,7 @@ function frame(now){
   view.render({...scheme.mix.figures,...p},s,clock,w,h)
   update();dirty=false
  }
- requestAnimationFrame(frame)
+ requestAnimationFrame(renderFrame)
 }
 function update(){
  updateEffects()
@@ -200,9 +203,10 @@ cues()
 async function start(){
  const image=new Image()
  image.src=import.meta.env.BASE_URL+'keeper-study.png'
- const [art,pass]=await Promise.all([loadArt(),normalPass(()=>scheme.mix.lighting),image.decode().catch(()=>null)])
+ const mode=graphics(canvas)
+ const [art,pass]=await Promise.all([loadArt(),lightingPass(mode,()=>normalPass(()=>scheme.mix.lighting)),optional(image.decode())])
  const atlas=pages(),rig=image.naturalWidth?createKeeper(atlas,image):null
- atlas.normalPass=pass
+ Object.assign(atlas,mode,{normalPass:pass})
  atlas.grade=grading(s)
  models=collection(atlas,rig,s,status=>{sources(s,status);dirty=true})
  s.studio={...studioTools(atlas,s),pet:models.pet}
@@ -226,7 +230,7 @@ async function start(){
  else if(shot==='play')$('home').click()
  else if(['sample','link','roll','burn','walk','seat','portrait','identity','stand','battle'].includes(shot))$(shot).click()
  $('loading').hidden=true
- requestAnimationFrame(frame)
+ requestAnimationFrame(renderFrame)
 }
 function message(text,duration=1.4){
  $('status').textContent=text;infoUntil=clock+duration
@@ -548,4 +552,4 @@ canvas.addEventListener('webglcontextlost',e=>{
  e.preventDefault();$('loading').hidden=false;$('loading').textContent='图形设备正在恢复…'
 })
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
-start().catch(e=>{$('loading').textContent=e.message;console.error(e)})
+start().catch(failed)

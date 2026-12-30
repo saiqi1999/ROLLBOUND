@@ -122,6 +122,6 @@ test('adjacent necromancers survive and only gain rewards from other undead kind
   resolveSpin(run);
   assert.deepEqual(run.roster,pair);
   assert.deepEqual(pair.map(unit=>unit.necromancerSacrifices??0),[0,1]);
-  assert.equal(run.gold,gold-1+2);
+  assert.equal(run.gold,gold+2);
   assert.match(unitEffectText('king'),/其他友方亡灵/);
 });

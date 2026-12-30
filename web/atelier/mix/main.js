@@ -1,3 +1,4 @@
+import {workshopFrame,failed} from './portable.js'
 import './style.css'
 import {figures,soundFields,looks,lanes,patches,names,songs,initial,live,lightFields,lightingLooks} from './settings.js'
 import {stage,shots,opening,rise,retime} from './stage.js'
@@ -14,7 +15,7 @@ const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)]
 nav('mix')
 const scheme=loadScheme()
 retime(scheme.desk.table)
-const start=currentPanel(),startShop=start==='table'||start==='props'
+const start=currentPanel(),startShop=['table','props','wallet','cards'].includes(start)
 if(start==='lighting')$('count').value='3'
 let sweep=false,phase=0
 let cfg=scheme.mix,notice,view,at=startShop?0:start==='lighting'?shots.stand:shots.fight,end=opening+8,boost=32
@@ -162,7 +163,23 @@ const tableGroups={
 }
 const tableFields=Object.fromEntries(Object.values(groups).flat().map(row=>[row[0],row]))
 const kitGroups=Object.fromEntries(Object.entries(sections).map(([title,rows])=>[title,rows.filter(([key])=>!['divider','drawTime','sprayTime','mist','ringTime'].includes(key))]))
+const extraGroups={wallet:['金币陈设'],cards:['统一溶解','赠牌入手']}
+function extras(key){
+ const host=$(key==='wallet'?'walletControls':'fxControls')
+ host.replaceChildren()
+ for(const title of extraGroups[key]){
+  controls(group(host,title),groups[title],scheme.desk.table,id=>{
+   chooseOnline(false)
+   if(key==='cards'){
+    const kind=id.startsWith('burn')?'burn':'gift'
+    if(!demo||demo.kind!==kind||demo.progress>=1)startEffect(kind)
+    else updateEffect()
+   }
+  })
+ }
+}
 function buildDesk(){
+ extras('wallet');extras('cards')
  const {table,kit}=scheme.desk
  $('tableControls').replaceChildren();$('propControls').replaceChildren()
  const change=()=>{chooseOnline(false);view?.configure()}
@@ -194,15 +211,38 @@ for(const b of all('[data-focus]'))b.onclick=()=>{
  if(b.dataset.focus!=='0'&&at<rise)seek(shots.stand)
  focus(Number(b.dataset.focus))
 }
+function setPurse(x,z){
+ const p=scheme.desk.table
+ p.purseX=+Math.max(-8,Math.min(8,x)).toFixed(2)
+ p.purseZ=+Math.max(-5,Math.min(5,z)).toFixed(2)
+ chooseOnline(false)
+ for(const key of ['purseX','purseZ']){
+  const input=$('walletControls').querySelector('input[aria-label="'+tableFields[key][1]+'"]')
+  input.value=p[key];input.nextElementSibling.textContent=p[key].toFixed(2)
+ }
+}
+function place(e){
+ const point=view?.point(e.clientX,e.clientY)
+ if(point)setPurse(point[0],point[2])
+}
+$('centerPurse').onclick=()=>{
+ const p=desk().table
+ seek(0);setPurse(p.purseX,p.purseZ);save()
+}
+$('walletFunds').oninput=e=>{dirty=true;$('amount').textContent=e.target.value+' 金'}
 optics.onpointerdown=e=>{
+ if(pane==='wallet'&&!at&&!playing&&e.isPrimary){
+  optics.setPointerCapture(e.pointerId);drag={wallet:true};place(e);return
+ }
  if(!optics.classList.contains('close'))return
  optics.setPointerCapture(e.pointerId)
  drag={x:e.clientX,y:e.clientY,u:centerX,v:centerY}
 }
 optics.onpointermove=e=>{
+ if(drag?.wallet){place(e);return}
  if(drag)locate(drag.u-(e.clientX-drag.x)/optics.clientWidth/1.8,drag.v-(e.clientY-drag.y)/optics.clientHeight/1.8)
 }
-optics.onlostpointercapture=()=>drag=null
+optics.onlostpointercapture=()=>{if(drag?.wallet)save();drag=null}
 function sweepLight(on){
  sweep=on;phase=0;dirty=true
  attr($('sweep'),on);$('sweep').textContent=on?'停止扫光':'扫光预览'
@@ -239,7 +279,7 @@ function rebuild(){
 const select=tabs(document.querySelector('.tabs'),next=>{
  if(pane==='wave')wave.stop()
  if(pane==='lighting')sweepLight(false)
- pane=next;$('panel').scrollTop=0
+ pane=next;optics.classList.toggle('move-wallet',pane==='wallet'&&!at);$('panel').scrollTop=0
  if(next==='wave')wave.open()
  if(matchMedia('(max-width:739px), (max-width:1020px) and (orientation:portrait)').matches){
   const top=document.querySelector('.tabs').getBoundingClientRect().top
@@ -250,6 +290,11 @@ const select=tabs(document.querySelector('.tabs'),next=>{
 })
 $('reset').onclick=()=>{
  if(pane==='wave'){wave.reset();message('已还原此音效');return}
+ if(extraGroups[pane]){
+  const original=desk().table
+  for(const group of extraGroups[pane])for(const [key] of groups[group])scheme.desk.table[key]=original[key]
+  if(demo)updateEffect()
+ }
  if(pane==='units')cfg.figures=initial().figures
  if(pane==='lighting'){cfg.lighting=initial().lighting;sweepLight(false);focus(0)}
  if(pane==='table'){
@@ -268,17 +313,46 @@ $('reset').onclick=()=>{
  rebuild();save();view?.configure();message('已还原'+panels[pane])
 }
 for(const b of all('[data-go]'))b.onclick=()=>seek(shots[b.dataset.go],b.dataset.go==='rise')
-$('compare').onclick=()=>{if(!at)seek(shots.stand);chooseOnline(!comparing)}
+$('compare').onclick=()=>{if(!at&&!extraGroups[pane]&&!demo)seek(shots.stand);chooseOnline(!comparing)}
 function pause(next=false){
  playing=next;previous=0
  $('play').textContent=playing?'Ⅱ 暂停':'▶ 播放'
 }
+let demo
+function updateEffect(){
+ const p=scheme.desk.table
+ if(demo){
+  demo.duration=demo.kind==='burn'?p.burnTime:p.giftHold+p.giftFlight+p.giftBeat*2
+  demo.elapsed=demo.progress*demo.duration
+ }
+ $('fxTime').value=demo?.progress??0
+ $('fxName').textContent=!demo?'特效进度':demo.kind==='burn'?'烧牌':'赠牌'
+ $('fxSeconds').textContent=(demo?.elapsed??0).toFixed(2)+' s'
+ $('fxPause').textContent=demo?.running?'暂停':'继续'
+ $('fxPause').disabled=!demo||demo.progress>=1
+ dirty=true
+}
+function startEffect(kind){
+ seek(0);chooseOnline(false)
+ demo={kind,progress:0,running:true}
+ updateEffect()
+}
+$('demoBurn').onclick=()=>startEffect('burn')
+$('demoGift').onclick=()=>startEffect('gift')
+$('fxPause').onclick=()=>{demo.running=!demo.running;updateEffect()}
+$('fxTime').oninput=e=>{
+ const progress=e.target.valueAsNumber
+ if(!demo)startEffect('burn')
+ demo.progress=progress;demo.running=false;updateEffect()
+}
 function position(){
+ optics.classList.toggle('move-wallet',pane==='wallet'&&!at)
  const slot=at===0?'shop':at<rise?'reveal':at<opening-.25?'rise':at<opening?'stand':'fight'
  for(const el of all('[data-shot]'))el.classList.toggle('selected',el.dataset.shot===slot)
  $('clock').value=at;$('clockText').textContent=at.toFixed(1)+' s'
 }
 function seek(t,play=false){
+ if(demo){demo=null;updateEffect()}
  if(t<rise)focus(0)
  at=Math.max(0,Math.min(t,end));dirty=true;track=null
  pause(play);position();syncSong()
@@ -337,6 +411,7 @@ document.addEventListener('visibilitychange',()=>{
  previous=0
 })
 new ResizeObserver(()=>{dirty=true}).observe($('scene'))
+const renderFrame=workshopFrame(frame)
 function frame(ms){
  const dt=previous?Math.max(0,Math.min(.12,(ms-previous)/1000)):0
  previous=ms
@@ -350,16 +425,21 @@ function frame(ms){
   if(isBattle()!==old){track=null;syncSong()}
   position()
  }
+ if(demo?.running){
+  demo.progress=Math.min(1,demo.progress+dt*Number($('speed').value)/demo.duration)
+  if(demo.progress>=1)demo.running=false
+  updateEffect()
+ }
  if(sweep){phase+=dt*1.35;dirty=true}
  if(playing||dirty){
   dirty=false
-  view.render(at,comparing?live:cfg.figures,playing)
+  view.render(at,comparing?live:cfg.figures,playing,demo,$('walletFunds').valueAsNumber)
  }
- requestAnimationFrame(frame)
+ requestAnimationFrame(renderFrame)
 }
 rebuild();position()
 stage($('table-world'),$('table-hud'),$('table-overlay'),id=>sound.hit(id),()=>{dirty=true},scheme,lighting).then(model=>{
  view=model;view.configure(comparing);prepare()
  $('loading').hidden=true
- requestAnimationFrame(frame)
-}).catch(e=>{$('loading').textContent='无法启动战斗预览 · '+e.message;console.error(e)})
+ requestAnimationFrame(renderFrame)
+}).catch(failed)

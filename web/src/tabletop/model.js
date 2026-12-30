@@ -25,7 +25,7 @@ export function cardsFor(run,icons,frozen=[],frame){
  }
  const spell=(kind,strength)=>({description:spells[kind].text,name:spells[kind].name,grade:spells[kind].grade,icon:icons[kind],spell:true,
   caption:strength?'强度 '+formatStat(strength):'法术'})
- const tag=(id,count)=>({description:magicTags[id].text,name:magicTags[id].name,grade:magicTags[id].grade,icon:icons[id],count,
+ const tag=(id,count)=>({tagId:id,description:magicTags[id].text,name:magicTags[id].name,grade:magicTags[id].grade,icon:icons[id],count,
   caption:count?'持有标签':'标签'})
  const slots=board.map((slot,tile)=>{
   if(!slot)return lockedSlots.includes(tile)?{tile,description:magicTags.lock.text,name:'预留格',icon:icons.lock,caption:'锁定',tint:'#8b8982'}:null

@@ -29,8 +29,8 @@ export function coach(root:HTMLElement,run:Run,rolling=false){
   const [title,body]=rolling?['观察轮盘','留意两名人类停在哪两格，以及弓箭手的攻击力。']:{
     archer:['招募第一名队员','你有 <b>'+run.gold+' 金币</b>。把下方的弓箭手拖到轮盘任意位置，或点卡再点轮盘。'],
     stats:['认识攻与血','<b>'+attack+' 攻击</b>，每次普攻造成 '+attack+' 点基础伤害。<br><em>'+scaledHealth(units.archer.hp)+' 生命</em>，降至 0 时阵亡。<br>点右侧<b>开战</b>，队伍会自动战斗。'],
-    lancer:['找一个搭档','弓箭手激活时，每相邻一名人类就加 1 攻击。<br>招募<b>长枪兵</b>，留 1 金币转动轮盘。'],
-    spin:['转动轮盘','点右侧「转动」，花 <b>1 金币</b>重排棋子并激活效果。上下、左右和斜角都算相邻。'],
+    lancer:['找一个搭档','弓箭手激活时，每相邻一名人类就加 1 攻击。<br>招募<b>长枪兵</b>，本回合首次转动免费。'],
+    spin:['转动轮盘','点右侧「转动」，<b>免费</b>重排棋子并激活效果。上下、左右和斜角都算相邻。'],
     linked:['相邻生效！','弓箭手紧挨着长枪兵，攻击 <b>'+units.archer.atk+' → '+attack+'</b>。<br>长枪兵旁有空格，也获得了 <em>+2 攻击、+3 生命</em>。点<b>开战</b>试试。'],
   }[step];
   stock.classList.add('lesson');
@@ -57,7 +57,7 @@ export function lessonResult(root:HTMLElement,final:boolean,hasProgress:boolean)
   box.innerHTML='<div class="battle-result-card lesson-result" data-outcome="胜利">'+
     '<h2 class="battle-settlement-title" tabindex="-1">'+(final?'教学通关':'首战告捷')+'</h2>'+
     (final?'<p>正式远征最多打 <b>9 场</b>。赢一场得一座奖杯，先集齐 <b>7 座</b>就通关。落败或平局失去一颗心，<b>3 颗心</b>用完就结束。</p>'+
-    '<p>试试自己的阵容搭配。金币可以留到下轮，招募、刷新和转动都要花钱，连续转动还会涨价。</p>'+
+    '<p>试试自己的阵容搭配。开战时剩余金币清空。每回合首次转动免费，之后每次多花 1 金币。记得为招募和刷新留出预算。</p>'+
     (hasProgress?'<small>开始新局将替换原进度，退出教学可返回原局。</small>':'')+
     '<button class="gold" data-act="graduate">开始一盘游戏</button>':
     '<p>战斗结束后，队员会恢复生命。下一步，给弓箭手找个能触发相邻效果的搭档。</p>'+

@@ -35,6 +35,19 @@ uniform vec4 figure;
 ${pass?.uniforms??''}
 uniform vec3 allyInk,enemyInk;
 uniform float fill,battle,metal,rough,frequency,relief,contrast,shadow,rim,chroma;
+// Smooth value noise in card space. The same advancing front clips
+// both the visible pass and the shadow, even while the camera moves.
+float coal(vec2 p){
+ vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
+ v+=dot(v,v.yzx+33.33);
+ return fract((v.x+v.y)*v.z);
+}
+float smoke(vec2 p){
+ vec2 i=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ return mix(mix(coal(i),coal(i+vec2(1.,0.)),f.x),
+  mix(coal(i+vec2(0.,1.)),coal(i+1.),f.x),f.y);
+}
 vec3 torch(vec3 D,vec3 n,vec3 v,float gloss){
  vec3 l=normalize(D);
  float s=pow(max(dot(n,normalize(v+l)),0.),24.);
@@ -47,16 +60,30 @@ void main(){
  if(id==3||id==5||id==10||id==11||id==12)texel=texture(paper,tex,-.91);
  if(id==15){texel=texture(props,tex,-.91);id=10;}
  if(id==11){
-  // Atlas pages have a four-pixel inset. Stable grain travels with each card.
   vec2 uv=(mod(tex*2048.,vec2(256.,336.))-4.)/vec2(240.,320.);
-  vec2 sz=vec2(burn.x,round(burn.x*4./3.));
-  vec2 cell=(floor(uv*sz)+.5)/sz;
-  float r=min(1.,length(cell-.5)*1.414214);
-  float flow=burn.w<.5?cell.y:burn.w<1.5?1.-cell.y:burn.w<2.5?r:1.-r;
-  float grain=fract(sin(dot(cell,vec2(137.73,313.31)))*43758.545);
-  float k=mix(flow,grain,burn.y)-type.y*(1.+burn.z)+burn.z;
-  if(k<=0.)discard;
-  if(k<burn.z){outColor=vec4(burnColor*(1.+1.3*(1.-k/burn.z)),1.);return;}
+  vec2 grid=vec2(burn.x,burn.x*1.333)*4.;
+  uv=(floor(uv*grid)+.5)/grid;
+  float t=type.y;
+  vec2 seed=floor(tex*2048./vec2(256.,336.))*18.7;
+  vec2 q=uv*vec2(.26,.21)*burn.x+seed;
+  float wind=smoke(q*1.37+vec2(0.,3.*t))-.5;
+  q+=vec2(.67*wind,t*1.48);
+  float noise=.56*smoke(q)+.29*smoke(q*2.13)+.15*smoke(q*4.37);
+  vec2 edge=min(uv,1.-uv);
+  float border=min(edge.x,edge.y)*2.;
+  float flow=burn.w<.5?uv.y:burn.w<1.5?1.-uv.y:burn.w<2.5?length(uv-.5)*1.414:border;
+  float field=flow+(noise-.5)*burn.y*(.37+1.2*sqrt(t*(1.-t)));
+  float width=burn.z*(.75+.68*noise);
+  float k=field-mix(-.24,1.25,t);
+  if(k<0.)discard;
+  if(k<width*1.68&&!casting){
+   float a=k/width;
+   vec3 charred=texel.rgb*vec3(.17,.068,.028);
+   vec3 ember=mix(burnColor*1.65,vec3(1.,.18,.016),smoothstep(.0,.53,a));
+   vec3 flameEdge=mix(ember,charred,smoothstep(.32,1.04,a));
+   vec3 paperEdge=mix(flameEdge,texel.rgb*fill,smoothstep(.98,1.68,a));
+   outColor=vec4(paperEdge,1.);return;
+  }
   id=12;
  }
  if(id==4||id==9)texel=texture(sprites,tex);
@@ -180,6 +207,14 @@ void main(){
 }`
 export const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
 export function renderer(canvas,atlas,roster,wood){
+ if(atlas.lite)return atlas.fallback(canvas,atlas,roster)
+ try{return webGL(canvas,atlas,roster,wood)}
+ catch(e){
+  if(!atlas.fallback)throw e
+  return atlas.fallback(canvas,atlas,roster,e)
+ }
+}
+function webGL(canvas,atlas,roster,wood){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false})
  if(!gl)throw Error('立体桌面需要 WebGL 2。请开启浏览器硬件加速，或换用支持 WebGL 2 的浏览器。')
  function program(v,f){

@@ -1,6 +1,11 @@
+import {purseFields} from './treasury.js'
 import {clamp,ease,mix} from './plan.js?visitor'
 import {battleUnitScale} from '../../src/battle/presentation.ts?visitor'
 export const lab={
+ '金币陈设':purseFields,
+ '赠牌入手':[
+  ['giftHold','亮相停留',.52,.2,1.5,.01,'s'],['giftFlight','飞入时长',.48,.18,1.4,.01,'s'],
+  ['giftSize','亮相占高',.48,.24,.72,.01],['giftBeat','发牌间隔',.34,.12,.8,.01,'s']],
  '卡牌预制件':[
   ['sample','样牌',1,['弓箭手','圣殿骑士','赤羽猎人','木盾卫士','法师','监狱守卫','刺客','士兵','牧师','赏金猎人','长枪兵','军鼓手']],
   ['paper','纸张底色','#ada078'],['ink','印墨颜色','#473a21'],
@@ -76,8 +81,15 @@ export function rollTiming(p,count){
 export function effectDuration(p,type,count){
  return type==='roll'?rollTiming(p,count).total:type==='link'?linkLength(p):p.burnTime+.22
 }
-export function dissolve(p,x,y){
- const r=clamp(Math.hypot(x-.5,y-.5)*Math.SQRT2)
- const a=Math.sin(x*137.73+y*313.31)*43758.545
- return mix([y,1-y,r,1-r][p.burnFlow],a-Math.floor(a),p.burnNoise)
+function noise(x,y){
+ const i=Math.floor(x),j=Math.floor(y),u=ease(x-i),v=ease(y-j)
+ const hash=(i,j)=>{const a=Math.sin(i*137.73+j*313.31)*43758.545;return a-Math.floor(a)}
+ return mix(mix(hash(i,j),hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v)
+}
+export function dissolve(p,x,y,t=.5){
+ const r=Math.hypot(x-.5,y-.5)*Math.SQRT2
+ const flow=[y,1-y,r,2*Math.min(x,y,1-x,1-y)][p.burnFlow]
+ const a=x*.26*p.burnSize,b=y*.21*p.burnSize+t*1.48
+ const f=.56*noise(a,b)+.29*noise(a*2.13,b*2.13)+.15*noise(a*4.37,b*4.37)
+ return clamp((flow+(f-.5)*p.burnNoise*(.37+1.2*Math.sqrt(t*(1-t)))+.24)/1.49)
 }

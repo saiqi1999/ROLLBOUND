@@ -112,6 +112,8 @@ test('the fight cue waits for affordable shop actions and usable tags',()=>{
   assert.ok(hasShopAction(run));
 
   run.gold=0;
+  assert.ok(hasShopAction(run));
+  assert.ok(resolveSpin(run)); // A free activation still counts as an action.
   addTag(run.tagInventory,'corner');
   assert.ok(hasShopAction(run));
   assert.ok(applyMagicTag(run,run.roster[0].id,'corner').ok);
@@ -225,7 +227,7 @@ test('the trident guard and demon archer grow for every spell cast',()=>{
   assert.equal(run.spellCasts,2);
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[4,4]);
   assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,0]);
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
 });
 
 test('a pact prefers a demon and pays nothing to a distant reaper',()=>{
@@ -236,7 +238,7 @@ test('a pact prefers a demon and pays nothing to a distant reaper',()=>{
   assert.deepEqual([guard.gainedAttack,guard.gainedHealth],[0,0]);
   assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,2]);
   assert.equal(run.spellCasts,1);
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
 });
 
 test('each successful pact pays its adjacent reaper, including diagonals',()=>{
@@ -250,7 +252,7 @@ test('each successful pact pays its adjacent reaper, including diagonals',()=>{
     },
   );
   assert.equal(run.spellCasts,2);
-  assert.equal(run.gold,21);
+  assert.equal(run.gold,22);
   for(const pact of pacts){
     const event=roll.events.find(event=>event.source===pact.id);
     assert.ok(event.focus.includes(reaper.id));
@@ -269,7 +271,7 @@ test('the twinblade lord extends a pact to every neighbor',()=>{
   assert.deepEqual([archer.gainedAttack,archer.gainedHealth],[4,2]);
   assert.deepEqual([lord.gainedAttack,lord.gainedHealth],[0,0]);
   assert.equal(run.spellCasts,1);
-  assert.equal(run.gold,21);
+  assert.equal(run.gold,22);
 });
 
 test('a pact with no neighbor has no cast rewards',()=>{
@@ -279,7 +281,7 @@ test('a pact with no neighbor has no cast rewards',()=>{
   );
   assert.equal(run.spellCasts,0);
   assert.equal(run.spells.length,1);
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
   assert.ok(roster.every(unit=>!unit.gainedAttack&&!unit.gainedHealth));
 });
 
@@ -305,21 +307,26 @@ test('a blood mouth earns two pacts if any other demon is adjacent',()=>{
   assert.equal(inactive.run.spells.length,0);
 });
 
-test('an imp earns gold only at shop end, once for each imp on the team',()=>{
+test('imps pay only on arrival at the next shop, including reserves',()=>{
   assert.equal(unitGrade('demonImp'),1);
   const {run,roster:[imp]}=sampleSpin(['demonImp',...Array(8).fill('werebear')],[],(_near,[imp],_spells,roll)=>{
     const index=roll.drawn.findIndex(slot=>slot?.id===imp.id);
     return neighborSlots(index).every(position=>roll.drawn[position]!==null);
   });
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
   assert.deepEqual([imp.gainedAttack,imp.gainedHealth],[0,0]);
   assert.equal(run.spells.length,0);
   const second=recruit(run,'demonImp');
   assert.ok(!run.shop.board.some(slot=>slot?.id===second.id));
   assert.ok(startBattle(run));
-  assert.equal(run.gold,23);
+  assert.equal(run.gold,0);
   assert.equal(startBattle(run),false);
-  assert.equal(run.gold,23);
+  assert.equal(run.gold,0);
+  run.phase='result';
+  advance(run);
+  assert.equal(run.gold,encounters[1].gold+4);
+  advance(run);
+  assert.equal(run.gold,encounters[1].gold+4);
 });
 
 test('tags leave pact strength alone, while hell slime removal strengthens held and future pacts',t=>{
@@ -424,7 +431,7 @@ test('a greatsword skeleton destroyed in a corner repeats its copying effect',()
   assert.equal(run.pendingRecruits.length,2);
   assert.equal(new Set(run.pendingRecruits.map(unit=>unit.id)).size,2);
   assert.ok(run.pendingRecruits.every(unit=>unit.kind==='greatswordSkeleton'&&unit.tag==='corner'&&unit.gainedAttack===8));
-  assert.equal(run.gold,21);
+  assert.equal(run.gold,22);
 });
 
 test('a corner Orc can take a second promotion when its armored attack also meets the threshold',()=>{
@@ -484,26 +491,26 @@ test('a wheel change can recheck a Flame Golem without granting stats twice in t
   assert.deepEqual(unitStats(golem),{attack:4,health:9});
 });
 
-test('paid spins cost 1, 1, 2, 2, 3, 3 with no counter change on refresh or rejection',()=>{
+test('shop spins cost 0, 1, 2, 3, 4, 5 with no counter change on refresh or rejection',()=>{
   const run=newRun(8);
   assert.equal(resolveSpin(run),undefined);
   recruit(run,'guard');
-  for(const price of [1,1,2,2,3,3]){
+  for(const price of [0,1,2,3,4,5]){
     const before=run.gold;
     assert.equal(spinCost(run.shop.paidSpins),price);
     assert.ok(resolveSpin(run));
     assert.equal(run.gold,before-price);
   }
-  assert.equal(run.gold,8);
+  assert.equal(run.gold,5);
   assert.ok(refreshShop(run));
-  assert.equal(run.gold,7);
+  assert.equal(run.gold,4);
   assert.equal(run.shop.paidSpins,6);
   run.gold=3;
   assert.equal(resolveSpin(run),undefined);
   assert.equal(run.shop.paidSpins,6);
   run.phase='result';
   advance(run);
-  assert.equal(run.gold,11);
+  assert.equal(run.gold,8);
   assert.equal(run.shop.paidSpins,0);
   assert.equal(run.shop.lastSpin,null);
 });
@@ -605,14 +612,14 @@ test('wheel spells can trigger werewolf recruitment rewards without awarding bea
   run.nextId=3;
   assert.ok(resolveSpin(run));
   assert.equal(tagCount(run.tagInventory),0);
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
   assert.equal(wolf.gainedAttack,0);
 
   run.stage=2;
   run.spells.push({kind:'summonOrc',id:'spell-'+run.nextId++});
   assert.ok(resolveSpin(run));
   assert.equal(tagCount(run.tagInventory),0);
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
   assert.deepEqual(unitStats(wolf),{attack:5,health:10});
 });
 
@@ -779,7 +786,7 @@ test('archer permanently gains one attack per adjacent human',()=>{
 test('bounty hunter reaches certainty with nine other humans including reserves',()=>{
   const humans=['swordsman',...Array(9).fill('guard')];
   const exact=sampleSpin(humans,[],()=>true);
-  assert.equal(exact.run.gold,encounters[0].gold);
+  assert.equal(exact.run.gold,encounters[0].gold+1);
   const effects=exact.roll.events.filter(event=>event.text.includes('金币 +1'));
   assert.equal(effects.length,1);
   assert.equal(effects[0].source,exact.roster[0].id);
@@ -788,7 +795,7 @@ test('bounty hunter reaches certainty with nine other humans including reserves'
 
   const offWheel=sampleSpin([...humans,...Array(8).fill('page')],[],(_, [swordsman],__, roll)=>
     roll.drawn.some(slot=>slot?.id===swordsman.id)&&roll.drawn.filter(slot=>slot&&hasRace(slot.kind,'human')).length<10);
-  assert.equal(offWheel.run.gold,encounters[0].gold);
+  assert.equal(offWheel.run.gold,encounters[0].gold+1);
   assert.equal(offWheel.roll.events.some(event=>event.text.includes('金币 +1')),true);
 });
 
@@ -824,7 +831,7 @@ test('wheel buffs add permanently across rolls and battles, while a single roll 
 test('the necromancer gains two gold for a sacrifice and the skeleton has no death effect',()=>{
   const {run,roster,roll}=sampleSpin(['king','page'],[],(near,[king,page])=>near(king,page));
   const [king,page]=roster;
-  assert.equal(run.gold,21);
+  assert.equal(run.gold,22);
   assert.deepEqual(run.roster,[king]);
   assert.deepEqual([king.gainedAttack,king.gainedHealth],[3,3]);
   assert.equal(king.necromancerSacrifices,1);
@@ -881,10 +888,10 @@ test('the evil eye counts distinct adjacent races, including each of a dual-race
   const allAdjacent=(near,[eye,...others])=>others.every(unit=>near(eye,unit));
   const mix=sampleSpin(['evilEye','guard','felSquire','slime'],[],allAdjacent);
   const [eye]=mix.roster;
-  assert.deepEqual([eye.gainedAttack,eye.gainedHealth,mix.run.gold],[10,10,22]);
+  assert.deepEqual([eye.gainedAttack,eye.gainedHealth,mix.run.gold],[10,10,23]);
   assert.equal(mix.roll.events.filter(event=>event.source===eye.id).length,1);
   const duplicate=sampleSpin(['evilEye','guard','soldier','orc','slime'],[],allAdjacent);
-  assert.deepEqual([duplicate.roster[0].gainedAttack,duplicate.roster[0].gainedHealth,duplicate.run.gold],[0,0,19]);
+  assert.deepEqual([duplicate.roster[0].gainedAttack,duplicate.roster[0].gainedHealth,duplicate.run.gold],[0,0,20]);
 });
 
 test('a flesh imp’s tag copy limit survives reloading until the next shop round',t=>{
@@ -985,7 +992,7 @@ test('a necromancer earns increasing stats and two gold per sacrifice, including
       neighborSlots(result.drawn.findIndex(slot=>slot?.id===source.id)).length===8,
   );
   assert.deepEqual([king.gainedAttack,king.gainedHealth],[52,52]);
-  assert.equal(run.gold,35);
+  assert.equal(run.gold,36);
   assert.equal(king.necromancerSacrifices,8);
   assert.equal(run.pendingRecruits.length,8);
   assert.equal(roll.settled.filter(Boolean).length,8);
@@ -1088,7 +1095,7 @@ test('armored skeleton destruction fills randomized empty slots and can chain mu
   const additional=4*chomped+chomped*(chomped-1)/2;
   assert.deepEqual(roll.settledStats[king.id],{attack:6+additional,health:15+additional});
   assert.equal(run.roster.filter(unit=>unit.kind==='page').length,3-chomped);
-  assert.equal(run.gold,21+2*chomped);
+  assert.equal(run.gold,22+2*chomped);
 });
 
 test('death recruits that cannot fit stay in the roster without displacing an existing tile',()=>{
@@ -1138,7 +1145,7 @@ test('warlock evolves all three adjacent orc tiers without awarding gold',()=>{
   for(const unit of [orc,armor,rider])assert.ok(hasRace(unit.kind,'orc')&&hasRace(unit.kind,'undead'));
   assert.deepEqual([orc.gainedAttack,orc.gainedHealth,orc.startingArmor,orc.tag],[1,4,2,'shield']);
   assert.deepEqual([unitStats(rider),rider.startingArmor],[{attack:14,health:32,tag:'clone'},3]);
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
   assert.equal(roll.events.length,1);
   assert.match(roll.events[0].text,/永久进化为邪能侍从/);
   assert.doesNotMatch(roll.events[0].text,/金币/);
@@ -1157,7 +1164,7 @@ test('the necromancer can chain into freshly transformed fel undead',()=>{
   assert.equal(orc.kind,'felSquire');
   assert.equal(armor.kind,'felGuard');
   assert.deepEqual(run.roster,[warlock,king,human]);
-  assert.equal(run.gold,23);
+  assert.equal(run.gold,24);
   assert.equal(tagCount(run.tagInventory),1);
   assert.deepEqual([king.gainedAttack,king.gainedHealth],[10,10]);
   assert.equal(human.gainedAttack,3);
@@ -1179,7 +1186,7 @@ test('a fel knight consumes adjacent undead and returns copies at round end even
   assert.deepEqual(unitStats(knight),{attack:23,health:55});
   assert.equal(knight.startingArmor,0);
   assert.equal(archer.gainedAttack,8);
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
   assert.ok(roll.settled.every(slot=>slot?.id!==king.id&&slot?.id!==archer.id));
   assert.equal(roll.events.length,1);
   assert.match(roll.events[0].text,/邪能骑士 · [^ ·]+ · 消灭.*永久 \+14\/\+93/);
@@ -1265,7 +1272,7 @@ test('a shared target is destroyed by the first necromancer in display order exa
   const first=roll.drawn.find(slot=>slot?.kind==='king');
   assert.equal(roster.find(unit=>unit.id===first.id).gainedAttack,3);
   assert.equal(roster.filter(unit=>unit.kind==='king'&&unit.gainedAttack===0).length,1);
-  assert.equal(run.gold,21);
+  assert.equal(run.gold,22);
   assert.equal(roll.events.length,1);
 });
 
@@ -1273,7 +1280,7 @@ test('adjacent necromancers grant no sacrifice growth or gold from one another',
   const {run,roll}=sampleSpin(['king','king'],[],(near,[left,right])=>near(left,right));
   assert.equal(run.roster.length,2);
   assert.ok(run.roster.every(unit=>!unit.necromancerSacrifices&&!unit.gainedAttack&&!unit.gainedHealth));
-  assert.equal(run.gold,19);
+  assert.equal(run.gold,20);
   assert.equal(roll.events.length,0);
 });
 

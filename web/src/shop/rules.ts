@@ -327,7 +327,7 @@ export function detachShopUnit(run:Run,id:string){
   return run.roster.splice(index,1)[0];
 }
 
-export const spinCost=(paidSpins:number)=>1+Math.floor(paidSpins/2);
+export const spinCost=(paidSpins:number)=>paidSpins;
 export const canSpin=(run:Run)=>run.phase==='shop'&&!run.shop.searches?.length&&run.gold>=spinCost(run.shop.paidSpins)&&
   (run.roster.length+run.spells.length>0||run.pendingRecruits.some(unit=>!unit.atRoundEnd));
 
