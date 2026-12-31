@@ -102,9 +102,10 @@ export function engraving(c){
   if(fill)c.fill(shape);else c.stroke(shape)
  }
  function disk(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
- function edge(col){
+ function edge(col,omit){
   c.strokeStyle=col;c.lineWidth=4;c.strokeRect(9,9,222,302)
   for(let j=0;j<4;j++){
+   if(j===omit)continue
    c.save();c.translate(j%2?240:0,j>1?320:0);c.scale(j%2?-1:1,j>1?-1:1)
    path('M6 6H38L27 16H16V27L6 38Z M28 18L36 26L28 34L20 26Z',col,2,true)
    c.restore()

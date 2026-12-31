@@ -208,12 +208,12 @@ body:has(#tab-hand[aria-selected=true]) #optics{touch-action:none;-webkit-touch-
 #pane-hand button{font-size:12px;padding:7px 3px}
 .hand-actions button,.hand-count button{flex:1}
 .hand-count{margin:7px 0 10px}
-.hand-tools,.badge-looks,.badge-strip{display:grid;gap:4px;grid-template-columns:1fr 1fr 1fr 1.65fr 1fr}
+.hand-tools,.badge-looks{display:grid;gap:4px;grid-template-columns:1fr 1fr 1fr 1.65fr 1fr}
 .hand-tools{padding-bottom:6px;border-bottom:1px solid var(--line)}
 .hand-tools button[aria-pressed=false]{background:none;border-color:transparent;color:var(--dim)}
-.badge-looks{grid-template-columns:repeat(4,1fr);margin-top:11px}
-.badge-strip{grid-template-columns:repeat(8,1fr);margin-top:6px}
-.badge-strip button{display:grid;place-items:center}
-.badge-strip .rb-cost{--unit:1.38px!important}
+.badge-looks{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px;gap:6px}
+#pane-hand .badge-looks button{padding:4px 4px 6px;background:#281d19;color:#dbc4a7}
+#pane-hand .badge-looks button[aria-pressed=true]{background:#53361f;border-color:var(--gold,#edbb62);color:#ffda8d}
+.badge-looks canvas{display:block;width:100%;height:auto;margin:0 auto 4px}
 @media(max-width:1020px){.tabs{gap:1px}.tabs button{padding-inline:0}}
-@media(max-width:380px){.tabs button{font-size:11px}.badge-strip .rb-cost{--unit:1px!important}}
+@media(max-width:380px){.tabs button{font-size:11px}}

@@ -70,7 +70,7 @@ function face(p,card,art,grain,icon,scale=1,study){
   img.title=card.name+' · '+card.description
   return img
  }
- edge(ink)
+ edge(ink,study?.ornament(card,p))
  box(10,top-3,220,3,ink);box(10,bottom,220,3,ink)
  const cost=study?null:card.count?'×'+card.count:card.price
  if(study)study.heading(c,card,p)
@@ -115,7 +115,7 @@ function face(p,card,art,grain,icon,scale=1,study){
   c.strokeStyle='#92edff';c.lineWidth=9;c.strokeRect(5,5,230,310)
   box(169,top+4,53,28,'#18455c');text('冻结',195,top+18,19,'#ddfffd',46)
  }
- study?.finish(c,card,icon,art,p)
+ study?.finish(c,card,p)
  img.title=card.name+' · '+card.description
  return img
 }

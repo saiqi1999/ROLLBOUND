@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {defaults,parse} from '../atelier/options.js'
 import {fanLayout,samples} from '../atelier/mix/fan.js'
+import {handPrint} from '../atelier/mix/hand-print.js'
+import {imprint} from '../atelier/mix/marks.js'
 import {fanPose} from '../atelier/table/fan.js'
 import {camera} from '../atelier/table/plan.js'
 import plan from '../src/tabletop/plan.json' with {type:'json'}
@@ -71,4 +73,53 @@ test('hand spreads towards both edges with stable projected card size and no hor
   const original=fanLayout(p,cam,aspect,10,hand,{...fan,flow:2})
   assert.deepEqual(original.pose(...args),fanPose(...args))
  }
+})
+
+test('card names keep their own fixed centre for prices, held tags and crowded hands',()=>{
+ const {hand,fan}=defaults()
+ for(const visible of [1,.62,.61,.49,.21])for(let mark=0;mark<=5;mark++){
+  for(const anchor of [0,1,2,7])for(const card of [{price:1},{price:99},{count:3}]){
+   const print=handPrint({...hand,anchor,priceSize:165,priceFont:145},{...fan,mark},{visible})
+   const calls=[]
+   print.heading({fillText:(...args)=>calls.push(args)},{...card,name:'麦达斯炸弹'},plan.table)
+   assert.deepEqual(calls,[['麦达斯炸弹',120,30,114]])
+  }
+ }
+})
+
+test('price bounds stay clear of both name layouts including rotated and displaced prints',()=>{
+ const p=plan.table
+ const {hand,fan}=defaults()
+ for(let anchor=0;anchor<8;anchor++)for(const priceX of [-45,-4,0,45]){
+  for(const priceY of [-45,-4,0,28,45])for(const priceAngle of [-45,0,25]){
+   for(const style of [0,1])for(const inset of [3,22])for(const visible of [.18,1]){
+    const h={...hand,priceSize:165,names:true,composition:1,anchor,priceX,priceY,priceAngle}
+    const {x,y,r}=imprint(h,{...fan,style,inset},visible,{price:12},p)
+    assert.ok(x-r>=inset-1e-6&&x+r<=240-inset+1e-6&&y-r>=inset-1e-6&&y+r<=320-inset+1e-6)
+    if(style){
+     const mid=255-p.descH
+     assert.ok(Math.abs(x-120)>=78+r-1e-6||y+r<=mid-41+1e-6||y-r>=mid+19-1e-6)
+    }else assert.ok(y-r>=51-1e-6||x+r<=61+1e-6||x-r>=179-1e-6)
+   }
+  }
+ }
+})
+
+test('3D drafts retire automatic portraits even with the previous manual corner switch',()=>{
+ const a=defaults()
+ delete a.fan.mark
+ a.fan.identify=true
+ a.hand.corner=true
+ const {hand,fan}=parse(JSON.stringify(a))
+ assert.equal(fan.mark,0)
+ assert.equal(Object.hasOwn(fan,'identify'),false)
+ // No thumbnail draw during the final pass, even for the narrowest exposure.
+ const print=handPrint(hand,{...fan,mark:5},{visible:.2})
+ print.finish({drawImage(){assert.fail('unexpected duplicate illustration')}},{price:4},plan.table)
+ assert.equal(imprint(hand,{...fan,mark:5},.2,{count:3},plan.table).value,'3')
+ for(let mark=0;mark<=5;mark++){
+  a.fan.mark=mark
+  assert.equal(parse(JSON.stringify(a)).fan.mark,mark)
+ }
+ for(const bad of [{mark:6},{wear:101},{mark:1.5}])assert.throws(()=>parse(JSON.stringify({...a,fan:{...fan,...bad}})))
 })

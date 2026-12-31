@@ -24,10 +24,11 @@ export const fields={
   ['flow','展开方式',['随张数增加','固定上限','线上间距'],0],
   ['start','起扩张数',4,1,8],['full','铺满张数',10,9,20],
   ['narrow','少牌占宽 %',58,32,85],['wide','最大占宽 %',95,50,100],
-  ['lower','多牌下沉 %',4,0,12],['identify','密集时补角标',true],
+  ['lower','多牌下沉 %',4,0,12],['mark','价签印法',['墨旗','素印','日轮','封蜡','古币','隐藏'],0],
+  ['wear','磨损',40,0,100],
   ['owned','持有标签在左',false],['fit','价签适应露边',true],
-  ['outline','数字描边',2,0,5],['glint','价签提亮 %',125,50,205],
-  ['inset','离边距离',5,0,22],['style','卡面模板',['桌面纸牌','自选排版'],0]],
+  ['outline','数字描边',1,0,5],['glint','价签提亮 %',100,50,205],
+  ['inset','离边距离',3,0,22],['style','卡面模板',['桌面纸牌','自选排版'],0]],
  hand:['卡面构图',['composition','信息布局',['原版牌头','中腰名牌 · 底角攻血','顶端名字 · 底角攻血'],0],['land','插画背景',['洞穴','分种族风景','分色斜纹'],0],['sky','背景明度 %',91,10,145],
  '价格 · 选款与排版',['price','价格样式',priceNames,5],['anchor','锚点',['牌头预留位','左上','右上','左中','右中','左下','右下','顶部居中'],0],['priceX','横移 %',0,-45,45],['priceY','纵移 %',0,-45,45],['priceSize','整体大小 %',100,55,165],['priceFont','数字大小 %',100,65,145],['priceAngle','旋转 °',0,-45,45],['coinMode','金币图标',['款式默认','显示','隐藏'],0],['priceCoin','图标大小 %',100,50,160],['priceDepth','厚度 px',2,0,6],['shine','高光 %',55,0,100],['priceGlow','外发光 px',0,0,15],['priceTint','自定配色',false],['priceBase','底色','#302530'],['priceTrim','镶边','#ae784c'],['priceInk','数字颜色','#fff2b3'],['priceDemo','预览价格',['实际价格','1 金','3 金','9 金','12 金','99 金'],0],
  '扇形与卡框',['count','手牌张数',6,1,20],['deck','预览组合',['混合手牌','全棋子','法术与标签']],['hero','首张棋子',unitKinds.map(k=>units[k].name),unitKinds.indexOf('wizard')],['width','固定牌宽 %',100,65,125],['spread','重叠宽度 %',8,0,78],['angle','两侧倾角 °',8,0,25],['rise','弧高 %',2,0,12],['frame','外框',['原版','黄铜铆边','木纹羊皮','银蓝切角','按等级镶边','深色简框']],['border','卡框粗细',3,1,10],['scale','主图大小 %',100,55,150],['corner','左侧识别角标',false],['names','显示个人名',true],['info','详情按钮',true],
@@ -78,6 +79,7 @@ export function parse(raw){
   b.fan=read('fan',a.fan)
   if(b.fan.wide<b.fan.narrow||Object.keys(b.fan).some(k=>typeof b.fan[k]==='number'&&!Number.isInteger(b.fan[k])))throw Error('请检查手牌展开参数')
  }
+ if(a.fan?.mark===undefined&&b.hand.price===4)b.fan.mark=5
  if(!Number.isInteger(b.hand.count)||!Number.isInteger(b.hand.frozen))throw Error('请检查手牌张数')
  if(a.entry!==undefined)b.entry=read('entry',a.entry)
  if(a.wheel.native===undefined)b.wheel.native=false

@@ -4,7 +4,7 @@ import {battleView} from '../../src/tabletop/staging.js'
 import published from '../../src/tabletop/mix.json'
 import {battlePass} from './battle-pass.js'
 import {samples,fanLayout} from './fan.js'
-import {handPrint,coinReady} from './hand-print.js'
+import {handPrint} from './hand-print.js'
 import {updateFan} from '../table/fan.js'
 import {ease,mix,camera} from '../table/plan.js'
 import {graphics,lightingPass} from './portable.js'
@@ -58,7 +58,6 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
  const s={kit,studio,live,orbit:[base.orbitYaw,base.orbitPitch,base.orbitZoom],chosen:-1,raised:[],target:-1,slides:new Map(),
   money:12,locked:false,fold:0,spinAt:-1,bump:0,spin:0}
  let plain,gifted,lens,run,sampleKey
- coinReady.then(invalidate)
  function refreshHand(){
   const {hand:h,fan}=scheme.design
   const key=[h.count,h.frozen,h.hero,h.deck,fan.owned].join()
