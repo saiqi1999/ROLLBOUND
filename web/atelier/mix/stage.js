@@ -3,7 +3,10 @@ import {crowd} from './staging.js'
 import {battleView} from '../../src/tabletop/staging.js'
 import published from '../../src/tabletop/mix.json'
 import {battlePass} from './battle-pass.js'
-import {ease,mix} from '../table/plan.js'
+import {samples,fanLayout} from './fan.js'
+import {handPrint,coinReady} from './hand-print.js'
+import {updateFan} from '../table/fan.js'
+import {ease,mix,camera} from '../table/plan.js'
 import {graphics,lightingPass} from './portable.js'
 import preset from '../../src/tabletop/plan.json'
 import {normalPass} from './relight.js'
@@ -11,10 +14,10 @@ import {fitCamera,tableScene} from '../../src/tabletop/game.js'
 import {combat,openingLength} from '../../src/tabletop/combat.js'
 import {rewards,giftDuration} from '../table/rewards.js'
 import {tablePoint} from '../table/board.js'
-import {cardsFor,pointer} from '../../src/tabletop/model.js'
+import {pointer} from '../../src/tabletop/model.js'
 import {timeline} from '../table/arrival.js'
 import {newRun} from '../../src/engine.ts'
-import {unitOffer,spellOffer} from '../../src/data.ts'
+import {unitOffer} from '../../src/data.ts'
 import {buy} from '../../src/shop/rules.ts'
 import {allies,match} from './match.js'
 
@@ -54,7 +57,30 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
  const live={alias:base.alias,labels:['转动 0','刷新 1','冻结','开战','12 金'],revision:1,disabled:[],exits:new Map(),lit:new Set()}
  const s={kit,studio,live,orbit:[base.orbitYaw,base.orbitPitch,base.orbitZoom],chosen:-1,raised:[],target:-1,slides:new Map(),
   money:12,locked:false,fold:0,spinAt:-1,bump:0,spin:0}
- let plain,gifted,lens
+ let plain,gifted,lens,run,sampleKey
+ coinReady.then(invalidate)
+ function refreshHand(){
+  const {hand:h,fan}=scheme.design
+  const key=[h.count,h.frozen,h.hero,h.deck,fan.owned].join()
+  if(key===sampleKey)return
+  sampleKey=key
+  plain=samples(run,art.icons,h,fan)
+  gifted=samples(run,art.icons,h,fan,true)
+  inspect()
+ }
+ function inspect(id,x){
+  s.inspect=id;s.inspectX=x;s.hover=id
+  invalidate()
+ }
+ function pick(x,y){
+  const rect=canvas.getBoundingClientRect()
+  const id=view.pick(...pointer(rect,x,y))
+  return id?.startsWith('h')?id:undefined
+ }
+ function fanStep(dt,fold){
+  s.collapsed=fold
+  return updateFan(s,base,dt)
+ }
  live.project=(_,cam)=>{lens=cam}
  function point(x,y){return lens&&tablePoint(lens,pointer(canvas.getBoundingClientRect(),x,y),.32)}
  let clip,viewer,last=-1,index=0
@@ -64,13 +90,11 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   rosterSize=count;boost=hp;refreshClip()
   live.party=clip.first.units.filter(u=>u.side===1).map(u=>u.kind)
-  const run=newRun(43)
+  run=newRun(43)
   run.gold=999
   run.shop.offers=allies.slice(0,count).map(unitOffer)
   run.shop.offers.forEach((_,i)=>buy(run,i,[5,10,1,7,9,4,3,8,13,0,11,12,2,6,14,15][i]))
-  run.shop.offers=[unitOffer('archer'),spellOffer('search'),spellOffer('fireball'),spellOffer('summonSkeletons')]
-  plain=cardsFor(run,art.icons)
-  gifted=cardsFor({...run,tagInventory:{midas:2,midasBomb:1}},art.icons)
+  sampleKey=null;refreshHand()
   Object.assign(s,plain)
   live.revision++
   last=-1
@@ -84,6 +108,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   index=0;last=0
  }
  function render(at,look,audible,demo,coins){
+  refreshHand()
   const gift=demo?.kind==='gift',hand=gift?gifted:plain
   if(hand.handCards!==s.handCards){Object.assign(s,hand);live.revision++}
   s.money=at?0:coins
@@ -113,6 +138,11 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   const battle=at?{...base,...look}:base
   const pose=battleView(battle,cfg,shownCount,at,rise)
   const p=fitCamera(pose,live.alias,width,height)
+  if(!online&&at<p.burnTime){
+   const {hand:h,fan}=scheme.design
+   const layout=fanLayout(p,camera(p,0,s.orbit),width/height,s.handCards.length,h,fan)
+   p.handStudy=handPrint(h,fan,layout)
+  }
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
   view.render(p,s,time,Math.round(width*dpi),Math.round(height*dpi))
   return {end:opening+clip.elapsed,count:clip.changes.findLast(c=>c.at<=Math.max(0,at-opening)).n,angle:pose.angle,dolly:pose.dolly,
@@ -128,5 +158,5 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   return shots.fight
  }
- return {prepare,render,configure,point,contact}
+ return {prepare,render,configure,point,contact,inspect,pick,fanStep}
 }

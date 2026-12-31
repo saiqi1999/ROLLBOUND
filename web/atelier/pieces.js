@@ -3,20 +3,12 @@ import {price} from './price.js'
 import {play,stop} from './motion.js'
 export {play,stop} from './motion.js'
 import {tagArt,art,tagBadge} from '../src/view/common.ts'
-import {magicTags,tagIds} from '../src/magic-tags.ts'
-import {units,unitGrade,unitKinds,unitOffer,spellOffer,tagOffer} from '../src/data.ts'
+import {magicTags} from '../src/magic-tags.ts'
+import {units,unitGrade} from '../src/data.ts'
 import {rune} from './runes.js'
-import {variants,team} from './options.js'
+import {variants} from './options.js'
 const q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
-export function offers(h){
- const first=unitKinds[h.hero]
- return Array.from({length:h.count},(_,i)=>{
-  if(h.deck===2||!h.deck&&i%5>=3)return i%2?spellOffer(['fireball','search','recruit'][i%3]):tagOffer(tagIds[(i+tagIds.indexOf('sacrifice')-4+tagIds.length)%tagIds.length])
-  const offer=unitOffer(i?team[(i-1)%team.length]:first)
-  offer.identity={personalName:['阿尔文','艾薇','奥格','维拉'][i%4]}
-  return offer
- })
-}
+export {offers} from './hand.js'
 export function emblem(el,t,id){
  if(!el)return
  if(t.motif){

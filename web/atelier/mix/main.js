@@ -10,13 +10,14 @@ import {writeParts} from '../draft.js'
 import {desk,align,importScheme,loadScheme} from '../scheme.js'
 import {groups} from '../table/arrival.js'
 import {sections} from '../table/kits.js'
+import {handPanel,handInteraction} from './hand-panel.js'
 import {waveform} from './wave.js'
 
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)]
 nav('mix')
 const scheme=loadScheme()
 retime(scheme.desk.table)
-const start=currentPanel(),startShop=['table','props','wallet','cards'].includes(start)
+const start=currentPanel(),startShop=['table','hand','props','wallet','cards'].includes(start)
 for(let n=1;n<=16;n++)$('count').add(new Option(n+' 对 '+n,n,n===7,n===7))
 if(start==='lighting')$('count').value='3'
 if(stageGroups[start])$('count').value='16'
@@ -36,7 +37,7 @@ const wave=waveform(sound,()=>cfg.audio,save,message,wasOn=>{
 })
 function save(){
  align(scheme)
- try{writeParts({desk:scheme.desk,mix:cfg});$('saved').textContent='已保存至本机'}catch{$('saved').textContent='本机未保存，请复制方案'}
+ try{writeParts({desk:scheme.desk,mix:cfg,...(pane==='hand'?{design:scheme.design}:{})});$('saved').textContent='已保存至本机'}catch{$('saved').textContent='本机未保存，请复制方案'}
 }
 const attr=(node,on)=>node.setAttribute('aria-pressed',String(on))
 const opts=(items,chosen)=>Object.entries(items).map(([id,name])=>'<option value="'+id+'" '+(id===chosen?'selected':'')+'>'+name+'</option>').join('')
@@ -82,6 +83,13 @@ function controls(container,rows,obj,change){
   if(Array.isArray(min)){
    line.innerHTML='<span>'+label+'</span><select aria-label="'+label+'">'+opts(min,String(obj[id]))+'</select>'
    line.querySelector('select').onchange=e=>{obj[id]=Number(e.target.value);change(id);save()}
+   container.append(line);continue
+  }
+  if(typeof value==='boolean'){
+   line.innerHTML='<span>'+label+'</span><input type="checkbox" aria-label="'+label+'">'
+   const input=line.querySelector('input')
+   input.checked=obj[id]
+   input.onchange=()=>{obj[id]=input.checked;change(id);save()}
    container.append(line);continue
   }
   const color=typeof value==='string'
@@ -183,7 +191,7 @@ function buildEffects(){
  controls(group($('fxParams'),'出手变化与混音'),soundFields.slice(2),cfg.audio)
 }
 const tableGroups={
- '卡面与手牌':['paper','ink','fiber','saturation','fill','icon','size','spread','fan','front'],
+ '卡面与手牌':['paper','ink','fiber','saturation','fill','icon','size'],
  '桌面材质':['wood','stain','grain','freq','relief','rough','gold','metal'],
  '烛火与打光':['key','power','kx','ky','kz','sky','ambient','fire','flame','candleX','candleH','shadow'],
  '镜头与氛围':['top','distance','center','fov','vignette','exposure','motes']
@@ -229,9 +237,10 @@ function locate(x,y){
 }
 $('unzoom').onclick=()=>focus(0)
 function focus(id){
+ $('handZoom').textContent=id===3?'全景':'近看'
  $('unzoom').hidden=!id
  optics.classList.toggle('close',id!==0)
- locate([.5,.19,.81][id],.59)
+ locate([.5,.19,.81,.5][id],.59)
  for(const b of all('[data-focus]'))attr(b,Number(b.dataset.focus)===id)
 }
 for(const b of all('[data-focus]'))b.onclick=()=>{
@@ -300,10 +309,24 @@ $('sweep').onclick=()=>{
  }
  sweepLight(!sweep)
 }
+const hand=handPanel({scheme,group,controls,tableFields,desk,save,change(){
+ chooseOnline(false)
+ if(at||playing||demo)seek(0)
+ dirty=true
+},fold(){dirty=true},zoom(on){
+ if(at||demo)seek(0)
+ focus(on?3:0)
+ if(on)locate(.5,.89)
+}})
+const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!demo&&!playing&&!hand.folded&&!optics.classList.contains('close'),()=>scheme.desk.table)
 function rebuild(){
- $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();buildLighting();buildStaging();sound.levels();chooseOnline(false)
+ $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();hand.build();buildLighting();buildStaging();sound.levels();chooseOnline(false)
 }
 const select=tabs(document.querySelector('.tabs'),next=>{
+ if(pane==='hand'&&next!=='hand'){
+  gestures.clear();hand.unfold()
+  if(optics.classList.contains('close'))focus(0)
+ }
  if(pane==='wave')wave.stop()
  if(pane==='lighting')sweepLight(false)
  $('lensReadout').hidden=!stageGroups[next]
@@ -323,6 +346,7 @@ $('reset').onclick=()=>{
   for(const group of extraGroups[pane])for(const [key] of groups[group])scheme.desk.table[key]=original[key]
   if(demo)updateEffect()
  }
+ if(pane==='hand')hand.reset()
  if(stageGroups[pane])cfg.staging[pane]=stageDefaults(pane)
  if(pane==='units')cfg.figures=initial().figures
  if(pane==='lighting'){cfg.lighting=initial().lighting;sweepLight(false);focus(0)}
@@ -385,7 +409,8 @@ function position(){
 }
 function seek(t,play=false){
  if(demo){demo=null;updateEffect()}
- if(t<rise)focus(0)
+ gestures.clear();hand.unfold()
+ if(t<rise||pane==='hand')focus(0)
  at=Math.max(0,Math.min(t,end));dirty=true;track=null
  pause(play);position();syncSong()
 }
@@ -462,6 +487,7 @@ function frame(ms){
   if(demo.progress>=1)demo.running=false
   updateEffect()
  }
+ if(view.fanStep(dt,hand.folded))dirty=true
  if(sweep){phase+=dt*1.35;dirty=true}
  if(playing||dirty){
   dirty=false

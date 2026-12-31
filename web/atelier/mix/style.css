@@ -196,3 +196,24 @@ textarea{background:#140f12;border:1px solid var(--trim);padding:12px;width:100%
  #monitor:not(.big) #scene{max-height:max(145px,calc(100dvh - 178px))}
  #lensReadout{padding:4px 8px}
 }
+.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabs button{font-size:12px}
+#scene #inspect canvas{position:static;width:100%;height:auto}
+body:has(#tab-hand[aria-selected=true]) #optics{touch-action:none;-webkit-touch-callout:none;user-select:none}
+#pane-hand .control{grid-template-columns:95px minmax(0,1fr) 60px}
+#pane-hand .control:has(select),#pane-hand .control:has([type=checkbox]){grid-template-columns:105px minmax(0,1fr)}
+#pane-hand .control:has([type=checkbox]) input{justify-self:end}
+#pane-hand .control:has([type=color]){grid-template-columns:85px minmax(0,1fr) 70px}
+#pane-hand .control output{font-size:12px}
+#pane-hand button{font-size:12px;padding:7px 3px}
+.hand-actions button,.hand-count button{flex:1}
+.hand-count{margin:7px 0 10px}
+.hand-tools,.badge-looks,.badge-strip{display:grid;gap:4px;grid-template-columns:1fr 1fr 1fr 1.65fr 1fr}
+.hand-tools{padding-bottom:6px;border-bottom:1px solid var(--line)}
+.hand-tools button[aria-pressed=false]{background:none;border-color:transparent;color:var(--dim)}
+.badge-looks{grid-template-columns:repeat(4,1fr);margin-top:11px}
+.badge-strip{grid-template-columns:repeat(8,1fr);margin-top:6px}
+.badge-strip button{display:grid;place-items:center}
+.badge-strip .rb-cost{--unit:1.38px!important}
+@media(max-width:1020px){.tabs{gap:1px}.tabs button{padding-inline:0}}
+@media(max-width:380px){.tabs button{font-size:11px}.badge-strip .rb-cost{--unit:1px!important}}

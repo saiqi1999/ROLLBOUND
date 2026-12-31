@@ -9,7 +9,7 @@ const digits=[
  [14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14]
 ]
 const dark='#211e28'
-function panel(ctx,i,w,h,base,trim,ink,depth,shine){
+export function panel(ctx,i,w,h,base,trim,ink,depth,shine){
  const rect=(x,y,a,b,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,a,b)}
  const cuts=[2,0,3,1,2,1,1,3]
  const inset=(x,y)=>{

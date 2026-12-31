@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {defaults,parse} from '../atelier/options.js'
+import {fanLayout,samples} from '../atelier/mix/fan.js'
+import {fanPose} from '../atelier/table/fan.js'
+import {camera} from '../atelier/table/plan.js'
+import plan from '../src/tabletop/plan.json' with {type:'json'}
+import {corners,project} from '../src/tabletop/model.js'
+import {newRun} from '../src/engine.ts'
+
+test('hand editor accepts legacy drafts and validates new controls',()=>{
+ const draft=defaults(),roundtrip=obj=>parse(JSON.stringify(obj))
+ const {fan,...old}=draft
+ assert.deepEqual(roundtrip(old).fan,fan)
+ Object.assign(draft.hand,{priceDemo:5,count:20,frozen:20,priceFont:142})
+ Object.assign(fan,{wide:98,owned:true,glint:163,style:1})
+ assert.deepEqual(roundtrip(draft).fan,fan)
+ assert.deepEqual(roundtrip(draft).hand,draft.hand)
+ for(const bad of [{wide:101},{wide:56,narrow:65},{full:7},{start:1.5},{owned:1},{style:2}]){
+  assert.throws(()=>roundtrip({...draft,fan:{...fan,...bad}}))
+ }
+ for(const count of [0,1.5,21])assert.throws(()=>roundtrip({...draft,hand:{...draft.hand,count}}))
+})
+
+test('preview uses independent tag counts, store prices and unique atlas tiles, even during gifts',()=>{
+ const run=newRun(43),before=structuredClone(run)
+ const {hand,fan}=defaults()
+ for(const deck of [0,1,2])for(const owned of [false,true])for(let count=1;count<=20;count++){
+  for(const gift of [false,true]){
+   const {handCards:cards}=samples(run,{},{...hand,deck,count,frozen:2},{...fan,owned},gift)
+   assert.ok(cards.length<=20)
+   assert.equal(new Set(cards.map(c=>c.tile)).size,cards.length)
+   if(!gift)assert.equal(cards.length,count)
+   const shop=cards.filter(c=>!c.count)
+   assert.equal(shop.length,Math.min(owned?4:20,count,20-(cards.length-shop.length)))
+   assert.ok(cards.slice(0,cards.length-shop.length).every(c=>c.count>0&&c.price===undefined))
+   assert.ok(shop.every((c,i)=>Number.isFinite(c.price)&&c.frozen===(i<2)))
+  }
+ }
+ assert.deepEqual(run,before)
+})
+
+test('hand spreads towards both edges with stable projected card size and no horizontal clipping',()=>{
+ const {hand,fan}=defaults()
+ for(const aspect of [390/844,1.5,1.92,844/390]){
+  const p={...plan.table,fov:360/Math.PI*Math.atan(Math.tan(40*Math.PI/360)*Math.max(1,1.92/aspect))}
+  const cam=camera(p,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+  const rect={left:0,top:0,width:aspect*1000,height:1000}
+  let size,span=0
+  for(let n=1;n<=20;n++){
+   const {pose,visible}=fanLayout(p,cam,aspect,n,hand,fan)
+   assert.ok(visible>0&&visible<=1)
+   const centers=[]
+   for(let i=0;i<n;i++){
+    const tile=pose(p,cam,aspect,n,i,0,0,0)
+    const [x]=project(cam,rect,tile.center)
+    centers.push(x)
+    const points=corners(cam,rect,[i,tile.center,p.width*tile.size,p.length*tile.size,tile.axis])
+    assert.ok(points.every(([x])=>x>=0&&x<=rect.width))
+    const width=Math.hypot(...points[0].map((v,j)=>v-points[1][j]))
+    size??=width
+    assert.ok(Math.abs(width-size)<size*.05)
+   }
+   assert.ok(Math.abs(centers[0]+centers.at(-1)-rect.width)<1e-6)
+   const next=centers.at(-1)-centers[0]
+   assert.ok(next>=span-1e-6)
+   if(n===9)assert.ok(next>span)
+   span=next
+  }
+  const args=[p,cam,aspect,10,2,.45,0,0]
+  const original=fanLayout(p,cam,aspect,10,hand,{...fan,flow:2})
+  assert.deepEqual(original.pose(...args),fanPose(...args))
+ }
+})

@@ -20,11 +20,19 @@ export const fields={
  '结构与材质',['edge','外框',['原版','黄铜铆钉','切角石框','双线木框','发光符文','无框'],1],['metal','外缘颜色','#d3a454'],['rim','外框粗细',5,1,16],['inside','格子内部',['原版','棋盘交错','凹槽','四角刻线','磨砂','通透'],2],['floor','格底颜色','#704637'],['alpha','格底浓度',15,0,95],['grid','分隔线',1,0,6],['gap','格子间隙',2,0,9],['radius','圆角',2,0,22],
  '棋子与数字',['size','棋子大小 %',100,55,145],['strip','攻血底板',['原版','深色一体','羊皮纸','双色分离'],1],['numbers','字号 %',100,70,145],['showStats','显示攻血',true],['badges','显示状态',true],['density','上阵数量',16,1,16],
  '转动节奏',['roll','首列转动 ms',600,100,1800,10],['stagger','逐列延迟 ms',110,0,450,5]],
+ fan:[
+  ['flow','展开方式',['随张数增加','固定上限','线上间距'],0],
+  ['start','起扩张数',4,1,8],['full','铺满张数',10,9,20],
+  ['narrow','少牌占宽 %',58,32,85],['wide','最大占宽 %',95,50,100],
+  ['lower','多牌下沉 %',4,0,12],['identify','密集时补角标',true],
+  ['owned','持有标签在左',false],['fit','价签适应露边',true],
+  ['outline','数字描边',2,0,5],['glint','价签提亮 %',125,50,205],
+  ['inset','离边距离',5,0,22],['style','卡面模板',['桌面纸牌','自选排版'],0]],
  hand:['卡面构图',['composition','信息布局',['原版牌头','中腰名牌 · 底角攻血','顶端名字 · 底角攻血'],0],['land','插画背景',['洞穴','分种族风景','分色斜纹'],0],['sky','背景明度 %',91,10,145],
  '价格 · 选款与排版',['price','价格样式',priceNames,5],['anchor','锚点',['牌头预留位','左上','右上','左中','右中','左下','右下','顶部居中'],0],['priceX','横移 %',0,-45,45],['priceY','纵移 %',0,-45,45],['priceSize','整体大小 %',100,55,165],['priceFont','数字大小 %',100,65,145],['priceAngle','旋转 °',0,-45,45],['coinMode','金币图标',['款式默认','显示','隐藏'],0],['priceCoin','图标大小 %',100,50,160],['priceDepth','厚度 px',2,0,6],['shine','高光 %',55,0,100],['priceGlow','外发光 px',0,0,15],['priceTint','自定配色',false],['priceBase','底色','#302530'],['priceTrim','镶边','#ae784c'],['priceInk','数字颜色','#fff2b3'],['priceDemo','预览价格',['实际价格','1 金','3 金','9 金','12 金','99 金'],0],
- '扇形与卡框',['count','手牌张数',6,1,14],['deck','预览组合',['混合手牌','全棋子','法术与标签']],['hero','首张棋子',unitKinds.map(k=>units[k].name),unitKinds.indexOf('wizard')],['width','固定牌宽 %',100,65,125],['spread','重叠宽度 %',8,0,78],['angle','两侧倾角 °',8,0,25],['rise','弧高 %',2,0,12],['frame','外框',['原版','黄铜铆边','木纹羊皮','银蓝切角','按等级镶边','深色简框']],['border','卡框粗细',3,1,10],['scale','主图大小 %',100,55,150],['corner','左侧识别角标',false],['names','显示个人名',true],['info','详情按钮',true],
+ '扇形与卡框',['count','手牌张数',6,1,20],['deck','预览组合',['混合手牌','全棋子','法术与标签']],['hero','首张棋子',unitKinds.map(k=>units[k].name),unitKinds.indexOf('wizard')],['width','固定牌宽 %',100,65,125],['spread','重叠宽度 %',8,0,78],['angle','两侧倾角 °',8,0,25],['rise','弧高 %',2,0,12],['frame','外框',['原版','黄铜铆边','木纹羊皮','银蓝切角','按等级镶边','深色简框']],['border','卡框粗细',3,1,10],['scale','主图大小 %',100,55,150],['corner','左侧识别角标',false],['names','显示个人名',true],['info','详情按钮',true],
  '数据标记',['stats','攻血形式',['原位','红蓝徽章','图下横条','左右角标','隐藏'],1],['rank','等级',['隐藏','星级','罗马数字','数字等级','宝石圆点'],1],['tagSize','标记字号',12,9,18],['attack','攻击颜色','#214c65'],['hp','生命颜色','#8b2939'],
- '文字与状态',['words','关键词',['原版','按语义着色','金色强调','深色底签','纯文本'],1],['trigger','触发词','#6c3383'],['gain','数值','#14634d'],['action','动作词','#92371c'],['font','描述字号',12,9,19],['ice','冻结样式',['原版','结霜','锁链','蓝冰边缘','角标','关闭'],1],['frozen','冻结张数',1,0,14]],
+ '文字与状态',['words','关键词',['原版','按语义着色','金色强调','深色底签','纯文本'],1],['trigger','触发词','#6c3383'],['gain','数值','#14634d'],['action','动作词','#92371c'],['font','描述字号',12,9,19],['ice','冻结样式',['原版','结霜','锁链','蓝冰边缘','角标','关闭'],1],['frozen','冻结张数',1,0,20]],
  tag:[['motif','图案',['原图','符文线稿','双色印记']],['variant','标签造型',variants],['color','饰边色','#ffce79'],['hue','图案色相 °',0,-180,180],['size','棋盘尺寸',22,12,48],['place','佩戴位置',['右上','左上','右下','左下']],['redraw','标记重画',false],['note','重画方向','']],
  ui:['所有界面共用',['skin','画风',skins,1],['keep','保留商店图标',true],['type','字体',['原版','像素','黑体','宋体','等宽'],1],['font','字号 %',100,75,150],['weight','字重',600,400,900,100],['space','字距 px',0,0,4],['radius','圆角',4,0,26],['line','边框粗细',3,0,9],['shadow','阴影',6,0,20],['dim','弹窗遮罩 %',50,0,95],['custom','自定义配色',false],['paper','窗口底色','#302331'],['ink','文字颜色','#fff0cf'],['trim','边缘高光','#d4a356'],['primary','主按钮','#785125']],
  region:[['visible','显示此元素',true],['x','横移 %',0,-95,95,0.5],['y','纵移 %',0,-95,95,0.5],['scale','缩放 %',100,40,200],['style','局部画风',['跟随全局',...skins.slice(1)]],['font','字号 %',100,60,190],['align','文字对齐',['原版','左对齐','居中','右对齐']],['custom','单独文字色',false],['ink','文字色','#ffdc94']],
@@ -38,7 +46,7 @@ export function defaults(){
  const tags=allTags()
  tags.corner.note='标签外框和其他像素标签统一，比如吸血护盾的外框，他们自带的有一个'
  return {
-  version:'RB2',entry:defs('entry'),
+  version:'RB2',entry:defs('entry'),fan:defs('fan'),
   wheel:{...defs('wheel'),...liveWheel,strength:17,beam:0,target:'#a9ff84',scatter:0,travel:0,pause:0,sparks:0,
    edge:0,metal:'#b0925f',rim:6,inside:0,alpha:33,grid:2,gap:5,radius:7,size:132,strip:0,numbers:145},
   hand:{...defs('hand'),...livePrice,...liveFace,count:7,deck:0,hero:32},tags,
@@ -66,6 +74,11 @@ export function parse(raw){
   return out
  }
  for(const k of ['wheel','hand','ui'])b[k]=read(k,a[k])
+ if(a.fan!==undefined){
+  b.fan=read('fan',a.fan)
+  if(b.fan.wide<b.fan.narrow||Object.keys(b.fan).some(k=>typeof b.fan[k]==='number'&&!Number.isInteger(b.fan[k])))throw Error('请检查手牌展开参数')
+ }
+ if(!Number.isInteger(b.hand.count)||!Number.isInteger(b.hand.frozen))throw Error('请检查手牌张数')
  if(a.entry!==undefined)b.entry=read('entry',a.entry)
  if(a.wheel.native===undefined)b.wheel.native=false
  for(const t of tagIds)b.tags[t]=read('tag',a.tags[t])

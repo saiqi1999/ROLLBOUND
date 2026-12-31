@@ -202,7 +202,7 @@ export function stage(atlas,art,heroes,price,viewport){
   poses.length=0
   if(!s.watch&&!s.closeUp&&t<p.burnTime)s.handCards.forEach((k,i)=>{
    const id='h'+i,pose=s.drag&&s.chosen===i?held(p,cam,s.drag):
-    fanPose(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,0,s.chosen===i)
+    (p.handStudy?.pose??fanPose)(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,0,s.chosen===i)
    poses[i]=pose
    const fade=s.studio?.hand(ctx,p,s,pose,i)??(fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime))
    const entry=images.get(id)

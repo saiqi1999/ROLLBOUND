@@ -52,7 +52,7 @@ function paperTexture(){
  }
  return img
 }
-function face(p,card,art,grain,icon,scale=1){
+function face(p,card,art,grain,icon,scale=1,study){
  const img=docCanvas(240*scale,320*scale),c=img.getContext('2d')
  const ink=p.ink,trim=p.frameGold
  c.scale(scale,scale);c.textAlign='center';c.textBaseline='middle'
@@ -64,10 +64,17 @@ function face(p,card,art,grain,icon,scale=1){
  shade.addColorStop(0,'#fff1bc2b');shade.addColorStop(1,'#61200467')
  box(0,0,240,320,shade)
  c.globalAlpha=p.fiber;c.drawImage(grain,0,0);c.globalAlpha=1
+ const custom=study?.custom
+ if(custom){
+  study.face(c,card,icon,art,p,linesFor)
+  img.title=card.name+' · '+card.description
+  return img
+ }
  edge(ink)
  box(10,top-3,220,3,ink);box(10,bottom,220,3,ink)
- const cost=card.count?'×'+card.count:card.price
- text(card.name,cost==null?120:100,31,28,ink,cost==null?165:137)
+ const cost=study?null:card.count?'×'+card.count:card.price
+ if(study)study.heading(c,card,p)
+ else text(card.name,cost==null?120:100,31,28,ink,cost==null?165:137)
  if(cost!=null){
   disk(201,31,22,ink);disk(201,31,18,'#edb756');disk(201,31,14,'#d78d37')
   text(cost,201,32,27,ink,34)
@@ -108,6 +115,7 @@ function face(p,card,art,grain,icon,scale=1){
   c.strokeStyle='#92edff';c.lineWidth=9;c.strokeRect(5,5,230,310)
   box(169,top+4,53,28,'#18455c');text('冻结',195,top+18,19,'#ddfffd',46)
  }
+ study?.finish(c,card,icon,art,p)
  img.title=card.name+' · '+card.description
  return img
 }
@@ -116,18 +124,20 @@ function face(p,card,art,grain,icon,scale=1){
 // a full-resolution print. Slot identity and stats can change independently.
 export function prefab(atlas,art,heroes,price){
  const c=atlas.getContext('2d'),grain=paperTexture(),sprites=new Map(),pages=new Map()
- let code,images,slots,hand,exits,previous,lastGifts
+ let code,handCode,images,slots,hand,exits,previous,lastGifts
  function build(p,state){
   const gifts=state.live?.gifts?.map(g=>g.tag).join()??''
   const key=[p.paper,p.ink,p.fiber,p.saturation,p.frameGold,p.icon,p.descH,p.descW,p.descSize,p.descRows,p.descColor,p.descBg,p.healthDemo,p.sample,state.locked,state.live?'':state.slots.join(),state.live?'':state.handCards.join()].join('/')
   if(code!==key){sprites.clear();pages.clear();code=key}
-  else if(slots===state.slots&&hand===state.handCards&&exits===state.live?.exits&&previous===state&&lastGifts===gifts)return images
+  else if(handCode===p.handStudy?.key&&slots===state.slots&&hand===state.handCards&&exits===state.live?.exits&&previous===state&&lastGifts===gifts)return images
+  handCode=p.handStudy?.key
   lastGifts=gifts
   slots=state.slots;hand=state.handCards;previous=state;exits=state.live?.exits
   images=new Map()
   function paint(id,card,page){
    if(!card)return
-   const key=JSON.stringify(card,(k,v)=>v?.src??v)
+   const study=id.startsWith('h')?p.handStudy:null
+   const key=JSON.stringify(card,(k,v)=>v?.src??v)+(study?.key??'')
    let entry=pages.get(page)
    if(!entry||key!==entry.key){
     const kind=card.kind
@@ -137,7 +147,7 @@ export function prefab(atlas,art,heroes,price){
      img.getContext('2d').drawImage(card.icon,0,0)
      sprites.set(card.icon,printInk(img,p.saturation))
     }
-    const print=scale=>face(p,card,art,grain,sprites.get(card.spell?card.icon:kind),scale)
+    const print=scale=>face(p,card,art,grain,sprites.get(card.spell?card.icon:kind),scale,study)
     c.drawImage(print(1),page%8*256+4,(page>>3)*336+4)
     entry={uv:tile(page),key,print,disabled:card.disabled}
     pages.set(page,entry);atlas.dirty=true
