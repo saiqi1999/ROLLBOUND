@@ -1,3 +1,4 @@
+import {arrange,headcounts} from "./staging.js"
 import {createBattle,simulateBattleWindow} from '../../src/battle/resolve.ts'
 import {playbackFrames} from '../../src/playback.ts'
 import {battleSoundCues} from '../../src/audio/battle-sounds.ts'
@@ -7,11 +8,12 @@ export const allies=['templar','archer','wizard','lancer','swordsman','spellblad
 const foes=['armoredOrc','bone','warlock','orc','armoredSkeleton','felGuard','demonArcher','slime','hellhound','flailBearer','werebear','orcRider','tuskBrawler','flameGolem','werewolf','violetWitch']
 
 // This synthetic roster never enters the player's save or mirror queue.
-export function match(count,boost){
+export function match(count,boost,formation){
  const health=i=>i===0?boost:8+(i%4)*3
  const first=createBattle({id:'soundcheck',seed:43,openingSpells:[],
   allies:allies.slice(0,count).map((kind,i)=>({kind,id:'0-'+i,gainedAttack:6,gainedHealth:health(i),startingArmor:0})),
   enemies:foes.slice(0,count).map((kind,i)=>({kind,attack:6,health:health(i)}))})
+ arrange(first,formation)
  const frames=[]
  let elapsed=0,prev=first
  const result=simulateBattleWindow(first,{tickLimit:55})
@@ -21,5 +23,5 @@ export function match(count,boost){
   prev=frame.state
   elapsed+=frame.duration/1000
  }
- return {first,frames,elapsed}
+ return {first,frames,elapsed,changes:headcounts(first,frames)}
 }

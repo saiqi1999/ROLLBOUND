@@ -43,7 +43,11 @@ export function graphics(canvas){
   // After memory pressure try the game's own texture budget first.
   location.replace(standard?retry(true):retry(false,true))
  },{once:true})
- return {lite:!gl,reason:!forced&&!gl?Error('浏览器未提供 WebGL 2'):null,fallback:portable,standardLighting}
+ return {lite:!gl,reason:!forced&&!gl?Error('浏览器未提供 WebGL 2'):null,fallback:portable,standardLighting,
+  battleUnavailable(error){
+   console.warn('战斗光影不可用',error)
+   notice('设备未能编译攻击光影和分层后期 · 重新载入',retry())
+  }}
 }
 function standardLighting(error){
  if(error)console.warn('法线光照不可用',error)

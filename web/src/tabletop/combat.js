@@ -131,7 +131,7 @@ export function combat(initial,plan,canvas,hud,reduced){
      for(let j=0;j<7;j++){
       const u=clamp(point-j*.045),pos=lerp(q,target,u)
       pos[1]+=.54+.24*Math.sin(u*Math.PI)
-      m.glow(pos,.36,.31,cam.basis,sideColor[unit.side],(1-j/7)*p.sparks*2)
+      m.glow(pos,.36,.31,cam.basis,sideColor[unit.side],(1-j/7)*(p.battleFX?.impact.trail??p.sparks)*2)
      }
     }else{
      const lunge=Math.min(point,(ATTACK_MS-swing)/Math.max(1,ATTACK_MS-attackContactMs(k)))
@@ -146,11 +146,12 @@ export function combat(initial,plan,canvas,hud,reduced){
    const sec=dead>=0?dead/end:attacking?swing/ATTACK_MS:r<1?0:time+fighters.length*.28
    const height=Math.min(p.cap??Infinity,fighterHeight(p,maxHealth(unit)))
    const size=height/Math.max(21,b.h)*mix(.33,1,r)
-   const flash=hitAge>=0&&hitAge<.095?.84:0
+   const flash=p.battleFX?p.battleFX.flash(hitAge):hitAge>=0&&hitAge<.095?.84:0
    if(r>.01)m.contact([q[0],.031,q[2]],height*1.37,height*.96,.83*r)
    if(r>0&&r<1)m.glow(add(q,up,.08),1.38,.34,cam.basis,[1,.61,.21],Math.sin(r*Math.PI)*.84)
    if(!reduced&&time-fx?.buff<.35)m.glow(add(q,up,.42),1.7,1.65,cam.basis,[.44,1,.63],.65)
-   if(hitAge>=0&&hitAge<.22){
+   if(p.battleFX)p.battleFX.hit(foot,unit.side,hitAge)
+   else if(hitAge>=0&&hitAge<.22){
     const u=hitAge/.22,center=add(q,up,.54)
     m.glow(center,fx.fire?2.2:1.23,1.24,cam.basis,[1,.51,.12],(1-u)*2*p.sparks)
     if(!reduced)for(let j=0;j<14*p.sparks;j++){

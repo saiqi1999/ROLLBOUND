@@ -76,6 +76,7 @@ export function vertexStream(record=false){
   return hit
  }
  return {panel,box,turn,targets,pick,
+  get vertexCount(){return count/13},
   triangles(batch){
    if(count+batch.length>data.length){
     const next=new Float32Array(Math.max(data.length*2,count+batch.length))

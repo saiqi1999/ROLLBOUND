@@ -1,3 +1,7 @@
+import {attackContactMs} from '../../src/battle/attack-presentation.ts'
+import {cameraMix,crowd,lightingFrame} from './staging.js'
+import {battlePass} from './battle-pass.js'
+import {ease,mix} from '../table/plan.js'
 import {graphics,lightingPass} from './portable.js'
 import preset from '../../src/tabletop/plan.json'
 import {normalPass} from './relight.js'
@@ -22,10 +26,20 @@ export function retime(base){
 }
 
 export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight){
- const mode=graphics(canvas),pass=await lightingPass(mode,()=>normalPass(getLight))
+ const mode={...graphics(canvas),battlePass},pass=await lightingPass(mode,()=>normalPass(getLight))
  const {view,art,studio,kit,refreshModels}=await tableScene(canvas,viewport,invalidate,{kit:{...scheme.desk.kit},normalPass:pass,graphics:mode})
- let base=scheme.desk.table
+ let base=scheme.desk.table,online=false,rosterSize,boost,layout
+ let previousCount,transition,shownCount
+ function refreshClip(){
+  const formation=online?undefined:scheme.mix.staging.formation
+  const key=JSON.stringify([rosterSize,boost,formation])
+  if(key===layout)return
+  layout=key
+  clip=match(rosterSize,boost,formation)
+  last=-1
+ }
  function configure(compare=false){
+  online=compare
   const active=compare?preset:scheme.desk
   base=active.table
   if(!active.kit.swatches)delete kit.swatches
@@ -43,7 +57,10 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
  function point(x,y){return lens&&tablePoint(lens,pointer(canvas.getBoundingClientRect(),x,y),.32)}
  let clip,viewer,last=-1,index=0
  function prepare(count,hp){
-  clip=match(count,hp)
+  if(count!==rosterSize&&shownCount!==undefined){
+   previousCount=shownCount;transition=performance.now()
+  }
+  rosterSize=count;boost=hp;refreshClip()
   live.party=clip.first.units.filter(u=>u.side===1).map(u=>u.kind)
   const run=newRun(43)
   run.gold=999
@@ -74,19 +91,41 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   live.gifts=gift?rewards(['midasBomb','midas','midas'],times.ready,base).filter(g=>time-g.start<giftDuration(base)-1e-6):[]
   const rect=canvas.getBoundingClientRect(),{width,height}=rect
   if(!width||!height)return
-  if(last<0||at<last)rewind()
+  refreshClip()
+  const rebuilt=last<0
+  if(rebuilt||at<last)rewind()
   while(index<clip.frames.length&&clip.frames[index].at+opening<=at){
    const {at:offset,frame,sounds}=clip.frames[index++]
    viewer.tick(Math.max(0,opening+offset-last),rect)
    viewer.set(frame.state,frame,1,false)
    last=opening+offset
-   if(audible&&at-last<.15)for(const sound of sounds)play(sound)
+   if(audible&&!rebuilt&&at-last<.15)for(const sound of sounds)play(sound)
   }
   viewer.tick(Math.max(0,at-last),rect)
   last=at;s.t=at;s.cursor=times.ready+at
-  const p=fitCamera(at?{...base,...look}:base,live.alias,width,height)
+  const cfg=scheme.mix.staging
+  const count=crowd(cfg.camera,clip.changes,at-opening)
+  const progress=transition===undefined?1:ease((performance.now()-transition)/(cfg.camera.lag*1000))
+  shownCount=progress<1?mix(previousCount,count,progress):count
+  if(progress<1)invalidate()
+  const battle=at?{...base,...look}:base
+  const pose=online?battle:cameraMix(battle,cfg.camera,shownCount,at,rise)
+  const p=fitCamera(pose,live.alias,width,height)
+  if(at>=rise-.6&&!online)p.battleFX=lightingFrame(cfg,at-rise+.6)
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
   view.render(p,s,time,Math.round(width*dpi),Math.round(height*dpi))
+  return {end:opening+clip.elapsed,count:clip.changes.findLast(c=>c.at<=Math.max(0,at-opening)).n,angle:pose.angle,dolly:pose.dolly,
+   lights:Math.min(p.battleFX?.lights.length??0,cfg.impact.limit)}
  }
- return {prepare,render,configure,point}
+ function contact(){
+  refreshClip()
+  for(const {at,frame} of clip.frames){
+   const hit=frame.moments.find(m=>m.action==='attack'&&m.target)
+   if(!hit)continue
+   const source=frame.state.units.find(u=>u.id===hit.source)
+   if(source)return opening+at+attackContactMs(source.kind,hit.followUp)*.001+.012
+  }
+  return shots.fight
+ }
+ return {prepare,render,configure,point,contact}
 }

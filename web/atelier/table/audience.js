@@ -77,16 +77,18 @@ function pieces({m,p,cam,t,team,art,portrait,clock},roster){
   const moving=t>charge&&rush<1
   const move=dying>=0?'death':strike?'attack':moving?'walk':'idle'
   const sec=dying>=0?dying/.84:strike?cycle/.84:r<1?0:clock+i*.28
-  portrait(kind,q,basis,size,move,sec,enemy,flash?.92:0)
+  const hitAge=dying<0&&age<3.84?recent:-1
+  portrait(kind,q,basis,size,move,sec,enemy,p.battleFX?p.battleFX.flash(hitAge):flash?.92:0)
+  p.battleFX?.hit(q,enemy,hitAge)
   if(r>0&&r<1)m.glow(add(q,up,.08),1.38,.34,cam.basis,[1,.61,.21],Math.sin(r*Math.PI)*.84)
   if(strike&&line>0&&cycle<.44){
    for(let j=0;j<7;j++){
     const u=Math.max(0,cycle/.44-j*.038)
     m.glow([mix(q[0],-.62*dir,u),.71+.37*Math.sin(Math.PI*u),mix(q[2],lane*p.gap,u)],
-     .32,.28,cam.basis,enemy?[1,.49,.15]:[.34,.88,1],(1-j/7)*p.sparks)
+     .32,.28,cam.basis,enemy?[1,.49,.15]:[.34,.88,1],(1-j/7)*(p.battleFX?.impact.trail??p.sparks))
    }
   }
-  if(strike&&cycle>.28&&cycle<.58){
+  if(!p.battleFX&&strike&&cycle>.28&&cycle<.58){
    const u=(cycle-.28)/.30,at=[dir*(-.46-.28*u),.84-.33*u,lane*p.gap+.17]
    m.glow(at,1.46,1.18,cam.basis,[1,.59,.21],Math.sin(u*Math.PI)*1.3*p.sparks)
    for(let j=0;j<12*p.sparks;j++){

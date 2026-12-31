@@ -52,6 +52,7 @@ export function scene(canvas,atlas,art,wood){
    const i=action==='attack'||action==='death'?Math.min(strip.length-1,Math.floor(sec*strip.length)):Math.floor(sec*10)%strip.length
    const [x,y,n]=basis,dir=flip?-1:1
    const pos=add(add(foot,x,dir*(40-b.mid)*scale),y,(b.bottom-32)*scale)
+   if(p.battleFX&&action!=='card')p.battleFX.firstCaster??=m.vertexCount
    panel(pos,80*scale,64*scale,[mul(x,dir),y,n],white,action==='card'?9:4,strip[i],flash+(side===1?2:0))
   }
   for(let i=0;i<WHEEL_SIZE;i++){

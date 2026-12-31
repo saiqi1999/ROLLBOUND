@@ -1,3 +1,4 @@
+import {sections as stageGroups,defaults as stageDefaults,presets} from './staging.js'
 import {workshopFrame,failed} from './portable.js'
 import './style.css'
 import {figures,soundFields,looks,lanes,patches,names,songs,initial,live,liveLight,lightFields,lightingLooks} from './settings.js'
@@ -16,9 +17,11 @@ nav('mix')
 const scheme=loadScheme()
 retime(scheme.desk.table)
 const start=currentPanel(),startShop=['table','props','wallet','cards'].includes(start)
+for(let n=1;n<=16;n++)$('count').add(new Option(n+' 对 '+n,n,n===7,n===7))
 if(start==='lighting')$('count').value='3'
+if(stageGroups[start])$('count').value='16'
 let sweep=false,phase=0
-let cfg=scheme.mix,notice,view,at=startShop?0:start==='lighting'?shots.stand:shots.fight,end=opening+8,boost=32
+let cfg=scheme.mix,notice,view,at=startShop?0:['lighting','formation','camera'].includes(start)?shots.stand:shots.fight,end=opening+8,boost=32
 let comparing=false,playing=false,track=null,dirty=true,pane='units',previous=0
 
 function message(text){
@@ -112,13 +115,37 @@ function buildVisual(){
  }
  selectLook()
  for(const [name,rows] of Object.entries(figures)){
-  const host=group($('visual'),name);controls(host,rows,cfg.figures)
+  const host=group($('visual'),name);controls(host,rows.filter(([k])=>!['sparks','sharp','preserve'].includes(k)),cfg.figures)
   if(name==='棋子比例'){
    const row=document.createElement('label');row.className='layer'
    row.innerHTML='首位加血<select aria-label="预览首位加血">'+opts({'0':'无加成','32':'+32','300':'+300','3000':'+3K','1000000':'+1M'},String(boost))+'</select>'
    row.querySelector('select').onchange=e=>{boost=Number(e.target.value);prepare()}
    host.append(row)
   }
+ }
+}
+function buildStaging(){
+ for(const [id,groups] of Object.entries(stageGroups)){
+  const host=$(id+'Fields'),options=document.createElement('div')
+  options.className='row stage-options'
+  host.replaceChildren(options)
+  const state=cfg.staging[id]
+  function update(){
+   chooseOnline(false)
+   for(const b of options.children)
+    attr(b,Object.entries(presets[id][b.textContent]).every(([k,v])=>state[k]===v))
+   for(const [k,label] of [['offset','错列幅度'],['bend','弧阵弯度']]){
+    if(id==='formation')host.querySelector('[aria-label="'+label+'"]').parentNode.hidden=state.mode!==(k==='offset'?2:3)
+   }
+  }
+  for(const [name,values] of Object.entries(presets[id])){
+   const b=document.createElement('button')
+   b.textContent=name
+   b.onclick=()=>{Object.assign(state,values);buildStaging();save()}
+   options.append(b)
+  }
+  for(const [name,fields] of Object.entries(groups))controls(group(host,name),fields,state,update)
+  update()
  }
 }
 function buildEffects(){
@@ -274,11 +301,12 @@ $('sweep').onclick=()=>{
  sweepLight(!sweep)
 }
 function rebuild(){
- $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();buildLighting();sound.levels();chooseOnline(false)
+ $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();buildLighting();buildStaging();sound.levels();chooseOnline(false)
 }
 const select=tabs(document.querySelector('.tabs'),next=>{
  if(pane==='wave')wave.stop()
  if(pane==='lighting')sweepLight(false)
+ $('lensReadout').hidden=!stageGroups[next]
  pane=next;optics.classList.toggle('move-wallet',pane==='wallet'&&!at);$('panel').scrollTop=0
  if(next==='wave')wave.open()
  if(matchMedia('(max-width:739px), (max-width:1020px) and (orientation:portrait)').matches){
@@ -295,6 +323,7 @@ $('reset').onclick=()=>{
   for(const group of extraGroups[pane])for(const [key] of groups[group])scheme.desk.table[key]=original[key]
   if(demo)updateEffect()
  }
+ if(stageGroups[pane])cfg.staging[pane]=stageDefaults(pane)
  if(pane==='units')cfg.figures=initial().figures
  if(pane==='lighting'){cfg.lighting=initial().lighting;sweepLight(false);focus(0)}
  if(pane==='table'){
@@ -312,7 +341,10 @@ $('reset').onclick=()=>{
  }
  rebuild();save();view?.configure();message('已还原'+panels[pane])
 }
-for(const b of all('[data-go]'))b.onclick=()=>seek(shots[b.dataset.go],b.dataset.go==='rise')
+for(const b of all('[data-go]'))b.onclick=()=>seek(b.dataset.go==='rise'?rise-.45:shots[b.dataset.go],b.dataset.go==='rise')
+$('contact').onclick=()=>{if(view)seek(view.contact())}
+$('replayHit').onclick=()=>{if(view)seek(view.contact()-.38,true)}
+$('melee').onclick=()=>seek(opening+2.13)
 $('compare').onclick=()=>chooseOnline(!comparing)
 function pause(next=false){
  playing=next;previous=0
@@ -433,13 +465,23 @@ function frame(ms){
  if(sweep){phase+=dt*1.35;dirty=true}
  if(playing||dirty){
   dirty=false
-  view.render(at,comparing?live:cfg.figures,playing,demo,$('walletFunds').valueAsNumber)
+  const info=view.render(at,comparing?live:cfg.figures,playing,demo,$('walletFunds').valueAsNumber)
+  if(info){
+   end=info.end;$('clock').max=end
+   if(at>end)seek(end)
+   const line=at<rise?'起身时开始调整战斗镜头':[
+    (comparing?'线上':'预览')+' · 在场 '+info.count+' 人','设定俯角 '+info.angle.toFixed(1)+'°',
+    '距离 '+info.dolly.toFixed(1),'命中光源 '+info.lights
+   ].join('　')
+   if($('lensReadout').textContent!==line)$('lensReadout').textContent=line
+  }
  }
  requestAnimationFrame(renderFrame)
 }
 rebuild();position()
 stage($('table-world'),$('table-hud'),$('table-overlay'),id=>sound.hit(id),()=>{dirty=true},scheme,lighting).then(model=>{
  view=model;view.configure(comparing);prepare()
+ if(start==='impact')seek(view.contact())
  $('loading').hidden=true
  requestAnimationFrame(renderFrame)
 }).catch(failed)

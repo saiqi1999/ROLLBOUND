@@ -1,3 +1,4 @@
+import {stageSettings} from "./staging.js"
 import {checkEdits} from './clip.js'
 import published from '../../src/tabletop/mix.json' with {type:'json'}
 
@@ -11,7 +12,7 @@ export const figures={
   ['teamEdge','阵营描边',.4,0,1,.01],['allyInk','我方','#7ddfff'],['enemyInk','对方','#ff8261']],
  '战场与镜头':[
   ['angle','战斗俯角',17,7,58,1,'°'],['dolly','战斗距离',10.8,5,18,.1],['aim','取景高度',1.12,-.3,2.6,.02],
-  ['trace','牌面残影',.34,0,1,.01],['sparks','火花',.52,0,2,.01],['dof','景深',.92,0,2.5,.01],['glow','泛光',1.38,0,2,.02]]
+  ['trace','牌面残影',.34,0,1,.01],['sparks','旧版火花',.52,0,2,.01],['dof','景深',.92,0,2.5,.01],['glow','泛光',1.38,0,2,.02]]
 }
 export const soundFields=[
  ['volume','配乐音量',.52,0,1,.01],['fade','转场淡化',1.3,.1,4,.1,' s'],
@@ -40,12 +41,13 @@ export const candle=defaults(lightFields)
 export const lightingLooks={'烛火左照':candle,'冷月右照':{...candle,light:'#9cd9ff',azimuth:62,elevation:24,spec:.61,rough:.35},
  '逆光金边':{...candle,light:'#ffb45e',azimuth:111,elevation:8,strength:2.1,spec:.82,power:2.45,fill:.62}}
 export function initial(){
- return structuredClone(published)
+ return {...structuredClone(published),staging:stageSettings()}
 }
 export function decode(text){
  const v=JSON.parse(text)
  if(v?.version!=='RB-MIX-1')throw Error('请使用 RB-MIX-1 方案')
  const result=initial()
+ result.staging=stageSettings(v.staging)
  result.audio.edits=checkEdits(v.audio?.edits)
  if(v.lighting!==undefined){
   for(const [k,label,value,min,max] of lightFields){
@@ -73,6 +75,10 @@ export function decode(text){
     typeof accent!=='string'||(accent!=='off'&&!Object.hasOwn(names,accent))||
     !Number.isFinite(gain)||gain<0||gain>1.5)throw Error('请检查'+lanes[k]+'音色')
   result.audio[k]={pool:[...new Set(pool)],accent,gain}
+ }
+ if(!v.staging?.layers){
+  result.staging.layers.unitBlur=+(1-result.figures.sharp).toFixed(4)
+  result.staging.layers.unitGrade=+(1-result.figures.preserve).toFixed(4)
  }
  return result
 }

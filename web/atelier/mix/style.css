@@ -180,3 +180,19 @@ textarea{background:#140f12;border:1px solid var(--trim);padding:12px;width:100%
  #pane-wave,#pane-lighting,.tabs{scroll-margin-top:calc(36dvh + 174px)}
 }
 #unzoom{position:absolute;left:9px;top:8px;background:#20151ae8;color:var(--gold);font-size:12px;padding:5px 9px}
+#lensReadout{padding:8px 12px;color:var(--gold);background:var(--panel);font-size:12px;border:1px solid var(--line);border-radius:6px;font-variant-numeric:tabular-nums}
+.stage-actions,.stage-options{flex-wrap:wrap}
+.stage-actions button,.stage-options button{font-size:12px;padding:7px 9px}
+.stage-options{margin-block:12px 5px}
+.stage-options button{flex:auto}
+:is(#pane-layers,#pane-camera,#pane-formation,#pane-impact) .control{grid-template-columns:94px minmax(0,1fr) 58px}
+:is(#pane-layers,#pane-camera,#pane-formation,#pane-impact) .control:has(select){grid-template-columns:94px 1fr}
+@media(max-width:740px){#lensReadout{order:2}.tabs{scroll-margin-top:calc(36dvh + 196px)}}
+
+@media(min-width:740px) and (max-width:1020px) and (orientation:landscape) and (max-height:480px){
+ body header.workshop-bar{grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding-block:0;height:45px}
+ header.workshop-bar nav.studionav{grid-row:1;grid-column:2;justify-content:center;gap:12px}
+ header.workshop-bar nav.studionav a{font-size:12px}
+ #monitor:not(.big) #scene{max-height:max(145px,calc(100dvh - 178px))}
+ #lensReadout{padding:4px 8px}
+}

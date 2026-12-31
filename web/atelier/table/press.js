@@ -1,3 +1,5 @@
+import {battlePass} from '../mix/battle-pass.js'
+import {lightingFrame,cameraMix} from '../mix/staging.js'
 import {workshopFrame,failed} from '../mix/portable.js'
 import {graphics,lightingPass,optional} from '../mix/portable.js'
 import {loadArt} from '../../src/tabletop/game.js'
@@ -8,7 +10,7 @@ import '../style.css'
 import preset from '../../src/tabletop/plan.json'
 import './press.css'
 import {nav} from '../nav.js'
-import {groups,initial,parse,timeline,moon,cue} from './arrival.js'
+import {casts,groups,initial,parse,timeline,moon,cue} from './arrival.js'
 import {walnut,pages,price,heroes} from './surfaces.js'
 import {effectDuration,rollTiming} from './lab.js'
 import {clamp} from './plan.js?visitor'
@@ -153,7 +155,11 @@ function frame(now){
  const w=Math.max(1,Math.round(box.width*scale)),h=Math.max(1,Math.round(box.height*scale))
  if(dirty||animating||(!s.t&&now-lastPaint>41)||canvas.width!==w||canvas.height!==h){
   lastPaint=now
-  view.render({...scheme.mix.figures,...p},s,clock,w,h)
+  const cfg=scheme.mix.staging,delay=timeline(p).delay
+  const pose=cameraMix({...scheme.mix.figures,...p},cfg.camera,
+   s.slots.filter(Boolean).length+casts[p.cast].length,s.t,delay)
+  if(s.t>=delay-.6)pose.battleFX=lightingFrame(cfg,s.t-delay+.6)
+  view.render(pose,s,clock,w,h)
   update();dirty=false
  }
  requestAnimationFrame(renderFrame)
@@ -206,7 +212,7 @@ async function start(){
  const mode=graphics(canvas)
  const [art,pass]=await Promise.all([loadArt(),lightingPass(mode,()=>normalPass(()=>scheme.mix.lighting)),optional(image.decode())])
  const atlas=pages(),rig=image.naturalWidth?createKeeper(atlas,image):null
- Object.assign(atlas,mode,{normalPass:pass})
+ Object.assign(atlas,mode,{normalPass:pass,battlePass})
  atlas.grade=grading(s)
  models=collection(atlas,rig,s,status=>{sources(s,status);dirty=true})
  s.studio={...studioTools(atlas,s),pet:models.pet}
@@ -290,6 +296,7 @@ for(const [title,fields] of Object.entries({...sections,...groups})){
   section.append(panel)
  }
  for(const [key,label,v,a,b,step,unit] of fields){
+  if(key==="sparks")continue
   const row=document.createElement('label')
   row.className='param'
   const el=document.createElement(Array.isArray(a)?'select':'input'),out=document.createElement('output')

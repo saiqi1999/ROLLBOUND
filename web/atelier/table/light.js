@@ -1,12 +1,13 @@
 // World space geometry, a directional shadow pass, then depth-aware lens effects.
 // Packed into one stream so each pass only needs one draw call for solid objects.
-const vertex=`#version 300 es
+const vertex=fx=>`#version 300 es
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
 layout(location=3) in vec3 vertexTint;
 layout(location=4) in vec2 mat;
 uniform mat3 basis,sun;
+${fx?.vertexUniforms??''}
 uniform vec3 eye;
 uniform vec2 proj;
 uniform bool casting;
@@ -18,8 +19,9 @@ void main(){
  L=(pos*sun)/vec3(11.,11.,-22.);
  vec3 q=(pos-eye)*basis;
  gl_Position=casting?vec4(L,1.):vec4(q.xy*proj,-q.z*1.004008-.240481,-q.z);
+ ${fx?.project??''}
 }`
-const fragment=(grade,pass)=>`#version 300 es
+const fragment=(grade,pass,fx)=>`#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 P,N,C,L;
@@ -33,6 +35,7 @@ uniform vec3 eye,source,key,ambient,candle,flame,burnColor;
 uniform vec4 burn;
 uniform vec4 figure;
 ${pass?.uniforms??''}
+${fx?.uniforms??''}
 uniform vec3 allyInk,enemyInk;
 uniform float fill,battle,metal,rough,frequency,relief,contrast,shadow,rim,chroma;
 // Smooth value noise in card space. The same advancing front clips
@@ -145,6 +148,7 @@ void main(){
   }
  }
  if(id==9)lights=max(lights,vec3(.99,.84,.65));
+ ${fx?.illuminate??''}
  float pool=.53+.47*(1.-smoothstep(1.2,7.8,length(P.xz)));
  vec3 rgb=(albedo*lights+spec)*(id==4?1.:pool);
  if(id==5)rgb+=albedo*.24;
@@ -160,7 +164,7 @@ void main(){
  if(id==4)rgb=rgb*figure.z+vec3(.78,.58,.22)*mod(type.y,2.);
  ${grade?.material??''}
  // Soft shoulder for highlights on pale paper and brass.
- outColor=vec4(min(rgb,vec3(.76))+.24*(1.-exp(-max(rgb-.76,vec3(0.))*4.)),id==4?0.:1.);
+ outColor=vec4(min(rgb,vec3(.76))+.24*(1.-exp(-max(rgb-.76,vec3(0.))*4.)),${fx?.coverage??'id==4?0.:1.'});
 }`
 const screen=`#version 300 es
 out vec2 uv;
@@ -168,12 +172,13 @@ void main(){
  uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
  gl_Position=vec4(uv*2.-1.,0.,1.);
 }`
-const lens=(grade,pass)=>`#version 300 es
+const lens=(grade,pass,fx)=>`#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D frame,z;
 uniform vec2 clarity;
+${fx?.screen??''}
 ${pass?'uniform bool normalDebug;':''}
 uniform float focus,dof,glow,vignette,exposure,bars;
 ${grade?.shader??''}
@@ -184,8 +189,9 @@ void main(){
  // Opaque fighters set zero alpha as a coverage mask in the offscreen frame.
  vec4 sampleColor=texture(frame,coord);
  float unit=1.-sampleColor.a;
+ ${fx?.classify??''}
  ${pass?'if(normalDebug&&unit>.5){color=vec4(sampleColor.rgb,1.);return;}':''}
- float blur=smoothstep(.11,.68,abs(focus-depth)/max(depth,1.))*dof*(1.-unit*clarity.x);
+ float blur=smoothstep(.11,.68,abs(focus-depth)/max(depth,1.))*dof${fx?'*gainFX.x':'*(1.-unit*clarity.x)'};
  vec2 px=vec2(1./float(textureSize(frame,0).x),1./float(textureSize(frame,0).y));
  vec2 size=px/px.y;
  vec3 source=sampleColor.rgb;
@@ -198,11 +204,11 @@ void main(){
   rot=mat2(-.737,.676,-.676,-.737)*rot;
  }
  if(blur>.012)c/=13.;
- c=(c+glow*bloom*.18)*exposure;
+ c=(c+glow*bloom*.18${fx?'*gainFX.y':''})*exposure${fx?'*gainFX.w':''};
  vec2 edge=(coord-.5)*vec2(1.6,1.36);
- c*=max(.05,1.-vignette*smoothstep(.08,1.17,dot(edge,edge)));
+ c*=max(.05,1.-vignette${fx?"*gainFX.z":""}*smoothstep(.08,1.17,dot(edge,edge)));
  c+=vec3(.013,.006,.01);
- ${grade?'c=mix(gradeColor(c,gl_FragCoord.xy),c,unit*clarity.y);':''}
+ ${grade?(fx?'c=mix(c,gradeColor(c,gl_FragCoord.xy),separateLayers?layerGrade[layerId]:1.-unit*clarity.y);':'c=mix(gradeColor(c,gl_FragCoord.xy),c,unit*clarity.y);'):''}
  color=vec4(c,1.);
 }`
 export const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
@@ -246,17 +252,31 @@ function webGL(canvas,atlas,roster,wood){
  }
  // Some mobile linkers reject an optional shader extension. Compile both
  // programs before allocating textures, and keep the same canvas and models.
- let pass=atlas.normalPass,world,post
- try{
-  world=program(vertex,fragment(atlas.grade,pass))
-  post=program(screen,lens(atlas.grade,pass))
- }catch(error){
-  if(!pass)throw error
-  world?.dispose()
-  pass=atlas.normalPass=null
-  world=program(vertex,fragment(atlas.grade,null))
-  post=program(screen,lens(atlas.grade,null))
-  atlas.standardLighting?.(error)
+ let pass=atlas.normalPass,fx=atlas.battlePass,world,post
+ function compile(){
+  const v=vertex(fx)
+  world=program(v,fragment(atlas.grade,pass,fx))
+  try{post=program(screen,lens(atlas.grade,pass,fx))}
+  catch(e){world.dispose();throw e}
+ }
+ try{compile()}catch(error){
+  // Keep the full 3D models even on a driver rejecting an optional pass.
+  if(!pass&&!fx)throw error
+  // Diagnose each optional pass separately before falling back to basic light.
+  const original=pass
+  if(pass){
+   pass=null
+   try{compile();atlas.normalPass=null;atlas.standardLighting?.(error)}
+   catch(e){if(!fx)throw e;pass=original;world=null}
+  }
+  if(!world||!original){
+   fx=null
+   try{compile()}catch(e){
+    if(!pass)throw e
+    pass=atlas.normalPass=null;compile()
+   }
+   atlas.battleUnavailable?.(error)
+  }
  }
  const tex=(unit,linear=false,repeat=false)=>{
   const t=gl.createTexture()
@@ -281,6 +301,7 @@ function webGL(canvas,atlas,roster,wood){
  const res=matchMedia('(pointer: coarse)').matches?768:1024
  tex(3,true);const map=gl.getParameter(gl.TEXTURE_BINDING_2D);depth(res,res);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
  attach(gl.DEPTH_ATTACHMENT);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+ const effects=fx?.setup(gl,tex,depth,attach)
  gl.bindFramebuffer(gl.FRAMEBUFFER,view)
  tex(4,true);attach(gl.COLOR_ATTACHMENT0)
  tex(5);attach(gl.DEPTH_ATTACHMENT)
@@ -318,6 +339,7 @@ function webGL(canvas,atlas,roster,wood){
   for(const [key,value] of Object.entries({eye:cam.eye,...light.colors}))gl.uniform3fv(u[key],value)
   for(const [key,v] of Object.entries({fill:p.fill,battle:light.battle,frequency:p.freq,contrast:p.grain,relief:p.relief,metal:p.metal,rough:p.rough,shadow:p.shadow,rim:p.rim,chroma:p.saturation}))gl.uniform1f(u[key],v)
   gl.enable(gl.DEPTH_TEST)
+  effects?.world(u,p,mesh)
   // Do not sample the depth texture while it is attached to the shadow FBO.
   gl.activeTexture(gl.TEXTURE3)
   gl.bindTexture(gl.TEXTURE_2D,null)
@@ -335,6 +357,7 @@ function webGL(canvas,atlas,roster,wood){
   gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   post.use()
+  effects?.lens(post.u,p)
   for(const k of ['dof','glow','vignette','exposure','bars','focus'])gl.uniform1f(post.u[k],light[k]??p[k])
   if(pass)gl.uniform1i(post.u.normalDebug,pass.debug()?1:0)
   gl.uniform2f(post.u.clarity,p.sharp??0,p.preserve??0)
