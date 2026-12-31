@@ -1,5 +1,7 @@
 import './table.css'
 import preset from './plan.json'
+import published from './mix.json'
+import {normalPass} from '../../atelier/mix/relight.js'
 import sheet from '../../.generated/table.json'
 import sheetURL from '../../.generated/table.png'
 import {scene} from '../../atelier/table/sequence.js'
@@ -43,13 +45,26 @@ export async function loadArt(){
  return {roster,frames,icons}
 }
 
+// Never block the shop on optional actor lighting. If the atlas or shader
+// is unsupported the same 3D renderer keeps drawing the original models.
+async function battleLight(){
+ if(!published.lighting.mode||new URLSearchParams(location.search).get('standard')==='1')return null
+ let timer
+ try{
+  return await Promise.race([
+   normalPass(()=>published.lighting),
+   new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4000)})
+  ])
+ }catch{return null}finally{clearTimeout(timer)}
+}
+
 // The sound workshop uses the production atlas, lights, props and card printer.
 export async function tableScene(canvas,viewport,invalidate=()=>{},workshop){
  const image=new Image()
  image.src=import.meta.env.BASE_URL+'keeper-study.png'
  // A slow portrait download must not keep the shop from opening.
  const atlas=pages(),kit=workshop?.kit??preset.kit
- if(workshop)Object.assign(atlas,workshop.graphics,{normalPass:workshop.normalPass})
+ if(workshop)Object.assign(atlas,workshop.graphics)
  // Page 31 and the two pages beside the hand are occupied in full shops.
  // Isolate the pet, action glyphs and prices from the live card cache.
  atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
@@ -58,7 +73,8 @@ export async function tableScene(canvas,viewport,invalidate=()=>{},workshop){
  const studio={...studioTools(atlas),pet:models.pet}
  models.update()
  const keeper=image.decode().then(()=>createKeeper(atlas,image)).catch(()=>null)
- const art=await loadArt()
+ const [art,pass]=await Promise.all([loadArt(),workshop?workshop.normalPass:battleLight()])
+ atlas.normalPass=pass
  const view=audience(scene(canvas,atlas,art,walnut()),viewport.querySelector('#visitor-name'),null,null,atlas,art,viewport)
  let original
  function refreshModels(){
@@ -94,6 +110,7 @@ export async function createTable(root,onError){
  const {art,view,studio,kit}=await tableScene(canvas,viewport)
  const plan=parse(JSON.stringify(preset))
  const {ready,delay}=timeline(plan)
+ const battlePlan={...plan,...published.figures}
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  let s,shop,arena,raf,stamp=0,clock=0,last=0,failed=false
  const fail=error=>{
@@ -108,7 +125,7 @@ export async function createTable(root,onError){
   const bounds=canvas.getBoundingClientRect(),{width,height}=bounds
   if(!width||!height)return
   // Keep the brass controls in reach on narrow windows and tablets.
-  const p=fitCamera(plan,s.live.alias,width,height)
+  const p=fitCamera(arena?battlePlan:plan,s.live.alias,width,height)
   const dpr=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))/p.pixel
   const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr))
   if(shop){
@@ -162,7 +179,7 @@ export async function createTable(root,onError){
    s.money=0
    if(old){s.live.labels=old.live.labels.slice();s.live.labels[4]='0 金';s.live.disabled=old.live.disabled;s.fold=old.fold}
    canvas.after(hud)
-   arena=combat(state,{...plan,delay},canvas,hud,reduce)
+   arena=combat(state,{...battlePlan,delay},canvas,hud,reduce)
    s.live.battle=arena.draw
    frame(performance.now());raf=requestAnimationFrame(loop)
    return arena.approach

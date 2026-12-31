@@ -24,13 +24,15 @@ test('live table uses the complete approved workshop preset',()=>{
  assert.deepEqual(JSON.parse(source).table,p)
  assert.equal(Object.keys(p).length,213)
  assert.deepEqual([p.fiber,p.saturation,p.descRows,p.descH,p.descW,p.descSize],[.6,.31,4,84,218,17])
- assert.deepEqual([p.move,p.rise,p.circleTime,p.circleCount,p.burnTime],[.55,1.95,.81,2,.74])
+ assert.deepEqual([p.move,p.rise,p.circleTime,p.circleCount,p.burnTime],[.55,1.95,.81,2,1.39])
  assert.equal(Object.keys(p).length,Object.values(groups).flat().length)
  assert.deepEqual([p.foldMs,p.edge,p.slide,p.center,p.fire,p.key,p.stain,p.paper],[155,5,190,.5,.9,'#dba670','#c39169','#eeb670'])
+ assert.deepEqual([p.purseStyle,p.purseX,p.purseZ,p.purseScale,p.purseTurn],[1,4.16,-.03,.91,1])
+ assert.deepEqual([p.giftHold,p.giftFlight,p.giftSize,p.giftBeat],[.26,.26,.54,.28])
  const {kit}=JSON.parse(source)
  assert.deepEqual([kit.pet,kit.rival,kit.roll,kit.fight,kit.deck,kit.ice],[1,0,2,2,1,1])
  assert.deepEqual([kit.palette,kit.mix,kit.gain,kit.bands,kit.dither,kit.glints,kit.color],[0,.38,1.43,16,.87,.92,.64])
- assert.deepEqual([p.bars,p.curtain,p.height,p.gap,p.sparks,p.trace,p.petScale,p.beat],[11,1.4,1.28,1.8,.74,1,1.35,.034])
+ assert.deepEqual([p.bars,p.curtain,p.height,p.gap,p.sparks,p.trace,p.petScale,p.beat],[11,1.4,1.03,2.15,.79,1,1.35,.034])
 })
 test('projected touch targets round-trip across the whole 4×4 wheel and skip occupied and reserved slots',()=>{
  const run=newRun(1)
@@ -127,11 +129,40 @@ test('a full fan of tags leaves the gold and refresh controls exposed on phones 
   const rect={width:aspect*400,height:400,top:0,left:0}
   const widen=Math.max(1,1.92/aspect)
   const lens=camera({...direction(p,0).view,fov:360/Math.PI*Math.atan(Math.tan(p.fov*Math.PI/360)*widen)},0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
-  const left=project(lens,rect,[-4.52,.26,2.33])[0],right=project(lens,rect,[p.buttonX+p.markX1,.26,p.markZ1])[0]
+  const [goldX,goldY]=project(lens,rect,[p.purseX,.26,p.purseZ])
+  const right=project(lens,rect,[p.buttonX+p.markX1,.26,p.markZ1])[0]
   for(const count of [4,5,8,20])for(let i=0;i<count;i++){
    const {center,axis,size}=fanPose(p,lens,aspect,count,i,0,0,0)
    const area=corners(lens,rect,['hand',center,p.width*size,p.length*size,axis])
-   assert.ok(area.every(([x])=>x>left+16&&x<right-16))
+   assert.ok(area.every(([x,y])=>x>16&&x<right-16&&(x<goldX-16||y>goldY+16)))
   }
  }
+})
+
+test('both sides hide full health, retain shields and redraw damage and healing on seek',async()=>{
+ const {match}=await import('../atelier/mix/match.js')
+ const {first}=match(3,32),plan={...p,delay:timeline(p).delay}
+ const colors=[],c={fillRect(){colors.push(this.fillStyle)},setTransform(){},clearRect(){}}
+ const viewer=combat(first,plan,{addEventListener(){},removeEventListener(){},width:926,height:398},
+  {getContext:()=>c,remove(){}},true)
+ const t=viewer.tick(1,rect)
+ function draw(state){
+  colors.length=0
+  viewer.set(state,null,1,true)
+  viewer.draw({m:new Proxy({},{get:()=>()=>{}}),p:plan,t,cam:camera(plan,t),
+   art:{frames:new Proxy({},{get:()=>({bounds:{h:30}})})},portrait(){}})
+ }
+ draw(first)
+ assert.deepEqual(colors,[])
+ const wounded=structuredClone(first)
+ for(const u of wounded.units)u.hp--
+ draw(wounded)
+ for(const color of ['#89e7bd','#ff8070'])assert.equal(colors.filter(c=>c===color).length,3)
+ const healed=structuredClone(first)
+ for(const u of healed.units)u.shield=5
+ draw(healed)
+ assert.deepEqual(colors,Array(6).fill('#92d6ff'))
+ draw(first)
+ assert.deepEqual(colors,[])
+ viewer.close()
 })

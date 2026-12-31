@@ -49,7 +49,9 @@ test('rendered audio honours trim, speed, dB interpolation, edge fades and shapi
 test('workshop migrates previous battle presets and rejects invalid lamps, wave shapes and unordered nodes',()=>{
  const old=initial()
  delete old.lighting;delete old.audio.edits
- assert.deepEqual(decode(JSON.stringify(old)),initial())
+ const migrated=initial()
+ migrated.audio.edits={}
+ assert.deepEqual(decode(JSON.stringify(old)),migrated)
  for(const lighting of Object.values(lightingLooks)){
   const cfg=initial()
   cfg.lighting=lighting;cfg.audio.edits.attackCast1=blank()

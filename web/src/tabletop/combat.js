@@ -1,4 +1,5 @@
 import {spin} from '../../atelier/table/geometry.js'
+import {showHealthBar} from '../battle/presentation.ts'
 import {actorFeedback} from '../playback.ts'
 import {currentAttack,maxHealth,deployed} from '../battle/unit-state.ts'
 import {COMBAT,isRanged} from '../battle/model.ts'
@@ -76,9 +77,12 @@ export function combat(initial,plan,canvas,hud,reduced){
   hits.push({x,y,w:Math.max(w,h*.93),h:h+7,unit})
   const thick=Math.max(3,Math.round(h*.061))
   const l=Math.round(x-w/2),b=Math.round(top-thick-3)
-  c.fillStyle='#130f18';c.fillRect(l-1,b-1,w+2,thick+2)
-  c.fillStyle=unit.side?'#ff8070':'#89e7bd'
-  c.fillRect(l,b,Math.max(1,w*clamp(unit.hp/maxHealth(unit))),thick)
+  const maximum=maxHealth(unit)
+  if(showHealthBar(unit.hp,maximum)){
+   c.fillStyle='#130f18';c.fillRect(l-1,b-1,w+2,thick+2)
+   c.fillStyle=unit.side?'#ff8070':'#89e7bd'
+   c.fillRect(l,b,Math.max(1,w*unit.hp/maximum),thick)
+  }
   if(unit.shield){c.fillStyle='#92d6ff';c.fillRect(l,b-3,w,2)}
   if(fx?.values&&time-fx.buff<.48)label(fx.values,x,b-8-18*(time-fx.buff),'#a2ffc4')
  }

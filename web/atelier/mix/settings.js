@@ -1,7 +1,6 @@
 import {checkEdits} from './clip.js'
-import preset from '../../src/tabletop/plan.json' with {type:'json'}
+import published from '../../src/tabletop/mix.json' with {type:'json'}
 
-const table=preset.table
 export const figures={
  '棋子比例':[
   ['height','基础高度',.88,.45,2.7,.01],['growth','血量缩放',.62,0,1.5,.01],['cap','最高尺寸',1.35,.6,4,.05],
@@ -28,8 +27,8 @@ export const names=Object.assign({},...Object.values(patches))
 export const songs={ember:['烛下闲谈','鲁特琴与木笛'],veil:['黑袍来客','低弦与钟琴'],march:['木偶行军','框鼓与跳弓'],duel:['烛火决斗','扬琴与手鼓'],off:['无配乐','只听音效']}
 const defaults=rows=>Object.fromEntries(rows.map(([key,,v])=>[key,v]))
 export const clear=defaults(Object.values(figures).flat())
-export const live={...clear,...Object.fromEntries(Object.keys(clear).filter(k=>k in table).map(k=>[k,table[k]])),
- unitColor:table.saturation,unitLight:1,unitContrast:1,sharp:0,preserve:0,teamEdge:0,cap:4}
+export const live=published.figures
+export const liveLight=published.lighting
 export const looks={'清晰像素':clear,'印墨暖调':{...clear,unitColor:.57,unitLight:1.18,teamEdge:.22,preserve:.31,angle:14,trace:.52},
  '密集列阵':{...clear,height:.66,cap:1.05,angle:21,teamEdge:.58,unitLight:1.32,aim:.94},'线上原版':live}
 export const lightFields=[
@@ -41,9 +40,7 @@ export const candle=defaults(lightFields)
 export const lightingLooks={'烛火左照':candle,'冷月右照':{...candle,light:'#9cd9ff',azimuth:62,elevation:24,spec:.61,rough:.35},
  '逆光金边':{...candle,light:'#ffb45e',azimuth:111,elevation:8,strength:2.1,spec:.82,power:2.45,fill:.62}}
 export function initial(){
- const audio={edits:{},...defaults(soundFields),shop:'ember',battle:'march'}
- for(const k of Object.keys(lanes))audio[k]={pool:Object.keys(patches[k]),accent:'off',gain:1}
- return {version:'RB-MIX-1',figures:{...clear},lighting:{...candle},audio}
+ return structuredClone(published)
 }
 export function decode(text){
  const v=JSON.parse(text)
@@ -79,7 +76,4 @@ export function decode(text){
  }
  return result
 }
-export function variation(pool,previous,random=Math.random){
- const options=pool.length>1?pool.filter(i=>i!==previous):pool
- return options[Math.floor(random()*options.length)]
-}
+export {variation} from '../../src/audio/attacks.js'

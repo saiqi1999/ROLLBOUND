@@ -62,3 +62,29 @@ test('every attack slice exists in the mono 24 kHz reel and all four music files
  }
  for(const id of Object.keys(songs))if(id!=='off')assert.ok(read('../public/soundbench/'+id+'.mp3').length>100000)
 })
+
+test('published lighting, camera and edited attack clips match a fresh workshop draft',async()=>{
+ const {attacks}=await import('../src/audio/attacks.js')
+ const {live,liveLight}=await import('../atelier/mix/settings.js')
+ const mix=initial(),{table}=JSON.parse(read('../src/tabletop/plan.json'))
+ assert.deepEqual(mix.lighting,liveLight)
+ assert.deepEqual(mix.figures,live)
+ for(const [key,value] of Object.entries(live))if(key in table)assert.equal(table[key],value)
+ assert.deepEqual([live.span,live.height,live.gap,live.sharp,liveLight.mode,liveLight.strength],[10.1,1.03,2.15,1,1,1.94])
+ assert.deepEqual([mix.audio.shop,mix.audio.battle,mix.audio.volume],['duel','duel',.53])
+ mix.audio.edits.bolt.curve.length=0
+ assert.ok(initial().audio.edits.bolt.curve.length>1)
+ const raw=new Float32Array(120000).fill(.5)
+ const trigger=attacks({createBuffer:()=>({copyToChannel(pcm){this.pcm=pcm}})},
+  {getChannelData:()=>raw,sampleRate:24000},()=>0)
+ const swing=trigger('attackSwing',0)
+ assert.equal(swing.buffer.pcm.length,11449)
+ assert.ok(swing.buffer.pcm.at(-1)<.003)
+ assert.equal(swing.rate,.77)
+ assert.equal(swing.gain,.2*1.01)
+ assert.equal(trigger('attackBow',.254),undefined)
+ const blade=trigger('attackSwing',.255)
+ assert.equal(blade.buffer.pcm.length,Math.round((Math.round(11790*.7005)-Math.round(11790*.108))*1.26))
+ assert.equal(trigger('attackBow',1).buffer.pcm.length,11760)
+ assert.equal(trigger('attackCast',2).buffer.pcm.length,14484)
+})

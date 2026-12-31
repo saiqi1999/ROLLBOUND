@@ -1,9 +1,7 @@
-import bossMusic from './assets/m5-action-boss-battle.mp3?url';
-import curiousMusic from './assets/m2-curious-theme.mp3?url';
+import published from '../tabletop/mix.json';
 
-const tracks=[bossMusic,curiousMusic];
-const fadeSeconds=5;
-const trackSecondsBeforeShopSwitch=210;
+const {shop,battle,fade:fadeSeconds}=published.audio;
+const tracks=[...new Set([shop,battle])].map(id=>import.meta.env.BASE_URL+'soundbench/'+id+'.mp3');
 
 type Track={index:number;source:AudioBufferSourceNode;gain:GainNode;started:number;fade:number};
 
@@ -48,10 +46,7 @@ export function createMusicPlayer(context:AudioContext,output:GainNode){
       if(index!==requestedIndex)return;
       const when=context.currentTime;
       active=start(index,buffer,when,outgoing?fadeSeconds:.24);
-      if(!outgoing){
-        void load((index+1)%tracks.length).catch(()=>{});
-        return;
-      }
+      if(!outgoing)return;
 
       const end=when+fadeSeconds;
       const currentGain=Math.max(0,Math.min(1,(when-outgoing.started)/outgoing.fade));
@@ -77,12 +72,9 @@ export function createMusicPlayer(context:AudioContext,output:GainNode){
     });
   }
 
-  function advanceTrack(){
-    if(!active||context.state!=='running'||loading||transitioning||performance.now()<retryAfter||
-      context.currentTime-active.started<trackSecondsBeforeShopSwitch)return;
-    requestedIndex=(active.index+1)%tracks.length;
-    ensurePlaying();
+  function select(inBattle:boolean){
+    requestedIndex=inBattle&&shop!==battle?1:0;
   }
 
-  return {ensurePlaying,advanceTrack};
+  return {ensurePlaying,select};
 }

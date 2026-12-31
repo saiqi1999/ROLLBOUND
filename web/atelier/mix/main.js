@@ -1,6 +1,6 @@
 import {workshopFrame,failed} from './portable.js'
 import './style.css'
-import {figures,soundFields,looks,lanes,patches,names,songs,initial,live,lightFields,lightingLooks} from './settings.js'
+import {figures,soundFields,looks,lanes,patches,names,songs,initial,live,liveLight,lightFields,lightingLooks} from './settings.js'
 import {stage,shots,opening,rise,retime} from './stage.js'
 import {player} from './player.js'
 
@@ -248,7 +248,7 @@ function sweepLight(on){
  attr($('sweep'),on);$('sweep').textContent=on?'停止扫光':'扫光预览'
 }
 function lighting(){
- if(comparing)return null
+ if(comparing)return liveLight
  const light=cfg.lighting
  return sweep?{...light,azimuth:light.azimuth+Math.sin(phase)*95}:light
 }

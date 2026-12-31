@@ -3,7 +3,7 @@ import {ATTACK_MS,COMBAT_TICK_MS,DEATH_MS,EFFECT_MS} from './timing.ts';
 import {arenaHeadRows,decodeArenaSprite} from './arena-art.ts';
 import {actorFeedback,type ActorFeedback,type ActorEffect,type ActorImpact,type PlaybackFrame} from './playback.ts';
 import {COMBAT,isRanged,type Point} from './battle/model.ts';
-import {openingProjection,ARENA_APPROACH_MS,battleUnitScale,heavyAttackShake} from './battle/presentation.ts';
+import {showHealthBar,openingProjection,ARENA_APPROACH_MS,battleUnitScale,heavyAttackShake} from './battle/presentation.ts';
 import {attackContactFrame,attackContactMs,HEAVY_ATTACK_POWER,KNOCKOUT_FLIGHT_MS} from './battle/attack-presentation.ts';
 import {clearHitFlash,flashHit} from './hit-flash.ts';
 import {unlockedUnits} from './shop/level.ts';
@@ -598,12 +598,14 @@ class Stage extends Phaser.Scene {
     const color=teamHealthColors[side];
     const width=HEALTH_PIPS*(w+gap)-gap;
     const left=-Math.floor(width/2);
-    bar.fillStyle(0x18151b,.94).fillRect(left-1,y-1,width+2,h+2);
-    for(let index=0;index<HEALTH_PIPS;index++){
-      const x=left+index*(w+gap);
-      bar.fillStyle(0x3c373a).fillRect(x,y,w,h);
-      const fill=Math.min(1,ratio*HEALTH_PIPS-index);
-      if(fill>0)bar.fillStyle(color).fillRect(x,y,Math.ceil(w*fill),h);
+    if(showHealthBar(hp,maximum)){
+      bar.fillStyle(0x18151b,.94).fillRect(left-1,y-1,width+2,h+2);
+      for(let index=0;index<HEALTH_PIPS;index++){
+        const x=left+index*(w+gap);
+        bar.fillStyle(0x3c373a).fillRect(x,y,w,h);
+        const fill=Math.min(1,ratio*HEALTH_PIPS-index);
+        if(fill>0)bar.fillStyle(color).fillRect(x,y,Math.ceil(w*fill),h);
+      }
     }
     if(shield>0){
       bar.fillStyle(0x152126).fillRect(left-1,y+h+1,width+2,4);

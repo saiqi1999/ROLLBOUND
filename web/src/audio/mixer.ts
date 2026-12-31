@@ -1,9 +1,11 @@
+import {attacks} from './attacks.js';
+import published from '../tabletop/mix.json';
 import effects from './assets/effects.wav?url';
 import {effectSampleRate,effectSlices,type EffectSound} from './effect-slices.ts';
 import {createMusicPlayer} from './music.ts';
 
 export const volumeGroups={
-  music:{label:'音乐',level:35},
+  music:{label:'音乐',level:Math.round(published.audio.volume*100)},
   actions:{label:'操作音效',level:70},
   reels:{label:'轮盘音效',level:70},
   battle:{label:'战斗与结算音效',level:68},
@@ -75,6 +77,34 @@ function readVolumes(){
 const volumes=readVolumes();
 let context:AudioContext|undefined,buses:Record<VolumeGroup,GainNode>|undefined;
 let music:ReturnType<typeof createMusicPlayer>|undefined;
+let battleMusic=false;
+let gesture:ReturnType<typeof attacks>|undefined,attackBus:GainNode|undefined;
+let loadingGestures=false,gestureRetry=0;
+
+async function prepareGestures(audio:AudioContext){
+  if(gesture||loadingGestures||performance.now()<gestureRetry)return;
+  loadingGestures=true;
+  try{
+    const response=await fetch(import.meta.env.BASE_URL+'soundbench/gestures.wav');
+    if(!response.ok)throw new Error('Gesture reel unavailable');
+    const decoder=typeof OfflineAudioContext==='function'?new OfflineAudioContext(1,1,effectSampleRate):audio;
+    gesture=attacks(audio,await decoder.decodeAudioData(await response.arrayBuffer()));
+  }catch{
+    // The original attack slices remain available if the extra reel is offline.
+    gestureRetry=performance.now()+4000;
+  }finally{loadingGestures=false;}
+}
+
+function gestureBus(audio:AudioContext,battle:GainNode){
+  const dry=audio.createGain(),delay=audio.createDelay(),wet=audio.createGain();
+  delay.delayTime.value=.079;
+  wet.gain.value=published.audio.echo;
+  dry.connect(battle);
+  dry.connect(delay).connect(wet).connect(battle);
+  wet.connect(delay);
+  return dry;
+}
+
 let effectBuffer:AudioBuffer|undefined,loadingEffects=false,effectRetry=0;
 
 function prepareEffects(){
@@ -93,6 +123,7 @@ function prepareEffects(){
 }
 
 function startOutput(){
+  if(context)void prepareGestures(context);
   if(volumes.music)music?.ensurePlaying();
   prepareEffects();
 }
@@ -114,6 +145,8 @@ function unlock(sync:()=>void){
       })) as Record<VolumeGroup,GainNode>;
       context=audio;
       music=createMusicPlayer(audio,buses.music);
+      music.select(battleMusic);
+      attackBus=gestureBus(audio,buses.battle);
       audio.addEventListener('statechange',sync);
     }catch{return;}
   }
@@ -124,7 +157,11 @@ function unlock(sync:()=>void){
 
 export function isAudioReady(){return context?.state==='running';}
 
-export function advanceShopMusic(){music?.advanceTrack();}
+export function setBattleMusic(inBattle:boolean){
+  battleMusic=inBattle;
+  music?.select(inBattle);
+  if(volumes.music)music?.ensurePlaying();
+}
 
 export function bindGameAudio(onReadyChange:()=>void){
   if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(prepareEffects,{timeout:1200});
@@ -225,10 +262,16 @@ function effectSlice(sound:EffectSound){
 
 export function playSound(sound:EffectSound,options:SoundOptions={}){
   const {group,level,priority=0,pitchCents=0}=soundMix[sound];
-  if(!context||!buses||!effectBuffer||!isAudioReady()||!volumes[group]||
+  if(!context||!buses||!isAudioReady()||!volumes[group]||
     document.hidden||options.signal?.aborted)return;
 
   const now=context.currentTime;
+  const lane=sound==='attackSwing'||sound==='attackBow'||sound==='attackCast'?sound:undefined;
+  const custom=lane&&gesture?gesture(lane,now):undefined;
+  // An intentional rest in the new mix must not trigger the old attack slice.
+  if(lane&&gesture&&!custom)return;
+  const buffer=custom?.buffer??effectBuffer;
+  if(!buffer)return;
   if(options.repeatKey&&[...voices].some(voice=>voice.repeatKey===options.repeatKey&&now-voice.startAt<.055))return;
   let slot:Pick<Voice,'availableAt'|'fading'>={availableAt:now};
   if(voices.size>=effectVoiceLimit){
@@ -242,12 +285,12 @@ export function playSound(sound:EffectSound,options:SoundOptions={}){
   }
   const source=context.createBufferSource();
   const gain=context.createGain();
-  gain.gain.value=level*(options.gain??1);
-  source.buffer=effectBuffer;
-  const cents=pitchCents?(2*Math.random()-1)*pitchCents:0;
-  source.playbackRate.value=(options.rate??1)*2**(cents/1200);
+  gain.gain.value=(custom?.gain??level)*(options.gain??1);
+  source.buffer=buffer;
+  const cents=!custom&&pitchCents?(2*Math.random()-1)*pitchCents:0;
+  source.playbackRate.value=(options.rate??1)*(custom?.rate??2**(cents/1200));
   source.connect(gain);
-  gain.connect(buses[group]);
+  gain.connect(custom?attackBus!:buses[group]);
   const startAt=Math.max(slot.availableAt,now+(options.delayMs??0)/1000);
   const voice:Voice={source,gain,group,priority,startAt,repeatKey:options.repeatKey,...slot};
   source.onended=()=>{
@@ -256,7 +299,10 @@ export function playSound(sound:EffectSound,options:SoundOptions={}){
     source.disconnect();
     gain.disconnect();
   };
-  const [offset,length]=effectSlice(sound);
-  source.start(startAt,offset/effectSampleRate,length/effectSampleRate);
+  if(custom)source.start(startAt);
+  else{
+    const [offset,length]=effectSlice(sound);
+    source.start(startAt,offset/effectSampleRate,length/effectSampleRate);
+  }
   voices.add(voice);
 }

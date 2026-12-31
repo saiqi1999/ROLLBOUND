@@ -1,7 +1,7 @@
 import normalURL from '../../.generated/table-normals.png'
 import {rgb} from '../table/light.js'
 
-// Optional shader sections. Only the workshop loads the normal atlas.
+// Optional shader sections. Shared by the workshop and the live table.
 // Differentiate before the alpha test so a silhouette pixel has a complete
 // derivative quad. UV handedness flips for the opposing side of the board.
 export async function normalPass(state){

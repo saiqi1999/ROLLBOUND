@@ -1,0 +1,161 @@
+{
+  "version": "RB-MIX-1",
+  "figures": {
+    "height": 1.03,
+    "growth": 1,
+    "cap": 4,
+    "span": 10.1,
+    "gap": 2.15,
+    "unitColor": 0.65,
+    "unitLight": 1.33,
+    "unitContrast": 1.23,
+    "sharp": 1,
+    "preserve": 0.56,
+    "rim": 0.37,
+    "teamEdge": 0.24,
+    "allyInk": "#7ddfff",
+    "enemyInk": "#ff8261",
+    "angle": 13,
+    "dolly": 10.8,
+    "aim": 1.12,
+    "trace": 1,
+    "sparks": 0.79,
+    "dof": 1.03,
+    "glow": 2
+  },
+  "lighting": {
+    "mode": 1,
+    "strength": 1.94,
+    "azimuth": -47,
+    "elevation": 40,
+    "light": "#ffd69a",
+    "power": 1.54,
+    "fill": 0.55,
+    "spec": 0.74,
+    "rough": 0.33
+  },
+  "audio": {
+    "edits": {
+      "swish": {
+        "start": 0.0519,
+        "end": 0.9982,
+        "stretch": 1,
+        "db": 0,
+        "attack": 0,
+        "release": 0,
+        "drive": 0,
+        "shape": 0,
+        "curve": [
+          [0, -4.7],
+          [0.0328, -17.6],
+          [0.1693, -8.9],
+          [0.5868, -0.3],
+          [0.8545, 1.2],
+          [1, 0]
+        ]
+      },
+      "metal": {
+        "start": 0.108,
+        "end": 0.7005,
+        "stretch": 1.26,
+        "db": 0,
+        "attack": 0,
+        "release": 0,
+        "drive": 0,
+        "shape": 2,
+        "curve": [
+          [0, -31.7],
+          [0.3729, -2.6],
+          [0.8028, -0.3],
+          [1, -21.2]
+        ]
+      },
+      "attackSwing0": {
+        "start": 0,
+        "end": 1,
+        "stretch": 3.72,
+        "db": 0,
+        "attack": 0,
+        "release": 0,
+        "drive": 0,
+        "shape": 0,
+        "curve": [
+          [0, 0],
+          [0.1393, -12.4],
+          [0.2922, -3.8],
+          [0.4183, -9.7],
+          [0.5186, -2.4],
+          [0.6519, -11.6],
+          [1, -16.4]
+        ]
+      },
+      "chop": {
+        "start": 0,
+        "end": 1,
+        "stretch": 1,
+        "db": 0,
+        "attack": 0,
+        "release": 0,
+        "drive": 0,
+        "shape": 0,
+        "curve": [
+          [0, 0],
+          [0.0183, -14.5],
+          [0.0866, -16.6],
+          [0.1548, -9.9],
+          [1, -46.6]
+        ]
+      },
+      "bolt": {
+        "start": 0,
+        "end": 1,
+        "stretch": 1,
+        "db": 0,
+        "attack": 0,
+        "release": 0,
+        "drive": 0,
+        "shape": 0,
+        "curve": [
+          [0, -21.9],
+          [0.0375, -23.4],
+          [0.255, -3.8],
+          [0.4432, -15.1],
+          [0.9892, -29.2],
+          [1, 0]
+        ]
+      }
+    },
+    "volume": 0.53,
+    "fade": 3.1,
+    "level": 0.2,
+    "variation": 23,
+    "distance": 35,
+    "interval": 255,
+    "layer": 0.23,
+    "echo": 0.18,
+    "shop": "duel",
+    "battle": "duel",
+    "attackSwing": {
+      "pool": [
+        "chop",
+        "metal"
+      ],
+      "accent": "off",
+      "gain": 1.01
+    },
+    "attackBow": {
+      "pool": [
+        "bolt"
+      ],
+      "accent": "off",
+      "gain": 0.71
+    },
+    "attackCast": {
+      "pool": [
+        "flare"
+      ],
+      "accent": "off",
+      "gain": 1.04
+    }
+  }
+}

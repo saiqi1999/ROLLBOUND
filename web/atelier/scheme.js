@@ -2,7 +2,8 @@ import preset from '../src/tabletop/plan.json'
 import {parse} from './table/arrival.js'
 import {decodeKit} from './table/kits.js'
 import {decode,initial} from './mix/settings.js'
-import {parse as parseDesign} from './options.js'
+import approved from '../src/route.json'
+import {defaults as designDefaults,parse as parseDesign} from './options.js'
 import {unpack} from './route.js'
 import {version,readDraft} from './draft.js'
 
@@ -26,7 +27,7 @@ export function importScheme(text){
  return result
 }
 export function loadScheme(){
- const result={version,desk:desk(),mix:initial()}
+ const result={version,desk:desk(),mix:initial(),design:designDefaults(),route:structuredClone(approved)}
  let saved
  try{saved=readDraft()}catch{return result}
  for(const [id,parse] of Object.entries(codecs)){

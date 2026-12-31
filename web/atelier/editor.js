@@ -20,7 +20,6 @@ const themes=[
  ['深晶矿坑','#5940a6','#66d6ff',[7,9,18,8,28]],
  ['熔岩裂谷','#b83325','#ff912b',[11,10,13,12,22]]
 ]
-const defaults=[0,6,10,20,19,14,25,26,30]
 const history=[],W=960,H=504,canvas=$('land'),ctx=canvas.getContext('2d')
 const image=url=>{const im=new Image();im.src=url;return im}
 const ground=image(groundURL),cavern=image(cavernURL)
@@ -39,10 +38,6 @@ function theme(id){
  const [name,tint,light,items]=themes[id]
  const pos=[[8,65,12],[15,76,8],[4,10,7],[88,66,8],[4,80,7]]
  return {theme:id,tint,light,mix:46,glow:36,ambient:93,sat:110,items:items.map((v,i)=>decor(v,...pos[i]))}
-}
-function preset(i){
- const scene=defaults[i],p=[0,1,2,4,5,3,7,8,8][i]
- return {scene,depth:65,speed:55,horizon:45,zoom:100,brightness:90,saturation:96,groundColor:themes[p][1],groundMix:40,layer:[],...theme(p)}
 }
 function note(t){$('toast').textContent=t;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('toast').textContent='',2600)}
 function save(){
@@ -272,7 +267,7 @@ function wire(){
   rounds=unpack(prev);index=i;shop=mode;selected=-1;save();render()
  })
  on('reset',()=>edit(()=>{
-  const orig=preset(index),other=rounds.findIndex(r=>r.scene===orig.scene)
+  const orig=structuredClone(approved.rounds[index]),other=rounds.findIndex(r=>r.scene===orig.scene)
   if(other>=0&&other!==index){rounds[other].scene=current().scene;rounds[other].layer=current().layer}
   rounds[index]=orig;selected=-1
  }))
@@ -303,8 +298,8 @@ async function init(){
  ;[scenes,props,credits]=await Promise.all(['scenes','props','credits'].map(n=>fetch('./expedition/'+n+'.json').then(r=>r.json())))
  scenes.forEach(s=>s.layers=s.layers.map(image))
  await Promise.all([ground,cavern,...army.flat(),...scenes.flatMap(s=>s.layers)].map(im=>im.decode()))
- rounds=defaults.map((_,i)=>preset(i))
- try{const old=readPart('route');if(old)rounds=unpack(old)}catch{note('未能恢复上次布景，已打开示例')}
+ rounds=structuredClone(approved.rounds)
+ try{const old=readPart('route');if(old)rounds=unpack(old)}catch{note('未能恢复上次布景，已打开线上布景')}
  if(location.hash==='#live')rounds=structuredClone(approved.rounds)
  wire();render();requestAnimationFrame(frame)
  if(location.hash==='#credits')showCredits()

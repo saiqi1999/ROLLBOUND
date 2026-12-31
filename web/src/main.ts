@@ -7,7 +7,7 @@ import {bindShopHints} from './view/shop-hints.ts';
 import {renderFinale} from './view/finale.ts';
 import './view/game-theme.css';
 import {battleSoundCues} from './audio/battle-sounds.ts';
-import {advanceShopMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
+import {setBattleMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
 import {countHumans,LAMP_CAPACITY,chargeLimit,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,races,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
@@ -656,6 +656,7 @@ function mountBattle(){
 }
 
 function render(gifts:TagId[]=[]){
+  setBattleMusic(run.phase==='battle');
   shopHints.restart();
   dismissTooltip();
   cancelFightConfirmation();
@@ -890,7 +891,6 @@ app.addEventListener('click',event=>{
       leaveBattle();
       advance(run);
       if(teaching)prepareLesson(run);
-      if(run.phase==='shop')advanceShopMusic();
       save();
       render(gifts);
       void prepareMirrors();

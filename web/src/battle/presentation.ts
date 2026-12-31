@@ -38,3 +38,7 @@ export function heavyAttackShake(maxHealth:number){
   if(maxHealth<1_000)return 0;
   return Math.min(9,2.4+4.3*(battleUnitScale(maxHealth)-battleUnitScale(1_000)));
 }
+
+export function showHealthBar(hp:number,maximum:number){
+  return hp>0&&hp<maximum;
+}
