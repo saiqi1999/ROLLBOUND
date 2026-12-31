@@ -125,7 +125,7 @@ test('table combat presents actual fighters, handles pause, speed, fresh summons
  viewer.close()
 })
 
-test('a full fan of tags leaves the gold and refresh controls exposed on phones and tablets',()=>{
+test('the legacy spacing preset leaves gold and refresh controls exposed on phones and tablets',()=>{
  for(const aspect of [1.33,1.78,2.33]){
   const rect={width:aspect*400,height:400,top:0,left:0}
   const widen=Math.max(1,1.92/aspect)

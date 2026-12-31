@@ -3,10 +3,10 @@ import {crowd} from './staging.js'
 import {battleView} from '../../src/tabletop/staging.js'
 import published from '../../src/tabletop/mix.json'
 import {battlePass} from './battle-pass.js'
-import {samples,fanLayout} from './fan.js'
-import {handPrint} from './hand-print.js'
+import {samples} from './fan.js'
+import {tableHand} from '../../src/tabletop/hand.js'
 import {updateFan} from '../table/fan.js'
-import {ease,mix,camera} from '../table/plan.js'
+import {ease,mix} from '../table/plan.js'
 import {graphics,lightingPass} from './portable.js'
 import preset from '../../src/tabletop/plan.json'
 import {normalPass} from './relight.js'
@@ -137,11 +137,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   const battle=at?{...base,...look}:base
   const pose=battleView(battle,cfg,shownCount,at,rise)
   const p=fitCamera(pose,live.alias,width,height)
-  if(!online&&at<p.burnTime){
-   const {hand:h,fan}=scheme.design
-   const layout=fanLayout(p,camera(p,0,s.orbit),width/height,s.handCards.length,h,fan)
-   p.handStudy=handPrint(h,fan,layout)
-  }
+  if(at<p.burnTime)p.handStudy=tableHand(p,s,width/height,online?undefined:scheme.design)
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
   view.render(p,s,time,Math.round(width*dpi),Math.round(height*dpi))
   return {end:opening+clip.elapsed,count:clip.changes.findLast(c=>c.at<=Math.max(0,at-opening)).n,angle:pose.angle,dolly:pose.dolly,

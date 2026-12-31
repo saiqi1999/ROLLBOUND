@@ -32,7 +32,7 @@ body:has(#app[data-table]) {background:#0f0e15}
 }
 #app[data-table] :is(.shop,.shop-floor,.shop-rail,.shop-actions,.spin-controls,.hand-tray,#shop-hand,#reels,.reel,#wheel-panel)::before,
 #app[data-table] :is(.shop,.shop-floor,.shop-rail,.shop-actions,.spin-controls,.hand-tray,#shop-hand,#reels,.reel,#wheel-panel)::after,
-#app[data-table] :is(.hand-outgoing,.hand-dock,.hand-reopen,.arena-wrap),
+#app[data-table] :is(.hand-outgoing,.hand-dock,.arena-wrap),
 body:has(#app[data-table]) :is(.hand-ghost,.hand-arrow) {display:none!important}
 #app[data-table] :is(#wheel-panel,#reels .reel-slot,#shop-hand .hand-card,.shop-actions button,.shelf-actions button,.shop-purse){
  position:fixed!important;inset:var(--ty) auto auto var(--tx)!important;z-index:var(--tz)!important;
@@ -124,7 +124,18 @@ body:has(#app[data-table]) :is(.hand-ghost,.hand-arrow) {display:none!important}
 #app[data-table] #reels .reel-strip {visibility:hidden}
 #app[data-table] #shop-hand .hand-card::before,
 #app[data-table] #shop-hand .hand-card::after {display:none}
-#app[data-table] #shop-hand .hand-card {cursor:grab}
+/* The 3D projection already includes the tilt and the complete fold.
+   Independent CSS transforms would move the hit boxes a second time. */
+#app[data-table] #shop-hand .hand-card {cursor:grab;translate:none;rotate:none}
+#app[data-table=shop] .hand-reopen {
+ position:fixed;inset:auto 0 0;width:100%;height:max(44px,var(--table-lip,5dvh));
+ z-index:1;cursor:pointer;touch-action:manipulation;
+}
+/* Leave wheel targets above the bottom strip while aiming. One tap anywhere
+   on the exposed hand cancels the selection, including on unaffordable cards. */
+#app[data-table=shop] .shop[data-hand-collapsed] .hand-reopen {z-index:39}
+#app[data-table=shop] .shop[data-hand-collapsed] #shop-hand :is(.hand-card,.hand-face),
+#app[data-table=shop][data-hand-aiming] #shop-hand :is(.hand-card,.hand-face) {pointer-events:none!important}
 #app[data-table] #shop-hand .hand-face:disabled {cursor:default}
 
 #table-overlay{

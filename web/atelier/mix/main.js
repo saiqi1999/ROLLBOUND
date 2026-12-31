@@ -313,11 +313,20 @@ const hand=handPanel({scheme,group,controls,tableFields,desk,save,change(){
  chooseOnline(false)
  if(at||playing||demo)seek(0)
  dirty=true
-},fold(){dirty=true},zoom(on){
+},fold(){
+ if(hand.folded){gestures.clear();focus(0)}
+ dirty=true
+},zoom(on){
  if(at||demo)seek(0)
  focus(on?3:0)
  if(on)locate(.5,.89)
 }})
+// A folded hand has only a narrow visible lip, so extend its touch area upward.
+optics.addEventListener('click',event=>{
+ if(pane!=='hand'||!hand.folded||at||demo||playing)return
+ const r=optics.getBoundingClientRect()
+ if(r.bottom-event.clientY<=Math.max(44,r.height*scheme.desk.table.edge/100))hand.unfold()
+})
 const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!demo&&!playing&&!hand.folded&&!optics.classList.contains('close'),()=>scheme.desk.table)
 function rebuild(){
  $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();hand.build();buildLighting();buildStaging();sound.levels();chooseOnline(false)

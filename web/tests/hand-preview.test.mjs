@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {defaults,parse} from '../atelier/options.js'
-import {fanLayout,samples} from '../atelier/mix/fan.js'
+import {samples} from '../atelier/mix/fan.js'
+import {fanLayout,tableHand} from '../src/tabletop/hand.js'
 import {handPrint} from '../atelier/mix/hand-print.js'
 import {imprint} from '../atelier/mix/marks.js'
 import {fanPose} from '../atelier/table/fan.js'
@@ -111,7 +112,7 @@ test('3D drafts retire automatic portraits even with the previous manual corner 
  a.fan.identify=true
  a.hand.corner=true
  const {hand,fan}=parse(JSON.stringify(a))
- assert.equal(fan.mark,0)
+ assert.equal(fan.mark,4)
  assert.equal(Object.hasOwn(fan,'identify'),false)
  // No thumbnail draw during the final pass, even for the narrowest exposure.
  const print=handPrint(hand,{...fan,mark:5},{visible:.2})
@@ -122,4 +123,30 @@ test('3D drafts retire automatic portraits even with the previous manual corner 
   assert.equal(parse(JSON.stringify(a)).fan.mark,mark)
  }
  for(const bad of [{mark:6},{wear:101},{mark:1.5}])assert.throws(()=>parse(JSON.stringify({...a,fan:{...fan,...bad}})))
+})
+
+test('published hand matches the workshop at real shop counts and keeps the chosen coin',()=>{
+ const selection=defaults(),p=plan.table
+ const run=newRun(43),before=structuredClone(run)
+ const cameraOrbit=[p.orbitYaw,p.orbitPitch,p.orbitZoom]
+ const lens=camera(p,0,cameraOrbit)
+ for(const n of [1,4,8,10,16,20]){
+  const {handCards}=samples(run,{},{...selection.hand,count:n},selection.fan)
+  const state={handCards,orbit:cameraOrbit}
+  const live=tableHand(p,state,2)
+  const preview=tableHand(p,state,2,selection)
+  for(const i of [0,n-1]){
+   const args=[p,lens,2,n,i,0,0,0]
+   assert.deepEqual(live.pose(...args),preview.pose(...args))
+   const area=fold=>{
+    const {center,size,axis}=live.pose(p,lens,2,n,i,fold,0,0)
+    return corners(lens,{left:0,top:32,width:800,height:400},[i,center,p.width*size,p.length*size,axis])
+   }
+   const lip=area(1)
+   assert.ok(lip.slice(0,2).every(([,y])=>Math.abs(y-(432-400*p.edge/100))<1))
+   assert.ok(area(0).every(([x])=>x>800*.08&&x<800*.92))
+  }
+  assert.equal(handCards.length,n)
+ }
+ assert.deepEqual(run,before)
 })

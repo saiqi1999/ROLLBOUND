@@ -18,6 +18,7 @@ import {collection} from '../../atelier/table/collectibles.js'
 import {opponentName} from '../mirror-lineups.ts'
 import {cardsFor} from './model.js'
 import {bindTable} from './shop.js'
+import {tableHand} from './hand.js'
 import {combat} from './combat.js'
 import {spells} from '../data.ts'
 import {tagIds} from '../magic-tags.ts'
@@ -143,6 +144,7 @@ export async function createTable(root,onError){
    s.cursor=reduce?ready:Math.min(ready,s.cursor+dt)
    shop.update(direction(p,s.cursor).view,bounds,clock,dt)
   }
+  if(s.t<p.burnTime)p.handStudy=tableHand(p,s,width/height)
   view.render(p,s,clock,w,h)
  }
  function loop(ms){
@@ -172,6 +174,7 @@ export async function createTable(root,onError){
  return {
   mountShop(run,gifts=[]){
    attach(run,'shop')
+   root.querySelector('.hand-reopen').style.setProperty('--table-lip',plan.edge+'dvh')
    shop=bindTable(root,run,s,art.icons,view,reduce,gifts)
    frame(performance.now());raf=requestAnimationFrame(loop)
   },

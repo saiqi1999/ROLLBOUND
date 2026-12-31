@@ -1,5 +1,5 @@
 import {entryFields} from './entrance-options.js'
-import {liveWheel,livePrice,liveFace,finaleScenes} from '../src/view/selection.ts'
+import {liveWheel,liveHand,liveFan,finaleScenes} from '../src/view/selection.ts'
 import {priceNames} from './looks.js'
 import {units,unitKinds} from '../src/data.ts'
 import {tagIds} from '../src/magic-tags.ts'
@@ -21,14 +21,14 @@ export const fields={
  '棋子与数字',['size','棋子大小 %',100,55,145],['strip','攻血底板',['原版','深色一体','羊皮纸','双色分离'],1],['numbers','字号 %',100,70,145],['showStats','显示攻血',true],['badges','显示状态',true],['density','上阵数量',16,1,16],
  '转动节奏',['roll','首列转动 ms',600,100,1800,10],['stagger','逐列延迟 ms',110,0,450,5]],
  fan:[
-  ['flow','展开方式',['随张数增加','固定上限','线上间距'],0],
-  ['start','起扩张数',4,1,8],['full','铺满张数',10,9,20],
-  ['narrow','少牌占宽 %',58,32,85],['wide','最大占宽 %',95,50,100],
-  ['lower','多牌下沉 %',4,0,12],['mark','价签印法',['墨旗','素印','日轮','封蜡','古币','隐藏'],0],
-  ['wear','磨损',40,0,100],
-  ['owned','持有标签在左',false],['fit','价签适应露边',true],
-  ['outline','数字描边',1,0,5],['glint','价签提亮 %',100,50,205],
-  ['inset','离边距离',3,0,22],['style','卡面模板',['桌面纸牌','自选排版'],0]],
+  ['flow','展开方式',['随张数增加','固定上限','旧版间距'],liveFan.flow],
+  ['start','起扩张数',liveFan.start,1,8],['full','铺满张数',liveFan.full,9,20],
+  ['narrow','少牌占宽 %',liveFan.narrow,32,85],['wide','最大占宽 %',liveFan.wide,50,100],
+  ['lower','多牌下沉 %',liveFan.lower,0,12],['mark','价签印法',['墨旗','素印','日轮','封蜡','古币','隐藏'],liveFan.mark],
+  ['wear','磨损',liveFan.wear,0,100],
+  ['owned','持有标签在左',liveFan.owned],['fit','价签适应露边',liveFan.fit],
+  ['outline','数字描边',liveFan.outline,0,5],['glint','价签提亮 %',liveFan.glint,50,205],
+  ['inset','离边距离',liveFan.inset,0,22],['style','卡面模板',['桌面纸牌','自选排版'],liveFan.style]],
  hand:['卡面构图',['composition','信息布局',['原版牌头','中腰名牌 · 底角攻血','顶端名字 · 底角攻血'],0],['land','插画背景',['洞穴','分种族风景','分色斜纹'],0],['sky','背景明度 %',91,10,145],
  '价格 · 选款与排版',['price','价格样式',priceNames,5],['anchor','锚点',['牌头预留位','左上','右上','左中','右中','左下','右下','顶部居中'],0],['priceX','横移 %',0,-45,45],['priceY','纵移 %',0,-45,45],['priceSize','整体大小 %',100,55,165],['priceFont','数字大小 %',100,65,145],['priceAngle','旋转 °',0,-45,45],['coinMode','金币图标',['款式默认','显示','隐藏'],0],['priceCoin','图标大小 %',100,50,160],['priceDepth','厚度 px',2,0,6],['shine','高光 %',55,0,100],['priceGlow','外发光 px',0,0,15],['priceTint','自定配色',false],['priceBase','底色','#302530'],['priceTrim','镶边','#ae784c'],['priceInk','数字颜色','#fff2b3'],['priceDemo','预览价格',['实际价格','1 金','3 金','9 金','12 金','99 金'],0],
  '扇形与卡框',['count','手牌张数',6,1,20],['deck','预览组合',['混合手牌','全棋子','法术与标签']],['hero','首张棋子',unitKinds.map(k=>units[k].name),unitKinds.indexOf('wizard')],['width','固定牌宽 %',100,65,125],['spread','重叠宽度 %',8,0,78],['angle','两侧倾角 °',8,0,25],['rise','弧高 %',2,0,12],['frame','外框',['原版','黄铜铆边','木纹羊皮','银蓝切角','按等级镶边','深色简框']],['border','卡框粗细',3,1,10],['scale','主图大小 %',100,55,150],['corner','左侧识别角标',false],['names','显示个人名',true],['info','详情按钮',true],
@@ -50,7 +50,7 @@ export function defaults(){
   version:'RB2',entry:defs('entry'),fan:defs('fan'),
   wheel:{...defs('wheel'),...liveWheel,strength:17,beam:0,target:'#a9ff84',scatter:0,travel:0,pause:0,sparks:0,
    edge:0,metal:'#b0925f',rim:6,inside:0,alpha:33,grid:2,gap:5,radius:7,size:132,strip:0,numbers:145},
-  hand:{...defs('hand'),...livePrice,...liveFace,count:7,deck:0,hero:32},tags,
+  hand:{...defs('hand'),...liveHand,count:8,deck:0,hero:32},tags,
   ui:{...defs('ui'),skin:0,keep:false,weight:800,radius:16,line:4,shadow:7},
   layout:{shop:{轮盘:{...defs('region'),font:98,align:3}}},
   end:outcomes.map((_,i)=>({...defs('end'),scene:finaleScenes[i],title:i?'远征失败':'远征凯旋',

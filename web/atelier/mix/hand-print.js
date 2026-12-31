@@ -48,7 +48,7 @@ function description(c,lines,h,p,top){
 export function handPrint(h,fan,layout){
  const visible=layout.visible
  const custom=!!fan.style
- const key=JSON.stringify([h,fan,Math.round(visible*240)])
+ const key=JSON.stringify([h,fan,fan.fit?Math.round(visible*240):0])
  function heading(c,card,p){
   const {text}=engraving(c)
   const name=custom&&h.names&&card.personalName

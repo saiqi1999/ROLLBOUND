@@ -58,7 +58,7 @@ test('live ripple lands after 913 ms and four overlapping purchases finish indep
  assert.deepEqual(timing(entry),{hit:913,end:1323})
  assert.deepEqual([0,1,2,3].map(i=>i*entry.interval+timing(entry).hit),[913,1088,1263,1438])
  assert.deepEqual([entry.edgeColor,entry.edgeWidth,entry.edgeGlow,entry.release,entry.hitColor],['#00ffff',1,11,3,'#ffffff'])
- assert.deepEqual([hand.land,hand.priceFont,hand.shine],[0,110,53])
+ assert.deepEqual([hand.land,hand.priceFont,hand.shine],[0,133,53])
  assert.deepEqual(parse(JSON.stringify(p)),p)
  p.layout={}
  assert.deepEqual(parse(JSON.stringify(p)).layout,{})

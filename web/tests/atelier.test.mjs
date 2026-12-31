@@ -69,9 +69,12 @@ test('live workshop defaults use the shop reel and buff timings and keep custom 
  assert.equal(parse(JSON.stringify(p)).wheel.native,false)
 })
 
-test('shop selection restores the riveted badge, fan and finale backdrops',()=>{
- const {hand,end}=parse(JSON.stringify(defaults()))
- assert.deepEqual([hand.price,hand.anchor,hand.priceX,hand.priceY,hand.priceSize,hand.priceAngle],[7,1,-4,-4,132,0])
+test('shop selection restores the approved coin, hand fan and finale backdrops',()=>{
+ const {hand,fan,end}=parse(JSON.stringify(defaults()))
+ assert.deepEqual([hand.price,hand.anchor,hand.priceX,hand.priceY,hand.priceSize,hand.priceAngle],[7,1,2,-9,132,0])
+ assert.deepEqual([hand.count,hand.priceDepth,hand.priceGlow,hand.priceFont],[8,5,9,133])
+ assert.deepEqual(fan,{flow:0,start:4,full:10,narrow:58,wide:83,lower:4,mark:4,wear:63,
+  owned:false,fit:false,outline:2,glint:100,inset:3,style:0})
  assert.deepEqual([hand.scale,hand.rise,hand.priceDemo],[124,5,0])
  assert.deepEqual(end.map(e=>e.scene),[6,5])
 })

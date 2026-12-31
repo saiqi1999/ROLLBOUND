@@ -136,7 +136,8 @@ export function prefab(atlas,art,heroes,price){
   images=new Map()
   function paint(id,card,page){
    if(!card)return
-   const study=id.startsWith('h')?p.handStudy:null
+   // Keep the same print on a gifted or dissolving hand card after its ID changes.
+   const study=card.price!=null||card.count?p.handStudy:null
    const key=JSON.stringify(card,(k,v)=>v?.src??v)+(study?.key??'')
    let entry=pages.get(page)
    if(!entry||key!==entry.key){
