@@ -95,7 +95,9 @@ test('attack light and flash have independent strengths and lifetimes and never 
 })
 test('published desk battle locks the lens to opening count and separates the light and flash cutoffs',()=>{
  const {figures,staging}=published
- assert.deepEqual(initial(),published)
+ assert.deepEqual(initial(),decode(JSON.stringify(published)))
+ assert.equal(initial().staging.overhead.mode,0)
+ for(const [id,group] of Object.entries(staging))for(const [key,v] of Object.entries(group))assert.equal(initial().staging[id][key],v)
  const base={...figures,fov:40}
  assert.deepEqual(battleView(base,staging,32,0,4),base)
  const shot=n=>battleView(base,staging,n,7,4)

@@ -1,3 +1,4 @@
+import {ranks,balance,rankGuide} from './diagonal.js'
 import {sections as stageGroups,defaults as stageDefaults,presets} from './staging.js'
 import {workshopFrame,failed} from './portable.js'
 import './style.css'
@@ -22,7 +23,7 @@ for(let n=1;n<=16;n++)$('count').add(new Option(n+' 对 '+n,n,n===7,n===7))
 if(start==='lighting')$('count').value='3'
 if(stageGroups[start])$('count').value='16'
 let sweep=false,phase=0
-let cfg=scheme.mix,notice,view,at=startShop?0:['lighting','formation','camera'].includes(start)?shots.stand:shots.fight,end=opening+8,boost=32
+let cfg=scheme.mix,notice,view,at=startShop?0:['lighting','formation','camera','overhead'].includes(start)?shots.stand:shots.fight,end=opening+8,boost=32
 let comparing=false,playing=false,track=null,dirty=true,pane='units',previous=0
 
 function message(text){
@@ -132,19 +133,40 @@ function buildVisual(){
   }
  }
 }
+function updateGuide(){
+ const cfg=scheme.mix.staging.formation
+ if(cfg.mode===4&&$('rankGuide'))rankGuide($('rankGuide'),cfg,Number($('count').value))
+}
+let moveLamp
 function buildStaging(){
  for(const [id,groups] of Object.entries(stageGroups)){
   const host=$(id+'Fields'),options=document.createElement('div')
   options.className='row stage-options'
   host.replaceChildren(options)
   const state=cfg.staging[id]
-  function update(){
+  const fields={},diagonal=id==='formation'?document.createElement('div'):null
+  function update(key){
    chooseOnline(false)
+   if(id==='overhead'&&key&&key!=='mode'){
+    state.mode=1;fields.mode.value='1'
+   }
+   if(diagonal){
+    const enabled=state.mode===4
+    diagonal.hidden=!enabled
+    fields.lanes.parentNode.hidden=enabled
+    fields.bend.parentNode.hidden=state.mode!==3
+    fields.offset.parentNode.hidden=!(enabled||state.mode===2)
+    if(enabled){
+     if(ranks.includes(key))balance(state,key)
+     for(const k of ranks){
+      fields[k].value=state[k]
+      fields[k].nextElementSibling.textContent=state[k]+' 人'
+     }
+     updateGuide()
+    }
+   }
    for(const b of options.children)
     attr(b,Object.entries(presets[id][b.textContent]).every(([k,v])=>state[k]===v))
-   for(const [k,label] of [['offset','错列幅度'],['bend','弧阵弯度']]){
-    if(id==='formation')host.querySelector('[aria-label="'+label+'"]').parentNode.hidden=state.mode!==(k==='offset'?2:3)
-   }
   }
   for(const [name,values] of Object.entries(presets[id])){
    const b=document.createElement('button')
@@ -152,7 +174,24 @@ function buildStaging(){
    b.onclick=()=>{Object.assign(state,values);buildStaging();save()}
    options.append(b)
   }
-  for(const [name,fields] of Object.entries(groups))controls(group(host,name),fields,state,update)
+  if(id==='overhead')moveLamp=(x,z)=>{
+   for(const [k,value] of [['x',x],['z',z]]){
+    const input=fields[k]
+    input.value=String(value)
+    state[k]=input.valueAsNumber
+    input.nextElementSibling.textContent=state[k].toFixed(2)
+   }
+   update('x')
+  }
+  if(diagonal){
+   diagonal.innerHTML='<div id="rankGuide" aria-live="polite"></div>'
+   host.append(diagonal)
+  }
+  for(const [name,rows] of Object.entries(groups)){
+   const box=group(name==='斜拉交错'?diagonal:host,name)
+   controls(box,rows,state,update)
+   for(const [key,label] of rows)fields[key]=box.querySelector('[aria-label="'+label+'"]')
+  }
   update()
  }
 }
@@ -266,7 +305,15 @@ $('centerPurse').onclick=()=>{
  seek(0);setPurse(p.purseX,p.purseZ);save()
 }
 $('walletFunds').oninput=e=>{dirty=true;$('amount').textContent=e.target.value+' 金'}
+function placeLamp(e){
+ const p=view?.point(e.clientX,e.clientY,0)
+ if(p)moveLamp(p[0],p[2])
+}
+$('centerLamp').onclick=()=>{moveLamp(0,0);save()}
 optics.onpointerdown=e=>{
+ if(pane==='overhead'&&at>=rise&&!playing&&!comparing&&e.isPrimary&&!optics.classList.contains('close')){
+  optics.setPointerCapture(e.pointerId);drag={lamp:true};placeLamp(e);return
+ }
  if(pane==='wallet'&&!at&&!playing&&e.isPrimary){
   optics.setPointerCapture(e.pointerId);drag={wallet:true};place(e);return
  }
@@ -275,10 +322,11 @@ optics.onpointerdown=e=>{
  drag={x:e.clientX,y:e.clientY,u:centerX,v:centerY}
 }
 optics.onpointermove=e=>{
+ if(drag?.lamp){placeLamp(e);return}
  if(drag?.wallet){place(e);return}
  if(drag)locate(drag.u-(e.clientX-drag.x)/optics.clientWidth/1.8,drag.v-(e.clientY-drag.y)/optics.clientHeight/1.8)
 }
-optics.onlostpointercapture=()=>{if(drag?.wallet)save();drag=null}
+optics.onlostpointercapture=()=>{if(drag?.wallet||drag?.lamp)save();drag=null}
 function sweepLight(on){
  sweep=on;phase=0;dirty=true
  attr($('sweep'),on);$('sweep').textContent=on?'停止扫光':'扫光预览'
@@ -339,7 +387,7 @@ const select=tabs(document.querySelector('.tabs'),next=>{
  if(pane==='wave')wave.stop()
  if(pane==='lighting')sweepLight(false)
  $('lensReadout').hidden=!stageGroups[next]
- pane=next;optics.classList.toggle('move-wallet',pane==='wallet'&&!at);$('panel').scrollTop=0
+ pane=next;position();$('panel').scrollTop=0
  if(next==='wave')wave.open()
  if(matchMedia('(max-width:739px), (max-width:1020px) and (orientation:portrait)').matches){
   const top=document.querySelector('.tabs').getBoundingClientRect().top
@@ -412,6 +460,7 @@ $('fxTime').oninput=e=>{
 }
 function position(){
  optics.classList.toggle('move-wallet',pane==='wallet'&&!at)
+ optics.classList.toggle('move-light',pane==='overhead'&&at>=rise)
  const slot=at===0?'shop':at<rise?'reveal':at<opening-.25?'rise':at<opening?'stand':'fight'
  for(const el of all('[data-shot]'))el.classList.toggle('selected',el.dataset.shot===slot)
  $('clock').value=at;$('clockText').textContent=at.toFixed(1)+' s'
@@ -440,6 +489,7 @@ document.addEventListener('keydown',e=>{
  if(e.code==='Space'&&!$('dialog').open&&!e.target.closest('input,button,select,textarea')){e.preventDefault();$('play').click()}
 })
 function prepare(){
+ updateGuide()
  if(!view)return
  end=view.prepare(Number($('count').value),boost)
  $('clock').max=end;seek(Math.min(at,end))

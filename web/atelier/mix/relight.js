@@ -4,12 +4,13 @@ import {rgb} from '../table/light.js'
 // Optional shader sections. Shared by the workshop and the live table.
 // Differentiate before the alpha test so a silhouette pixel has a complete
 // derivative quad. UV handedness flips for the opposing side of the board.
-export async function normalPass(state){
+export async function normalPass(state,retainNormal=false){
  const image=new Image()
  image.src=normalURL
  await image.decode()
  return {image,
  uniforms:`
+ ${retainNormal?'#define WORKSHOP_NORMAL\n vec3 workshopNormal;':''}
  uniform sampler2D reliefMap;
  uniform vec4 sculpt;
  uniform vec3 lamp,normalLightColor;
@@ -26,6 +27,7 @@ export async function normalPass(state){
   vec3 T=normalize((dxP*dvv.y-dyP*duv.y)*hand);
   vec3 B=normalize((dxP*dvv.x-dyP*duv.x)*hand);
   vec3 face=normalize(n*map.z+sculpt.x*(T*map.x+B*map.y));
+  ${retainNormal?'workshopNormal=face;':''}
   float diffuse=max(dot(face,lamp),0.);
   float edge=pow(1.-max(0.,dot(face,v)),2.);
   vec3 specDir=normalize(v+lamp);

@@ -2,7 +2,7 @@ import {attackContactMs} from '../../src/battle/attack-presentation.ts'
 import {crowd} from './staging.js'
 import {battleView} from '../../src/tabletop/staging.js'
 import published from '../../src/tabletop/mix.json'
-import {battlePass} from './battle-pass.js'
+import {workshopPass,overheadFrame} from './overhead.js'
 import {samples} from './fan.js'
 import {tableHand} from '../../src/tabletop/hand.js'
 import {updateFan} from '../table/fan.js'
@@ -31,7 +31,7 @@ export function retime(base){
 }
 
 export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight){
- const mode={...graphics(canvas),battlePass},pass=await lightingPass(mode,()=>normalPass(getLight))
+ const mode={...graphics(canvas),battlePass:workshopPass},pass=await lightingPass(mode,()=>normalPass(getLight,true))
  const {view,art,studio,kit,refreshModels}=await tableScene(canvas,viewport,invalidate,{kit:{...scheme.desk.kit},normalPass:pass,graphics:mode})
  let base=scheme.desk.table,online=false,rosterSize,boost,layout
  let previousCount,transition,shownCount
@@ -81,7 +81,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   return updateFan(s,base,dt)
  }
  live.project=(_,cam)=>{lens=cam}
- function point(x,y){return lens&&tablePoint(lens,pointer(canvas.getBoundingClientRect(),x,y),.32)}
+ function point(x,y,height=.32){return lens&&tablePoint(lens,pointer(canvas.getBoundingClientRect(),x,y),height)}
  let clip,viewer,last=-1,index=0
  function prepare(count,hp){
   if(count!==rosterSize&&shownCount!==undefined){
@@ -136,6 +136,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   if(progress<1)invalidate()
   const battle=at?{...base,...look}:base
   const pose=battleView(battle,cfg,shownCount,at,rise)
+  if(pose.battleFX)pose.battleFX.overhead=overheadFrame(cfg.overhead,at-rise+.6)
   const p=fitCamera(pose,live.alias,width,height)
   if(at<p.burnTime)p.handStudy=tableHand(p,s,width/height,online?undefined:scheme.design)
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
