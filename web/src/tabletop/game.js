@@ -1,6 +1,9 @@
 import './table.css'
 import preset from './plan.json'
 import published from './mix.json'
+import {battlePass} from '../../atelier/mix/battle-pass.js'
+import {battleView} from './staging.js'
+import {deployed} from '../battle/unit-state.ts'
 import {normalPass} from '../../atelier/mix/relight.js'
 import sheet from '../../.generated/table.json'
 import sheetURL from '../../.generated/table.png'
@@ -65,6 +68,7 @@ export async function tableScene(canvas,viewport,invalidate=()=>{},workshop){
  // A slow portrait download must not keep the shop from opening.
  const atlas=pages(),kit=workshop?.kit??preset.kit
  if(workshop)Object.assign(atlas,workshop.graphics)
+ else atlas.battlePass=battlePass
  // Page 31 and the two pages beside the hand are occupied in full shops.
  // Isolate the pet, action glyphs and prices from the live card cache.
  atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
@@ -125,17 +129,19 @@ export async function createTable(root,onError){
   const bounds=canvas.getBoundingClientRect(),{width,height}=bounds
   if(!width||!height)return
   // Keep the brass controls in reach on narrow windows and tablets.
-  const p=fitCamera(arena?battlePlan:plan,s.live.alias,width,height)
+  let pose=plan
+  if(arena){
+   s.t=arena.tick(dt,bounds)
+   s.cursor=ready+s.t
+   viewport.classList.toggle('introducing',s.t<delay)
+   pose=battleView(battlePlan,published.staging,s.openingCount,s.t,delay)
+  }
+  const p=fitCamera(pose,s.live.alias,width,height)
   const dpr=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))/p.pixel
   const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr))
   if(shop){
    s.cursor=reduce?ready:Math.min(ready,s.cursor+dt)
    shop.update(direction(p,s.cursor).view,bounds,clock,dt)
-  }
-  if(arena){
-   s.t=arena.tick(dt,bounds)
-   s.cursor=ready+s.t
-   viewport.classList.toggle('introducing',s.t<delay)
   }
   view.render(p,s,clock,w,h)
  }
@@ -174,6 +180,8 @@ export async function createTable(root,onError){
    const old=s
    attach(run,'battle')
    Object.assign(s,cardsFor(run,art.icons,frozenShopSlots(run)))
+   // Keep the opening lens on resume and replay even after casualties.
+   s.openingCount=(run.history[0]??state).units.filter(deployed).length
    s.live.alias=opponentName(run)
    s.live.party=state.units.filter(u=>u.side===1&&!u.temporary).map(u=>u.kind)
    s.money=0

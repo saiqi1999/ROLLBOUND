@@ -70,7 +70,7 @@ test('published lighting, camera and edited attack clips match a fresh workshop 
  assert.deepEqual(mix.lighting,liveLight)
  assert.deepEqual(mix.figures,live)
  for(const [key,value] of Object.entries(live))if(key in table)assert.equal(table[key],value)
- assert.deepEqual([live.span,live.height,live.gap,live.sharp,liveLight.mode,liveLight.strength],[10.1,1.03,2.15,1,1,1.94])
+ assert.deepEqual([live.span,live.height,live.gap,live.sharp,liveLight.mode,liveLight.strength],[10.1,1,2.15,1,1,.52])
  assert.deepEqual([mix.audio.shop,mix.audio.battle,mix.audio.volume],['duel','duel',.53])
  mix.audio.edits.bolt.curve.length=0
  assert.ok(initial().audio.edits.bolt.curve.length>1)

@@ -1,3 +1,5 @@
+import published from '../tabletop/mix.json' with {type:'json'};
+import {arrange,type Formation} from './formation.ts';
 import {applyAura} from '../summons.ts';
 import {hasRace,units} from '../data.ts';
 import {capStat,HEALTH_MULTIPLIER} from '../health.ts';
@@ -36,7 +38,7 @@ function recordClones(clones:Unit[],record:RecordMoment){
   }
 }
 
-export function createBattle(plan:BattlePlan):Battle{
+export function createBattle(plan:BattlePlan,formation:Formation=published.staging.formation):Battle{
   const healthScale=plan.healthScale??HEALTH_MULTIPLIER;
   const friendly=plan.undeadAura??0;
   const allies=plan.allies.map(ally=>{
@@ -80,6 +82,7 @@ export function createBattle(plan:BattlePlan):Battle{
     battle.reserves[side]=order.slice(starters).map(unit=>unit.id);
   }
   deployClones(battle,battle.units.filter(deployed),[!!plan.recordedAllies,!!mirror?.undeadAura]);
+  arrange(battle,formation);
   return battle;
 }
 

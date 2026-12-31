@@ -1,5 +1,7 @@
-import {clamp,ease,mix} from '../table/plan.js'
-import {COMBAT} from '../../src/battle/model.ts'
+import {ease} from '../table/plan.js'
+import published from '../../src/tabletop/mix.json' with {type:'json'}
+export {arrange} from '../../src/battle/formation.ts'
+export {cameraMix,lightingFrame} from '../../src/tabletop/staging.js'
 import {deployed} from '../../src/battle/unit-state.ts'
 
 // The published lens in figures is the small-party endpoint. Only these
@@ -14,7 +16,7 @@ export const sections={
   ['angle','满编俯角',23,8,45,1,'°'],['dolly','满编距离',11.7,7,17,.1],
   ['aim','满编取景高度',.94,0,2,.02],['fov','满编视野',39,28,55,1,'°']]},
  formation:{'开战前排布':[
-  ['mode','队形',2,['线上原阵','方阵','错列','弧阵']],
+  ['mode','队形',2,['原始散阵','方阵','错列','弧阵']],
   ['lanes','纵深排数',4,3,5,1,' 排'],['width','横向展开',286,210,320,1],
   ['depth','纵深展开',512,340,570,2],['front','前线位置',370,360,430,1],
   ['offset','错列幅度',.48,0,.9,.02],['bend','弧阵弯度',42,0,70,1]]},
@@ -35,14 +37,14 @@ export const sections={
 export const presets={
  camera:{'固定':{mode:0},'缓慢抬升':{mode:1,angle:23,dolly:11.7,aim:.94,fov:39,duration:1.85,curve:0},
   '随战局收近':{mode:2,angle:26,dolly:12.2,aim:.82,fov:38,duration:2.1,lag:2.8,curve:0}},
- formation:{'线上原阵':{mode:0},'整齐四排':{mode:1,lanes:4},'交错四排':{mode:2,lanes:4,offset:.48},'五排弧阵':{mode:3,lanes:5,bend:45}},
+ formation:{'原始散阵':{mode:0},'整齐四排':{mode:1,lanes:4},'交错四排':{mode:2,lanes:4,offset:.48},'五排弧阵':{mode:3,lanes:5,bend:45}},
  impact:{'仅闪白':{power:0,white:.64},'烛光':{power:2.5,color:'#ffb966',white:.48,shadow:.84},'冷光':{power:2.2,color:'#9bdcff',white:.36,shadow:.76}},
  layers:{'统一倍率':Object.fromEntries(Object.keys(defaults('layers')).map(k=>[k,1])),
-  '轮廓清晰':defaults('layers'),'暗背景':{backExposure:.72,backGlow:.64,deskExposure:.86,unitExposure:1.06}}
+  '轮廓清晰':Object.fromEntries(Object.values(sections.layers).flat().map(([k,,v])=>[k,v])),'暗背景':{backExposure:.72,backGlow:.64,deskExposure:.86,unitExposure:1.06}}
 }
 export function defaults(id){
  const rows=Object.values(sections[id]).flat()
- return Object.fromEntries(rows.map(([k,,v])=>[k,v]))
+ return Object.fromEntries(rows.map(([k,,v])=>[k,published.staging[id]?.[k]??v]))
 }
 export function stageSettings(raw){
  if(raw!==undefined&&(!raw||typeof raw!=='object'||Array.isArray(raw)))throw Error('请检查战场方案')
@@ -62,26 +64,6 @@ export function stageSettings(raw){
  return result
 }
 
-// Position the actual preview actors once, before resolving tick zero. All
-// subsequent targets, paths, casualties and summons come from the simulator.
-export function arrange(first,cfg){
- if(!cfg?.mode)return
- for(const side of [0,1]){
-  const team=first.units.filter(u=>u.side===side&&deployed(u))
-  const lanes=Math.min(cfg.lanes,team.length)
-  const files=Math.ceil(team.length/lanes)
-  const shift=cfg.mode===2&&files>1?cfg.offset:0
-  const bend=cfg.mode===3?Math.min(cfg.bend,cfg.front-COMBAT.fieldMargin-cfg.width):0
-  const dx=cfg.width/Math.max(1,files-1+shift)
-  team.forEach((u,i)=>{
-   const row=i%lanes,col=Math.floor(i/lanes),n=Math.ceil((team.length-row)/lanes)
-   const offset=lanes===1?0:row/(lanes-1)-.5
-   const y=COMBAT.height/2+offset*cfg.depth*(lanes-1)/(cfg.lanes-1)
-   const x=cfg.front-dx*(col+(files-n)/2+(row%2)*shift)-bend*4*offset*offset
-   first.runtime.actors[u.id].position={x:side?COMBAT.width-x:x,y}
-  })
- }
-}
 export function headcounts(first,frames){
  const size=b=>b.units.filter(deployed).length
  const changes=[{at:0,n:size(first)}]
@@ -98,31 +80,4 @@ export function crowd(cfg,changes,time){
  if(cfg.mode===2)for(let i=1;i<changes.length&&changes[i].at<=time;i++)
   n+=(changes[i].n-changes[i-1].n)*ease((time-changes[i].at)/cfg.lag)
  return n
-}
-export function cameraMix(p,cfg,n,time,rise){
- if(!cfg?.mode)return p
- const u=clamp((n-cfg.start)/(cfg.full-cfg.start))
- const t=ease(cfg.curve===1?1-(1-u)**2:cfg.curve===2?u*u:u)*ease((time-rise)/cfg.duration)
- const out={...p}
- for(const k of ['angle','dolly','aim','fov'])out[k]=mix(p[k],cfg[k],t)
- return out
-}
-
-// Effects are frame-local. The light rises on the actual contact frame,
-// then falls off on the same playback clock as the fighter animation.
-export function lightingFrame(staging,elapsed=1){
- const {impact}=staging
- const layers={...staging.layers}
- if(elapsed<.6){
-  const t=ease(elapsed/.6)
-  for(const k in layers)layers[k]=mix(1,layers[k],t)
- }
- const lights=[]
- return {impact,layers,lights,
-  flash(age){return age>=0&&age*1000<impact.flash?impact.white:0},
-  hit(q,side,age){
-   if(!impact.power||!(age>=0&&age*1000<impact.life))return
-   const strength=impact.power*(1-ease(age*1000/impact.life))
-   lights.push([q[0]+(side?-1:1)*impact.reach,impact.height,q[2]+impact.reach*.78,strength])
-  }}
 }

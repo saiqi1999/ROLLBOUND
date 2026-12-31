@@ -1,18 +1,18 @@
 {
   "version": "RB-MIX-1",
   "figures": {
-    "height": 1.03,
-    "growth": 1,
+    "height": 1,
+    "growth": 1.14,
     "cap": 4,
     "span": 10.1,
     "gap": 2.15,
-    "unitColor": 0.65,
+    "unitColor": 0.62,
     "unitLight": 1.33,
     "unitContrast": 1.23,
     "sharp": 1,
     "preserve": 0.56,
-    "rim": 0.37,
-    "teamEdge": 0.24,
+    "rim": 0.04,
+    "teamEdge": 0.26,
     "allyInk": "#7ddfff",
     "enemyInk": "#ff8261",
     "angle": 13,
@@ -25,14 +25,14 @@
   },
   "lighting": {
     "mode": 1,
-    "strength": 1.94,
-    "azimuth": -47,
+    "strength": 0.52,
+    "azimuth": -72,
     "elevation": 40,
     "light": "#ffd69a",
     "power": 1.54,
     "fill": 0.55,
     "spec": 0.74,
-    "rough": 0.33
+    "rough": 0.63
   },
   "audio": {
     "edits": {
@@ -156,6 +156,60 @@
       ],
       "accent": "off",
       "gain": 1.04
+    }
+  },
+  "staging": {
+    "camera": {
+      "mode": 1,
+      "start": 6,
+      "full": 32,
+      "curve": 0,
+      "duration": 1.85,
+      "lag": 2.4,
+      "angle": 23,
+      "dolly": 11.7,
+      "aim": 0.94,
+      "fov": 39
+    },
+    "formation": {
+      "mode": 3,
+      "lanes": 5,
+      "width": 292,
+      "depth": 570,
+      "front": 387,
+      "offset": 0.48,
+      "bend": 51
+    },
+    "impact": {
+      "white": 0.71,
+      "flash": 65,
+      "trail": 0.48,
+      "color": "#ffb966",
+      "power": 1.4,
+      "radius": 2.4,
+      "height": 0.8,
+      "reach": 0.66,
+      "life": 70,
+      "bounce": 0.74,
+      "shadow": 0.84,
+      "limit": 3
+    },
+    "layers": {
+      "unitBlur": 0,
+      "unitGlow": 0.09,
+      "unitShade": 0.06,
+      "unitExposure": 1.1,
+      "unitGrade": 0.53,
+      "deskBlur": 0.6,
+      "deskGlow": 0.97,
+      "deskShade": 1.5,
+      "deskExposure": 1.03,
+      "deskGrade": 1,
+      "backBlur": 1.06,
+      "backGlow": 1.28,
+      "backShade": 1.5,
+      "backExposure": 1.26,
+      "backGrade": 1
     }
   }
 }

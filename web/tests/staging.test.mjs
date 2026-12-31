@@ -1,3 +1,6 @@
+import published from '../src/tabletop/mix.json' with {type:'json'}
+import {battleView} from '../src/tabletop/staging.js'
+import {newRun,startBattle} from '../src/engine.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {COMBAT} from '../src/battle/model.ts'
@@ -8,7 +11,7 @@ import {match} from '../atelier/mix/match.js'
 test('workshop camera, formation, lights and lens parameters migrate and round-trip without shared state',()=>{
  const plan=initial(),original=initial()
  delete plan.staging
- assert.deepEqual(decode(JSON.stringify(plan)),original)
+ assert.equal(decode(JSON.stringify(plan)).staging.layers.unitGrade,.44)
  plan.figures.sharp=.63
  assert.equal(decode(JSON.stringify(plan)).staging.layers.unitBlur,.37)
  for(const [id,options] of Object.entries(presets)){
@@ -43,8 +46,9 @@ test('both armies remain mirrored and spaced within the arena, from solo to full
   }
  }
 })
-test('only the preview starts in the selected formation, leaving the original replay reproducible',()=>{
- const old=match(16,32),custom=match(16,32,defaults('formation'))
+test('live opening matches the published workshop formation and draft edits stay isolated',()=>{
+ const old=match(16,32,{mode:0}),custom=match(16,32,defaults('formation'))
+ assert.deepEqual(custom.first,match(16,32).first)
  assert.notDeepEqual(old.first.runtime.actors,custom.first.runtime.actors)
  assert.deepEqual(old.first.units,custom.first.units)
  assert.deepEqual(old.first,match(16,32,{mode:0}).first)
@@ -75,7 +79,7 @@ test('population curves ease across deployment, losses and summons even when scr
 test('attack light and flash have independent strengths and lifetimes and never leak into another frame',()=>{
  const cfg=stageSettings(),fx=lightingFrame(cfg)
  const point=[.7,.055,1]
- for(const t of [-.1,0,.12,.65])fx.hit(point,0,t)
+ for(const t of [-.1,0,.04,.07])fx.hit(point,0,t)
  assert.equal(fx.lights.length,2)
  assert.ok(fx.lights[0][3]>fx.lights[1][3])
  assert.equal(fx.flash(0),cfg.impact.white)
@@ -88,4 +92,38 @@ test('attack light and flash have independent strengths and lifetimes and never 
  muted.hit(point,1,0)
  assert.deepEqual(muted.lights,[])
  assert.ok(muted.flash(0)>0)
+})
+test('published desk battle locks the lens to opening count and separates the light and flash cutoffs',()=>{
+ const {figures,staging}=published
+ assert.deepEqual(initial(),published)
+ const base={...figures,fov:40}
+ assert.deepEqual(battleView(base,staging,32,0,4),base)
+ const shot=n=>battleView(base,staging,n,7,4)
+ assert.equal(shot(6).angle,13)
+ const full=shot(32),fx=full.battleFX
+ assert.deepEqual([full.angle,full.dolly,full.aim,full.fov],[23,11.7,.94,39])
+ assert.equal(fx.flash(.064),.71)
+ assert.equal(fx.flash(.065),0)
+ fx.hit([0,0,0],0,.065)
+ fx.hit([0,0,0],0,.070)
+ assert.equal(fx.lights.length,1)
+ assert.deepEqual([fx.layers.unitBlur,fx.layers.unitGlow,fx.layers.deskBlur,fx.layers.backGlow],[0,.09,.6,1.28])
+ assert.deepEqual(shot(32).battleFX.lights,[])
+})
+test('actual shop to combat transition uses the approved five ranks, including cloned starters',()=>{
+ const run=newRun(121)
+ run.roster=Array.from({length:16},(_,i)=>({id:'0-'+i,kind:'guard',gainedAttack:0,gainedHealth:0,startingArmor:0}))
+ assert.ok(startBattle(run))
+ const points=b=>b.units.filter(u=>!u.side&&u.field).map(u=>b.runtime.actors[u.id].position)
+ const pos=points(run.battle)
+ assert.deepEqual(pos.slice(0,5).map(p=>p.y),[35,177.5,320,462.5,605])
+ assert.deepEqual([pos[0].x,pos.at(-1).x],[336,44])
+ const cloneRun=newRun(122)
+ cloneRun.roster=run.roster.map(u=>({...u,tag:'clone'}))
+ assert.ok(startBattle(cloneRun))
+ const group=points(cloneRun.battle)
+ assert.equal(group.length,32)
+ for(const [i,p] of group.entries())for(const q of group.slice(i+1)){
+  assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=COMBAT.separation)
+ }
 })

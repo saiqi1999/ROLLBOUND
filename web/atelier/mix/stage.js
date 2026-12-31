@@ -1,5 +1,7 @@
 import {attackContactMs} from '../../src/battle/attack-presentation.ts'
-import {cameraMix,crowd,lightingFrame} from './staging.js'
+import {crowd} from './staging.js'
+import {battleView} from '../../src/tabletop/staging.js'
+import published from '../../src/tabletop/mix.json'
 import {battlePass} from './battle-pass.js'
 import {ease,mix} from '../table/plan.js'
 import {graphics,lightingPass} from './portable.js'
@@ -31,7 +33,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
  let base=scheme.desk.table,online=false,rosterSize,boost,layout
  let previousCount,transition,shownCount
  function refreshClip(){
-  const formation=online?undefined:scheme.mix.staging.formation
+  const formation=online?published.staging.formation:scheme.mix.staging.formation
   const key=JSON.stringify([rosterSize,boost,formation])
   if(key===layout)return
   layout=key
@@ -103,15 +105,14 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   viewer.tick(Math.max(0,at-last),rect)
   last=at;s.t=at;s.cursor=times.ready+at
-  const cfg=scheme.mix.staging
+  const cfg=online?published.staging:scheme.mix.staging
   const count=crowd(cfg.camera,clip.changes,at-opening)
   const progress=transition===undefined?1:ease((performance.now()-transition)/(cfg.camera.lag*1000))
   shownCount=progress<1?mix(previousCount,count,progress):count
   if(progress<1)invalidate()
   const battle=at?{...base,...look}:base
-  const pose=online?battle:cameraMix(battle,cfg.camera,shownCount,at,rise)
+  const pose=battleView(battle,cfg,shownCount,at,rise)
   const p=fitCamera(pose,live.alias,width,height)
-  if(at>=rise-.6&&!online)p.battleFX=lightingFrame(cfg,at-rise+.6)
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
   view.render(p,s,time,Math.round(width*dpi),Math.round(height*dpi))
   return {end:opening+clip.elapsed,count:clip.changes.findLast(c=>c.at<=Math.max(0,at-opening)).n,angle:pose.angle,dolly:pose.dolly,

@@ -1,5 +1,5 @@
 import {battlePass} from '../mix/battle-pass.js'
-import {lightingFrame,cameraMix} from '../mix/staging.js'
+import {battleView} from '../../src/tabletop/staging.js'
 import {workshopFrame,failed} from '../mix/portable.js'
 import {graphics,lightingPass,optional} from '../mix/portable.js'
 import {loadArt} from '../../src/tabletop/game.js'
@@ -156,9 +156,8 @@ function frame(now){
  if(dirty||animating||(!s.t&&now-lastPaint>41)||canvas.width!==w||canvas.height!==h){
   lastPaint=now
   const cfg=scheme.mix.staging,delay=timeline(p).delay
-  const pose=cameraMix({...scheme.mix.figures,...p},cfg.camera,
+  const pose=battleView({...scheme.mix.figures,...p},cfg,
    s.slots.filter(Boolean).length+casts[p.cast].length,s.t,delay)
-  if(s.t>=delay-.6)pose.battleFX=lightingFrame(cfg,s.t-delay+.6)
   view.render(pose,s,clock,w,h)
   update();dirty=false
  }
