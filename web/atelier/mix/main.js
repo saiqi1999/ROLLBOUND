@@ -239,7 +239,12 @@ const tableGroups={
 const tableFields=Object.fromEntries(Object.values(groups).flat().map(row=>[row[0],row]))
 const kitGroups=Object.fromEntries(Object.entries(sections).map(([title,rows])=>[title,rows.filter(([key])=>!['divider','drawTime','sprayTime','mist','ringTime'].includes(key))]))
 const extraGroups={wallet:['金币陈设'],cards:['统一溶解','赠牌入手']}
+let hudDirty=false
 const actions=actionPanel({scheme,controls,group,getView:()=>view,seek,save,
+ redrawHud(){
+  if(comparing)chooseOnline(false)
+  else hudDirty=true
+ },
  backdrop(name){if(name==='replay')seek(opening,true);else seek(shots[name])},
  change(exit){
  if(exit)chooseOnline(false)
@@ -537,7 +542,8 @@ function frame(ms){
    ].join('　')
    if($('lensReadout').textContent!==line)$('lensReadout').textContent=line
   }
- }
+ }else if(hudDirty)view.renderHud(actions.hud)
+ hudDirty=false
  requestAnimationFrame(renderFrame)
 }
 rebuild();position()

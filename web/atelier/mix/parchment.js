@@ -95,10 +95,11 @@ function roll(c,w,q,dir,r){
  }
  c.restore()
 }
-export function parchment(w,q){
- const page=document.createElement('canvas')
- page.width=w;page.height=height
- const c=page.getContext('2d'),r=random(67)
+export function parchment(w,q,page=document.createElement('canvas')){
+ if(page.width!==w)page.width=w
+ if(page.height!==height)page.height=height
+ const c=page.getContext('2d',{willReadFrequently:true}),r=random(67)
+ c.clearRect(0,0,w,height)
  const body=new Path2D()
  for(const dir of [1,-1]){
   const x=dir>0?48:w-48

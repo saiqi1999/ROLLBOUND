@@ -31,23 +31,37 @@ export function failed(error){
 export function workshopFrame(frame){
  return now=>{try{frame(now)}catch(e){failed(e)}}
 }
-export function graphics(canvas){
+export function graphics(canvas,invalidate){
  let gl
  if(!forced){
   try{
    gl=canvas.getContext('webgl2',{alpha:false,antialias:false})
   }catch{gl=null}
  }
+ // Keep the current page, controls and playhead alive if the GPU drops the
+ // context. Loss may also arrive before the scene has finished loading.
+ let recover,lost=false
  if(gl)canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault()
-  // After memory pressure try the game's own texture budget first.
-  location.replace(standard?retry(true):retry(false,true))
+  if(!invalidate){location.replace(standard?retry(true):retry(false,true));return}
+  lost=true
+  recover?.()
+  invalidate()
  },{once:true})
- return {lite:!gl,reason:!forced&&!gl?Error('浏览器未提供 WebGL 2'):null,fallback:portable,standardLighting,
+ const mode={lite:!gl,reason:!forced&&!gl?Error('浏览器未提供 WebGL 2'):null,standardLighting,
+  onContextLoss(callback){
+   recover=callback
+   if(lost)callback()
+  },
+  fallback(...args){
+   mode.lite=true
+   return portable(...args)
+  },
   battleUnavailable(error){
    console.warn('战斗光影不可用',error)
    notice('设备未能编译攻击光影和分层后期 · 重新载入',retry())
   }}
+ return mode
 }
 function standardLighting(error){
  if(error)console.warn('法线光照不可用',error)

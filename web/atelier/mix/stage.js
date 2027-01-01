@@ -34,7 +34,9 @@ export function retime(base){
 }
 
 export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight){
- const mode={...graphics(canvas),battlePass:proofPass(workshopPass)},pass=await lightingPass(mode,()=>normalPass(getLight,true))
+ const mode=graphics(canvas,invalidate)
+ mode.battlePass=proofPass(workshopPass)
+ const pass=await lightingPass(mode,()=>normalPass(getLight,true))
  const {view,art,studio,kit,refreshModels}=await tableScene(canvas,viewport,invalidate,{kit:{...scheme.desk.kit},normalPass:pass,graphics:mode})
  let base=scheme.desk.table,online=false,rosterSize,boost,layout
  let previousCount,transition,shownCount
@@ -150,9 +152,12 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   live.battle=viewer.draw
   index=0;last=0
  }
+ function renderHud(showUI){
+  if(lighting)windowPreview(!online&&showUI,scheme.mix.presentation.hud,clip,lighting)
+ }
  function render(at,look,audible,demo,coins,showUI,sample){
   refreshHand()
-  const {draw,deploy,hud:ui}=scheme.mix.presentation
+  const {draw,deploy}=scheme.mix.presentation
   const elapsed=demo?.elapsed??0,kind=demo?.kind,gift=kind==='gift'
   const exit=!online&&draw.exit?base.burnTime:0
   const purchase=kind==='deploy'?deployment(demo.slot,demo.source):null
@@ -238,7 +243,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
   view.render(p,s,time,Math.round(width*dpi),Math.round(height*dpi))
-  windowPreview(!online&&showUI,ui,clip,lighting)
+  renderHud(showUI)
   s.fold=fold
   return {end:opening+clip.elapsed,count:clip.changes.findLast(c=>c.at<=Math.max(0,at-opening)).n,angle:pose.angle,dolly:pose.dolly,
    lights:Math.min(p.battleFX?.lights.length??0,cfg.impact.limit)}
@@ -253,5 +258,5 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   return shots.fight
  }
- return {prepare,render,configure,point,contact,inspect,pick,fanStep,offers,drawCount,sampleOptions,rollInfo}
+ return {prepare,render,renderHud,configure,point,contact,inspect,pick,fanStep,offers,drawCount,sampleOptions,rollInfo}
 }

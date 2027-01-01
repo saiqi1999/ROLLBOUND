@@ -17,8 +17,12 @@ export function initialShop(){
  return {slots,handCards:heroes.slice(5,9),money:18,locked:false,chosen:-1,cycles:0,slides:new Map(),target:-1}
 }
 export function scene(canvas,atlas,art,wood){
- const draw=renderer(canvas,atlas,art.roster,wood)
- const m=vertexStream(draw.portable),{panel,glow}=m
+ let draw=renderer(canvas,atlas,art.roster,wood)
+ let m=vertexStream(draw.portable)
+ if(!draw.portable)atlas.onContextLoss?.(()=>{
+  draw=atlas.fallback(canvas,atlas,art.roster,Error('图形上下文已丢失'))
+  m=vertexStream(true)
+ })
  let cam,aspect,ink=''
  function dropInfo(p,s,pointer){
   const lens=camera(p,0,s.orbit)
@@ -26,6 +30,7 @@ export function scene(canvas,atlas,art,wood){
   return {target,pose:held(p,lens,pointer)}
  }
  function render(p,s,clock,w,h){
+  const {panel,glow}=m
   const t=s.t,{deploy}=timing(p)
   cam=camera(s.live?{...p,steady:true}:p,t,s.orbit);aspect=w/h
   s.studio?.camera(cam,p,s)

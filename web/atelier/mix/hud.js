@@ -191,18 +191,38 @@ function print(page,art,clip,state,q){
  return {label,actions}
 }
 
+// On narrow screens the right side of 战斗统计 overlaps 返回战报 in the
+// next view. Ignore the follow-up tap there, not keyboard input or taps
+// elsewhere. Capture the source screen so a stale button cannot fire twice.
+export function paperActions(){
+ let transition
+ return (event,state,screen,cmd,value)=>{
+  if(state.screen!==screen)return
+  const {detail,clientX:x,clientY:y,timeStamp:at}=event
+  if(detail&&transition?.to===screen&&at-transition.at<360&&
+     Math.hypot(x-transition.x,y-transition.y)<20)return
+  transition=detail&&cmd==='screen'?{x,y,at,to:value}:null
+  state.act(cmd,value)
+ }
+}
+
 export function interfaceStudy(art){
  const layer=document.getElementById('windowLayer'),paper=document.getElementById('windowPaper')
  const canvas=paper.querySelector('canvas'),buttons=document.getElementById('windowActions')
+ // Keep the print buffer CPU-backed. Rendering a tiny portrait should not
+ // upload another copy of the entire 2960 × 2880 combat sheet to the GPU.
+ const dispatch=paperActions()
  const page=document.createElement('canvas'),ctx=canvas.getContext('2d')
+ const c=page.getContext('2d',{willReadFrequently:true})
  let material,previousPrint,previousClip,previousLight,sheet
  function bind({actions,label},state){
+  const {screen}=state
   buttons.ariaLabel=label
   const focus=buttons.contains(document.activeElement)?document.activeElement.ariaLabel:null
   buttons.replaceChildren(...actions.map(({label,cmd,value,style})=>{
    const b=document.createElement('button')
    b.ariaLabel=label;Object.assign(b.style,style)
-   b.onclick=()=>state.act(cmd,value)
+   b.onclick=event=>dispatch(event,state,screen,cmd,value)
    if(cmd==='choice'||cmd==='metric')b.setAttribute('aria-pressed',String(cmd==='choice'?value===-1:state.metric===value))
    return b
   }))
@@ -217,15 +237,16 @@ export function interfaceStudy(art){
   layer.style.background='rgba(10,5,4,'+q.dim+')'
   paper.style.width=width*scale+'px';paper.style.height=height*scale+'px'
   paper.style.filter='drop-shadow('+(-x/d*35*scale)+'px '+((21+z/d*13)*scale)+'px '+19*scale+'px rgba(8,3,2,'+q.shadow+'))'
-  const stock=[width,q.mode,q.ink,q.base,q.curl,q.grain,q.edge].join('/')
+  // Reports and statistics use the same stock, even at different widths.
+  const stock=[q.mode,q.ink,q.base,q.curl,q.grain,q.edge].join('/')
   if(material!==stock){
-   sheet=parchment(width,q);material=stock
-   canvas.width=page.width=width;canvas.height=page.height=height
+   sheet=parchment(1240,q,sheet);material=stock
   }
   const content=[stock,q.trim,state.screen,state.result,state.page,state.metric,state.choice].join('/')
   if(content!==previousPrint||clip!==previousClip){
-   const c=page.getContext('2d')
-   c.clearRect(0,0,width,height);c.drawImage(sheet,0,0)
+   if(page.width!==width)canvas.width=page.width=width
+   if(page.height!==height)canvas.height=page.height=height
+   c.clearRect(0,0,width,height);c.drawImage(sheet,0,0,width,height)
    bind(print(page,art,clip,state,q),state)
    previousPrint=content;previousClip=clip;previousLight=null
   }

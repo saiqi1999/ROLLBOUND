@@ -10,14 +10,14 @@ const requested=new URLSearchParams(location.search).get('panel')
 const initialScreen=Object.hasOwn(screens,requested)?requested:'win'
 const isShop=id=>id==='search'||id==='tags'
 export const startsInSearch=isShop(initialScreen)
-export function actionPanel({scheme,controls,group,getView,seek,change,save,backdrop}){
+export function actionPanel({scheme,controls,group,getView,seek,change,save,backdrop,redrawHud}){
  let demo,slot=6,source=-1,last='draw',pane,hud=false
  const preview={screen:initialScreen,result:'win',page:0,metric:1,choice:-1,act}
  function open(screen){
   if(['win','loss','draw'].includes(screen))preview.result=screen
   Object.assign(preview,{screen,page:0,choice:-1})
   hud=true
-  highlight();change(true)
+  highlight();redrawHud()
  }
  function act(name,value){
   if(name==='screen')open(value)
@@ -26,13 +26,18 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
   }else{
    if(name==='metric')preview.page=0
    preview[name]=value
-   change(true)
+   redrawHud()
   }
  }
  for(const [id,label] of Object.entries(screens)){
   const b=document.createElement('button')
   b.textContent=label;b.value=id
-  b.onclick=()=>{open(id);backdrop(isShop(id)?'shop':'fight')}
+  b.onclick=()=>{
+   // Opening the ledger over a report must not restart the battle scene.
+   const sameReport=hud&&id==='stats'&&!isShop(preview.screen)
+   open(id)
+   if(!sameReport)backdrop(isShop(id)?'shop':'fight')
+  }
   $('windowScreens').append(b)
  }
  const settings=()=>scheme.mix.presentation
