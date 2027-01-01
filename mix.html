@@ -1,25 +1,25 @@
 <!doctype html><html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png"><script src="./workshop-boot.js"></script>  <script type="module" crossorigin src="./assets/mix-C-7djft0.js"></script>
+<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png"><script src="./workshop-boot.js"></script>  <script type="module" crossorigin src="./assets/mix-D862nDKJ.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
   <link rel="modulepreload" crossorigin href="./assets/common-DgiKO_1x.js">
   <link rel="modulepreload" crossorigin href="./assets/mirror-lineups-p51AKS08.js">
   <link rel="modulepreload" crossorigin href="./assets/presentation-Dj-xysQw.js">
   <link rel="modulepreload" crossorigin href="./assets/playback-DKSQlnPi.js">
-  <link rel="modulepreload" crossorigin href="./assets/game-FEmxYSUL.js">
+  <link rel="modulepreload" crossorigin href="./assets/game-TEHTTCf-.js">
   <link rel="modulepreload" crossorigin href="./assets/route-DnlJobVO.js">
   <link rel="modulepreload" crossorigin href="./assets/entry-plan-D8K64Q5e.js">
   <link rel="modulepreload" crossorigin href="./assets/options-BLkutOT0.js">
   <link rel="modulepreload" crossorigin href="./assets/route-Bl-B5xUk.js">
-  <link rel="modulepreload" crossorigin href="./assets/nav-DEJ4FbqW.js">
-  <link rel="modulepreload" crossorigin href="./assets/scheme-CMxyPbT5.js">
+  <link rel="modulepreload" crossorigin href="./assets/nav-DlGlp8N_.js">
+  <link rel="modulepreload" crossorigin href="./assets/scheme-BAQB4Wof.js">
   <link rel="modulepreload" crossorigin href="./assets/hand-C0ThBmCD.js">
   <link rel="modulepreload" crossorigin href="./assets/engine-BnAhrqTX.js">
   <link rel="modulepreload" crossorigin href="./assets/battle-sounds-P_fx4b_x.js">
   <link rel="stylesheet" crossorigin href="./assets/nav-BVwTWcQ2.css">
   <link rel="stylesheet" crossorigin href="./assets/common-D4YangXH.css">
   <link rel="stylesheet" crossorigin href="./assets/game-51LsL8am.css">
-  <link rel="stylesheet" crossorigin href="./assets/mix-DIFjn5Oe.css">
+  <link rel="stylesheet" crossorigin href="./assets/mix-BWxiJ-m1.css">
 </head>
 <body>
 <header><a class="brand" href="./mix.html"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC" alt=""><span><small>ROLLBOUND</small>场景工坊</span></a>
@@ -67,10 +67,26 @@
 <label class="control"><span>预览金额</span><input aria-label="预览金额" type="range" min="0" max="99" value="12" id="walletFunds"><output id="amount">12 金</output></label>
 <div id="walletControls"></div></div>
 <div id="pane-cards" hidden>
-<div class="row"><button id="demoBurn" class="gold">火焰烧牌</button><button id="demoGift">赠牌入手</button><button id="fxPause" disabled>暂停</button></div>
-<label class="control"><span id="fxName">特效进度</span><input aria-label="特效进度" id="fxTime" type="range" min="0" max="1" step=".001" value="0"><output id="fxSeconds">0.00 s</output></label>
-<p class="note">点击效果重播，拖动进度逐帧查看。赠牌示例含一张麦达斯炸弹和两张点金，重复标签会叠放。</p>
-<div id="fxControls"></div></div>
+<div class="row fx-buttons"><button id="demoDraw" class="gold">刷新抽牌</button><button id="demoBattle">开战溶解</button><button id="demoBurn">单张烧牌</button><button id="demoGift">赠牌入手</button></div>
+<div id="cardPlayer"><div id="effectPlayer">
+<div class="row fx-transport"><button id="fxReplay">重播</button><button id="fxPause" disabled>暂停</button><label class="check"><input id="fxLoop" type="checkbox">循环特效</label><span id="fxName">特效进度</span></div>
+<label class="control"><span>逐帧查看</span><input aria-label="特效进度" id="fxTime" type="range" min="0" max="1" step=".001" value="0"><output id="fxSeconds">0.00 s</output></label>
+</div></div>
+<p class="note">刷新只替换商店牌，持有标签留在手中。开战预览整手退场。点「重播开场」看完整运镜。</p>
+<div id="drawFields"></div><div id="fxControls"></div></div>
+<div id="pane-deploy" hidden>
+<div id="deployLooks" class="row fx-buttons"></div>
+<div id="deployPlayer"></div>
+<div class="drop-controls"><div>
+<label>演示棋子<select id="deploySource" aria-label="演示棋子"></select></label>
+<p class="note">点棋盘或右侧格子重播。所选格会临时腾空。</p>
+</div><div id="targets" aria-label="选择落点"></div></div>
+<div id="deployFields"></div></div>
+<div id="pane-hud" hidden>
+<div class="row fx-buttons" id="hudLooks"></div>
+<div class="row fx-buttons"><button id="toggleHud">隐藏预览</button><button data-go="shop">看商店</button><button data-go="fight">看交战</button></div>
+<p class="note">试排阵容、奖杯、生命与常用操作。切到「桌面」调节主光和烛火，可在同一画面检查可读性。信息牌仅供预览。</p>
+<div id="hudFields"></div></div>
 <div id="pane-camera" hidden>
 <div class="row stage-actions"><button data-go="rise">重看起身</button><button data-go="stand">列阵</button><button data-go="fight">交战</button></div>
 <p class="note">按双方总人数，从「棋子画面」的基础机位平滑过渡。开场模式锁定人数，场上模式跟随伤亡和召唤。切换人数可预览缓动。</p>
