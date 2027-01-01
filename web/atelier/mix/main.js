@@ -240,7 +240,7 @@ const tableFields=Object.fromEntries(Object.values(groups).flat().map(row=>[row[
 const kitGroups=Object.fromEntries(Object.entries(sections).map(([title,rows])=>[title,rows.filter(([key])=>!['divider','drawTime','sprayTime','mist','ringTime'].includes(key))]))
 const extraGroups={wallet:['金币陈设'],cards:['统一溶解','赠牌入手']}
 let hudDirty=false
-const actions=actionPanel({scheme,controls,group,getView:()=>view,seek,save,
+const actions=actionPanel({scheme,controls,group,getView:()=>view,seek,pause,save,
  redrawHud(){
   if(comparing)chooseOnline(false)
   else hudDirty=true

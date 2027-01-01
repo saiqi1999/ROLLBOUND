@@ -62,3 +62,48 @@ test('the workshop switches renderer in place if WebGL is lost during loading or
   else globalThis.location=before
  }
 })
+
+test('the statistics panel freezes the current scene even with a looping card effect',async()=>{
+ const location=globalThis.location,document=globalThis.document
+ const nodes=new Map()
+ const element=()=>({children:[],append(b){this.children.push(b)},setAttribute(){},addEventListener(){},classList:{toggle(){}}})
+ const get=id=>{
+  if(!nodes.has(id))nodes.set(id,element())
+  return nodes.get(id)
+ }
+ try{
+  globalThis.location={search:''}
+  globalThis.document={getElementById:get,createElement:element}
+  const {actionPanel}=await import('../atelier/mix/action-panel.js')
+  const {presentation}=await import('../atelier/mix/presentation.js')
+  let pauses=0,seeks=0,backdrops=0
+  const panel=actionPanel({
+   scheme:{desk:{table:{}},mix:{presentation:presentation()}},getView:()=>null,
+   seek(){seeks++},pause(){pauses++},backdrop(){backdrops++},change(){},redrawHud(){}
+  })
+  const click=id=>get('windowScreens').children.find(button=>button.value===id).onclick()
+  panel.show('hud')
+  click('search')
+  click('stats')
+  assert.equal(panel.hud.screen,'stats')
+  assert.deepEqual([pauses,seeks,backdrops],[1,0,1])
+  get('fxLoop').checked=true
+  get('demoRoll').onclick()
+  panel.tick(.4)
+  const cursor=panel.demo.progress
+  assert.ok(cursor>0)
+  click('stats')
+  panel.tick(.5)
+  assert.deepEqual([pauses,seeks,backdrops],[2,1,1])
+  assert.equal(panel.demo.running,false)
+  assert.equal(panel.demo.progress,cursor)
+  panel.hud.act('metric',3)
+  panel.hud.act('page',1)
+  assert.deepEqual([panel.hud.metric,panel.hud.page],[3,1])
+ }finally{
+  if(location===undefined)delete globalThis.location
+  else globalThis.location=location
+  if(document===undefined)delete globalThis.document
+  else globalThis.document=document
+ }
+})

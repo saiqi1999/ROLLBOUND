@@ -10,10 +10,16 @@ const requested=new URLSearchParams(location.search).get('panel')
 const initialScreen=Object.hasOwn(screens,requested)?requested:'win'
 const isShop=id=>id==='search'||id==='tags'
 export const startsInSearch=isShop(initialScreen)
-export function actionPanel({scheme,controls,group,getView,seek,change,save,backdrop,redrawHud}){
+export function actionPanel({scheme,controls,group,getView,seek,pause,change,save,backdrop,redrawHud}){
  let demo,slot=6,source=-1,last='draw',pane,hud=false
  const preview={screen:initialScreen,result:'win',page:0,metric:1,choice:-1,act}
  function open(screen){
+  // Keep the current camera and lighting still while reading the ledger.
+  // Pausing also stops looping card effects without discarding the cursor.
+  if(screen==='stats'){
+   pause()
+   if(demo?.running){demo.running=false;update()}
+  }
   if(['win','loss','draw'].includes(screen))preview.result=screen
   Object.assign(preview,{screen,page:0,choice:-1})
   hud=true
@@ -33,10 +39,8 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
   const b=document.createElement('button')
   b.textContent=label;b.value=id
   b.onclick=()=>{
-   // Opening the ledger over a report must not restart the battle scene.
-   const sameReport=hud&&id==='stats'&&!isShop(preview.screen)
    open(id)
-   if(!sameReport)backdrop(isShop(id)?'shop':'fight')
+   if(id!=='stats')backdrop(isShop(id)?'shop':'fight')
   }
   $('windowScreens').append(b)
  }
