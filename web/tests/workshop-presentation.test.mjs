@@ -40,6 +40,22 @@ test('legacy mixes migrate to instant refresh and retain the separate battle dis
   assert.throws(()=>presentation(invalid))
  }
 })
+test('the saved interface choice survives export independently of paper and card settings',()=>{
+ const draft=initial()
+ Object.assign(draft.presentation.hud,{mode:2,light:.29})
+ draft.presentation.sample.mode=1
+ delete draft.presentation.hud.source
+ const read=()=>decode(JSON.stringify(draft))
+ assert.deepEqual(read().presentation.hud,{...draft.presentation.hud,source:'parchment'})
+ for(const source of ['live','parchment']){
+  draft.presentation.hud.source=source
+  assert.deepEqual(read(),draft)
+ }
+ for(const source of [null,0,'online','',{},true]){
+  draft.presentation.hud.source=source
+  assert.throws(read,/界面受光版本/)
+ }
+})
 test('draw changes the shop sample without moving owned stacks or altering the run',()=>{
  const run=newRun(77),copy=structuredClone(run)
  const h={count:8,hero:0,frozen:0,deck:0},fan={owned:true}

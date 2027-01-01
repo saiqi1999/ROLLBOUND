@@ -7,6 +7,7 @@ import {height,parchment,line,polygon,ellipse,illuminate} from './parchment.js'
 import {star,mark,crest,margins,wilderness} from './engraving.js'
 
 const outcomes={win:'胜利',loss:'失败',draw:'平局'}
+const searchChoices={search:['lancer','archer','medic'],tags:['double','lifesteal','shield']}
 const metrics=[['对手阵容',null],['有效输出','damageDealt'],['承担伤害','damageTaken'],['攻击次数','attacks']]
 const percent=value=>value*100+'%'
 const face='"Kaiti SC","STKaiti","KaiTi","Songti SC","Noto Serif CJK SC",serif'
@@ -124,7 +125,7 @@ function print(page,art,clip,state,q){
  }
  function search(){
   const tags=screen==='tags',title=tags?'搜寻标签':'搜寻人类'
-  const options=tags?['double','lifesteal','shield']:['lancer','archer','medic']
+  const options=searchChoices[screen]
   heading(title)
   options.forEach((id,i)=>{
    const {name,atk,hp}=tags?magicTags[id]:units[id]
@@ -206,12 +207,55 @@ export function paperActions(){
  }
 }
 
+// Load the game's window components only on first use. The same frame
+// handles all eight screens, including later comparisons and resizes.
+function publishedPreview(layer){
+ const frame=document.getElementById('liveWindows'),status=document.getElementById('liveStatus')
+ let current,paint,previous
+ const draw=()=>{
+  if(!paint||!current)return
+  const {state,clip}=current
+  const key=[state.screen,state.result,state.metric,state.choice].join('/')
+  if(previous?.clip===clip&&previous.key===key)return
+  paint(state,clip,searchChoices[state.screen])
+  previous={key,clip}
+ }
+ frame.onload=()=>{
+  if(!frame.hasAttribute('src'))return
+  paint=frame.contentWindow.preview?.windows
+  status.hidden=!current||!!paint
+  if(!paint)status.textContent='线上界面未载入，请刷新重试。已选版本仍可复制。'
+  previous=null
+  draw()
+  frame.style.visibility=paint?'visible':'hidden'
+ }
+ return (state,clip)=>{
+  if(!state&&!current)return
+  frame.hidden=!state
+  status.hidden=!state||!!paint
+  if(!state){current=null;return}
+  const w=layer.clientWidth,h=layer.clientHeight
+  if(!w||!h)return
+  const scale=Math.min(1,w/620,h/350)
+  frame.style.width=Math.round(w/scale)+'px'
+  frame.style.height=Math.round(h/scale)+'px'
+  frame.style.transform='scale('+scale+')'
+  current={state,clip}
+  if(!frame.hasAttribute('src')){
+   status.textContent='正在载入线上界面…'
+   frame.style.visibility='hidden'
+   frame.src='./sample.html?hud=1'
+  }
+  draw()
+ }
+}
+
 export function interfaceStudy(art){
  const layer=document.getElementById('windowLayer'),paper=document.getElementById('windowPaper')
  const canvas=paper.querySelector('canvas'),buttons=document.getElementById('windowActions')
  // Keep the print buffer CPU-backed. Rendering a tiny portrait should not
  // upload another copy of the entire 2960 × 2880 combat sheet to the GPU.
- const dispatch=paperActions()
+ const dispatch=paperActions(),published=publishedPreview(layer)
  const page=document.createElement('canvas'),ctx=canvas.getContext('2d')
  const c=page.getContext('2d',{willReadFrequently:true})
  let material,previousPrint,previousClip,previousLight,sheet
@@ -228,9 +272,13 @@ export function interfaceStudy(art){
   }))
   if(focus)([...buttons.children].find(b=>b.ariaLabel===focus)??buttons.firstChild)?.focus({preventScroll:true})
  }
- return (state,q,clip,colors)=>{
+ return (state,q,clip,colors,compare=false)=>{
   layer.hidden=!state
+  const live=compare||q.source==='live'
+  paper.hidden=live
+  published(live&&state,clip)
   if(!state)return
+  if(live){layer.style.background='transparent';return}
   const width=outcomes[state.screen]?1140:1240
   const scale=Math.min(layer.clientWidth/width,layer.clientHeight/height)*q.size/1.08
   const [x,y,z]=colors.source,d=Math.hypot(x,y,z)||1

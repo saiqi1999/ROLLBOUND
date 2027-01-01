@@ -1,6 +1,7 @@
 import {entranceDemo} from './entrance.js'
 import '../src/style.css'
 import '../src/view/game-theme.css'
+import {liveWindows} from './live-windows.js'
 import {liveSpin,liveTeam} from './live-spin.js'
 import {newRun,startBattle} from '../src/engine.ts'
 import {renderShop,shopRoster} from '../src/view/shop.ts'
@@ -175,3 +176,6 @@ window.preview={draw,action(name,value){
  else if(name==='stop')stop()
  else play(current.wheel,name==='spin')
 }}
+
+// Shared by the live-interface option and the temporary online comparison.
+if(new URLSearchParams(location.search).has('hud'))window.preview.windows=liveWindows(root)

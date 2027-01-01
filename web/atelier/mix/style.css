@@ -248,6 +248,9 @@ body:has(#tab-hand[aria-selected=true]) #optics{touch-action:none;-webkit-touch-
 #windowScreens button{font-size:12px;padding:9px 0}
 #windowLayer{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 #windowPaper{position:relative}
+#liveStatus{padding:8px 12px;background:var(--dark);color:var(--fg)}
+#liveWindows{color-scheme:light;position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:auto}
+#hudSource button[aria-pressed=true]{border-color:var(--gold);background:#553820;color:#ffda9e}
 #windowActions button{position:absolute;padding:0;background:transparent;border:0;border-radius:0;pointer-events:auto;touch-action:manipulation}
 #windowActions button:is(:hover,:focus-visible){background:#fff1a71c;outline:2px solid #f5cb78;outline-offset:-2px}
 #windowActions button:active{background:#371b0b40}

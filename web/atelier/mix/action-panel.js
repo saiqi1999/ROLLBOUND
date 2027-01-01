@@ -52,7 +52,18 @@ export function actionPanel({scheme,controls,group,getView,seek,pause,change,sav
   pressed($('demoRoll'),roll&&!demo.solo)
   $('demoGain').textContent=['定位峰值','定位炸开','定位换字'][settings().sample.mode]
  }
+ for(const button of $('hudSource').children){
+  button.onclick=()=>{
+   settings().hud.source=button.value
+   hud=true
+   highlight();change(true);save()
+  }
+ }
  function highlight(){
+  const source=settings().hud.source,live=source==='live'
+  for(const b of $('hudSource').children)pressed(b,b.value===source)
+  $('hudLooks').hidden=$('hudFields').hidden=live
+  $('hudNote').textContent=live?'复制或导出方案会沿用线上界面，其他章节保留当前设置。切回卷轴可继续调参。':'复制或导出方案会使用当前卷轴。切换版本会保留卷轴参数。「对比线上」只临时预览。'
   sampleButtons()
   for(const id of Object.keys(styles)){
    const values=settings()[id]

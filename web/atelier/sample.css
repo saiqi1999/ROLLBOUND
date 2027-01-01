@@ -72,3 +72,7 @@ body{overflow:hidden}
 #app[data-skin] .battle-stat-tabs button[aria-selected="true"]{background:var(--design-primary);color:white}
 #app .floating.tip{left:32%;width:auto;max-width:55%;top:40%}
 #app .floating.hover{position:absolute;display:block}
+
+/* Only the window is in this frame. The workshop already draws the table. */
+body[data-overlay]:has(#app[data-table]),body[data-overlay] #app[data-table]{background:transparent;--cap:0px}
+body[data-overlay] .search-cards [aria-pressed=true]{border-color:#ffa833;background:#fff0cd}

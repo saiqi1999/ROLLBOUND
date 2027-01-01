@@ -16,7 +16,10 @@
 <div id="scene"><div id="optics"><canvas id="table-world" aria-label="桌面实战画面"></canvas><canvas id="table-hud"></canvas>
 <div id="table-overlay"><div id="inspect" hidden></div><div id="visitor-name" hidden><i></i><strong></strong><div class="traits"></div></div></div>
 </div><div id="sampleLayer" hidden><div id="proofCard"></div></div>
-<div id="windowLayer" hidden><div id="windowPaper"><canvas aria-hidden="true"></canvas><div id="windowActions" role="group"></div></div></div>
+<div id="windowLayer" hidden>
+<p id="liveStatus" role="status" hidden></p>
+<iframe id="liveWindows" title="线上原版界面" hidden></iframe>
+<div id="windowPaper"><canvas aria-hidden="true"></canvas><div id="windowActions" role="group"></div></div></div>
 <button id="unzoom" hidden>返回全景</button><span id="stamp" hidden>线上画面</span><p id="loading">正在布置棋局…</p></div>
 <div class="transport"><button id="play" class="gold">▶ 播放</button><button id="restart">重播开场</button>
 <div id="rail"><input type="range" min="0" max="16" step=".001" id="clock" aria-label="战斗进度"></div><output id="clockText"></output>
@@ -74,10 +77,13 @@
 </div><div id="targets" aria-label="选择落点"></div></div>
 <div id="deployFields"></div></div>
 <div id="pane-hud" hidden>
+<div class="row fx-buttons" id="hudSource" role="group" aria-label="界面受光版本">
+<button value="live">沿用线上版</button><button value="parchment">羊皮纸卷轴</button></div>
 <div id="windowScreens" role="group" aria-label="预览界面"></div>
 <div class="row fx-buttons" id="hudLooks"></div>
 <div class="row fx-buttons"><button id="toggleHud">隐藏预览</button><button data-go="shop">看商店</button><button data-go="fight">看交战</button></div>
-<p class="note">点卷轴上的按钮可翻页、切换统计或试选卡牌。胜负和奖励为示例，统计取自工坊模拟战。切到「桌面」可调主光和烛火。</p>
+<p class="note" id="hudNote"></p>
+<p class="note">胜负和奖励为示例，统计取自工坊模拟战。</p>
 <div id="hudFields"></div></div>
 <div id="pane-camera" hidden>
 <div class="row stage-actions"><button data-go="rise">重看起身</button><button data-go="stand">列阵</button><button data-go="fight">交战</button></div>

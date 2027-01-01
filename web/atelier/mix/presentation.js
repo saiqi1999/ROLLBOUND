@@ -102,6 +102,12 @@ export function presentation(raw){
   const rows=Object.values(groups).flat()
   const data=key==='hud'?migratePlaques(raw?.hud):key==='sample'?migrateSample(rows,raw?.sample):raw?.[key]
   result[key]=readSection(rows,data)
+  // The persisted source is independent of the paper preset and temporary comparison.
+  if(key==='hud'){
+   const source=raw?.hud?.source
+   if(source!==undefined&&source!=='live'&&source!=='parchment')throw Error('请检查界面受光版本')
+   result.hud.source=source??'parchment'
+  }
  }
  return result
 }

@@ -241,10 +241,7 @@ const kitGroups=Object.fromEntries(Object.entries(sections).map(([title,rows])=>
 const extraGroups={wallet:['金币陈设'],cards:['统一溶解','赠牌入手']}
 let hudDirty=false
 const actions=actionPanel({scheme,controls,group,getView:()=>view,seek,pause,save,
- redrawHud(){
-  if(comparing)chooseOnline(false)
-  else hudDirty=true
- },
+ redrawHud(){hudDirty=true},
  backdrop(name){if(name==='replay')seek(opening,true);else seek(shots[name])},
  change(exit){
  if(exit)chooseOnline(false)
@@ -487,7 +484,7 @@ function showConfig(){
 }
 $('file').onclick=showConfig
 $('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText(JSON.stringify(scheme));message('已复制完整工坊方案')}catch{showConfig()}
+ try{await navigator.clipboard.writeText(JSON.stringify(scheme));message(cfg.presentation.hud.source==='live'?'已复制完整方案 · 界面沿用线上版':'已复制完整方案 · 界面使用羊皮纸卷轴')}catch{showConfig()}
 }
 $('download').onclick=()=>{
  const link=document.createElement('a')

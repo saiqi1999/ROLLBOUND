@@ -10,7 +10,7 @@ import {battleSoundCues} from './audio/battle-sounds.ts';
 import {setBattleMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
 import {playbackFrames,type PlaybackFrame} from './playback.ts';
-import {countHumans,LAMP_CAPACITY,chargeLimit,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,races,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
+import {countHumans,LAMP_CAPACITY,chargeLimit,DEMON_PACT_GAIN,DEMON_PACT_INITIAL_STRENGTH,encounters,hasRace,REFRESH_COST,spells,unitEffectText,unitGrade,units,WEREWOLF_RECRUIT_GAIN,WEREWOLF_RECRUIT_GOLD,type Kind,type SpellKind,type UnitEffectContext} from './data.ts';
 import {advance,commitBattleWindow,newRun,simulateBattleWindow,startBattle,type Run} from './engine.ts';
 import type {Battle,BattleWindow} from './battle/model.ts';
 import {ARENA_APPROACH_MS} from './battle/presentation.ts';
@@ -29,10 +29,10 @@ import {unitNames} from './unit-names.ts';
 import {flushLineupLogs,lineupLogging,queueLineup,startLineupLog} from './lineup-client.ts';
 import {approvePlaytestBatch,downloadPlaytestArchive,loadMirrors,playtestEnabled,uploadFinishedPlaytest} from './playtest-client.ts';
 import {recordPlaytestBattle} from './playtest-run.ts';
-import {art,tagArt,fullscreenLabel,spellArt,unitTags,sword,heart} from './view/common.ts';
+import {art,fullscreenLabel,spellArt,unitTags} from './view/common.ts';
 import {audioSettings,bindAudioSettings,paintAudioButtons} from './view/audio-settings.ts';
 import {playShopSpin} from './view/reels.ts';
-import {paintShopBoard,paintShopControls,paintShopFight,paintShopGold,paintShopOpponent,paintSpinSummary,renderShop,shopRoster,showShopSpend} from './view/shop.ts';
+import {searchPicker,paintShopBoard,paintShopControls,paintShopFight,paintShopGold,paintShopOpponent,paintSpinSummary,renderShop,shopRoster,showShopSpend} from './view/shop.ts';
 import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
 import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
@@ -339,22 +339,7 @@ function showSearch(){
   if(!search||run.phase!=='shop')return;
   clearShopHand();
   dismissTooltip();
-  const picker=document.createElement('dialog');
-  picker.className='search-picker';
-  picker.setAttribute('aria-labelledby','search-title');
-  picker.innerHTML='<h2 id="search-title">搜寻 · '+(search.race==='tag'?'标签':races[search.race])+'</h2>'+
-    '<p>'+(search.race==='tag'?'选择一枚标签加入手牌':'选择一名棋子免费加入队伍')+'</p><div class="search-cards">'+
-    (search.race==='tag'?search.choices.map((tag,index)=>{
-      const item=magicTags[tag];
-      return '<button type="button" data-choice="'+index+'"><span>'+item.grade+' 级</span>'+
-        tagArt(tag)+'<strong>'+item.name+'</strong><span class="unit-effect">'+item.text+'</span></button>';
-    }):search.choices.map((kind,index)=>{
-      const unit=units[kind];
-      return '<button type="button" data-choice="'+index+'"><span>'+unitGrade(kind)+' 级</span>'+
-        art(kind)+ '<strong>'+unit.name+'</strong><b>'+sword+unit.atk+'　'+heart+scaledHealth(unit.hp)+'</b>'+
-        '<span class="unit-effect">'+unitEffectText(kind,{otherHumans:countHumans(run.roster),spellCasts:run.spellCasts,sacrifices:run.sacrifices})+'</span></button>';
-    })).join('')+'</div>';
-  picker.addEventListener('cancel',event=>event.preventDefault());
+  const picker=searchPicker(run,search);
   picker.addEventListener('click',event=>{
     const button=(event.target as Element).closest<HTMLButtonElement>('[data-choice]');
     if(!button||search!==run.shop.searches?.[0])return;

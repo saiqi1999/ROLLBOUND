@@ -153,7 +153,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   index=0;last=0
  }
  function renderHud(showUI){
-  if(lighting)windowPreview(!online&&showUI,scheme.mix.presentation.hud,clip,lighting)
+  if(lighting)windowPreview(showUI,scheme.mix.presentation.hud,clip,lighting,online)
  }
  function render(at,look,audible,demo,coins,showUI,sample){
   refreshHand()
