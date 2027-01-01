@@ -42,7 +42,7 @@ export const candle=defaults(lightFields)
 export const lightingLooks={'烛火左照':candle,'冷月右照':{...candle,light:'#9cd9ff',azimuth:62,elevation:24,spec:.61,rough:.35},
  '逆光金边':{...candle,light:'#ffb45e',azimuth:111,elevation:8,strength:2.1,spec:.82,power:2.45,fill:.62}}
 export function initial(){
- return {...structuredClone(published),staging:stageSettings(),presentation:presentation()}
+ return {...structuredClone(published),staging:stageSettings(),presentation:presentation(published.presentation)}
 }
 export function decode(text){
  const v=JSON.parse(text)

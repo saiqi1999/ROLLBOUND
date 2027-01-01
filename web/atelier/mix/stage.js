@@ -2,8 +2,8 @@ import {attackContactMs} from '../../src/battle/attack-presentation.ts'
 import {crowd} from './staging.js'
 import {battleView} from '../../src/tabletop/staging.js'
 import published from '../../src/tabletop/mix.json'
-import {overheadFrame,workshopPass} from './overhead.js'
-import {drawn,flightFX} from './flight.js'
+import {overheadPass} from './overhead.js'
+import {drawn,flightFX,landingTime,deploymentFold} from './flight.js'
 import {interfaceStudy} from './hud.js'
 import {proofPass,statStudy,growthClip,rollFrame,rollTrack,proofView} from './card-study.js'
 import {samples} from './fan.js'
@@ -17,7 +17,7 @@ import {fitCamera,tableScene} from '../../src/tabletop/game.js'
 import {combat,openingLength} from '../../src/tabletop/combat.js'
 import {rewards,giftDuration} from '../table/rewards.js'
 import {tablePoint} from '../table/board.js'
-import {cardPages,pointer} from '../../src/tabletop/model.js'
+import {pointer} from '../../src/tabletop/model.js'
 import {timeline} from '../table/arrival.js'
 import {newRun} from '../../src/engine.ts'
 import {unitOffer} from '../../src/data.ts'
@@ -35,7 +35,7 @@ export function retime(base){
 
 export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight){
  const mode=graphics(canvas,invalidate)
- mode.battlePass=proofPass(workshopPass)
+ mode.battlePass=proofPass(overheadPass)
  const pass=await lightingPass(mode,()=>normalPass(getLight,true))
  const {view,art,studio,kit,refreshModels}=await tableScene(canvas,viewport,invalidate,{kit:{...scheme.desk.kit},normalPass:pass,graphics:mode})
  let base=scheme.desk.table,online=false,rosterSize,boost,layout
@@ -64,7 +64,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   money:12,locked:false,fold:0,spinAt:-1,bump:0,spin:0}
  const windowPreview=interfaceStudy(art),samplePreview=proofView()
  let spin
- let plain,gifted,refill,units,lens,run,sampleKey,order,oldCards
+ let plain,gifted,refill,units,lens,run,sampleKey,order
  const emptyExits=new Map()
  function deployment(target,index){
   const hand=plain.handCards.some(c=>c.kind)?plain:units
@@ -101,15 +101,6 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   gifted=samples(run,art.icons,h,fan,true)
   refill=samples(run,art.icons,{...h,frozen:0},fan,false,true)
   units=h.deck===2?samples(run,art.icons,{...h,deck:1},fan):plain
-  // Comparison uses the actual outgoing-on-top dissolve, including the
-  // limited page budget shared with large hands and full boards.
-  const used=new Set([...refill.slots,...refill.handCards].filter(Boolean).map(c=>c.tile))
-  const free=cardPages.filter(k=>!used.has(k))
-  oldCards=new Map()
-  for(let i=plain.handCards.length-1;i>=0&&free.length;i--){
-   const card=plain.handCards[i]
-   if(card.price!=null)oldCards.set('out'+i,{i,card,page:free.pop()})
-  }
   inspect()
  }
  function inspect(id,x){
@@ -157,12 +148,11 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
  }
  function render(at,look,audible,demo,coins,showUI,sample){
   refreshHand()
-  const {draw,deploy}=scheme.mix.presentation
+  const {draw,deploy,sample:q}=online?published.presentation:scheme.mix.presentation
   const elapsed=demo?.elapsed??0,kind=demo?.kind,gift=kind==='gift'
-  const exit=!online&&draw.exit?base.burnTime:0
+  const exit=draw.exit?base.burnTime:0
   const purchase=kind==='deploy'?deployment(demo.slot,demo.source):null
-  const landed=purchase&&elapsed+1e-6>=(online?base.slide/1000:deploy.lift+deploy.hold+deploy.flight)
-  const q=scheme.mix.presentation.sample
+  const landed=purchase&&elapsed+1e-6>=landingTime(deploy)
   const frame=kind==='roll'?rollFrame(base,q,spin,elapsed,demo.solo):null
   const hand=frame?.slots?{slots:frame.slots,handCards:plain.handCards}:purchase?(landed?purchase.landed:purchase.air):gift?gifted:kind==='draw'&&elapsed>=exit?refill:plain
   if(hand.handCards!==s.handCards||hand.slots!==s.slots){Object.assign(s,hand);live.revision++}
@@ -192,34 +182,21 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   if(progress<1)invalidate()
   const battle=at?{...base,...look}:base
   const pose=battleView(battle,cfg,shownCount,at,rise)
-  if(pose.battleFX)pose.battleFX.overhead=overheadFrame(cfg.overhead,at-rise+.6)
   const p=fitCamera(pose,live.alias,width,height)
-  const study=sample&&!at||frame
   if(at<p.burnTime)p.handStudy=tableHand(p,s,width/height,online?undefined:scheme.design)
-  if(study&&!online)p.statStudy=statStudy(q,p.handStudy?.visible)
+  if(at<p.burnTime+p.move)p.statStudy=statStudy(q,p.handStudy?.visible)
   live.exits=emptyExits
-  if(online&&kind==='draw'&&demo.progress<1&&lens){
-   live.exits=oldCards
-   for(const item of oldCards.values()){
-    item.start=time-demo.progress*p.burnTime
-    item.pose=p.handStudy.pose(p,lens,width/height,s.handCards.length,item.i,0,0,0,false)
-   }
-  }
   const fold=s.fold
   if(frame)s.fold=frame.fold
   s.target=purchase&&!landed?purchase.target:-1
-  if(purchase){
-   const phase=landed?1-ease((elapsed-(online?base.slide/1000:deploy.lift+deploy.hold+deploy.flight))/deploy.settle):ease(elapsed/deploy.lift)
-   s.fold=phase
-  }
+  if(purchase)s.fold=deploymentFold(deploy,elapsed)
   const first=hand.handCards.findIndex(k=>k.price!=null)
   s.live.handFX=({cam},pose,i)=>{
-   if((at>0||kind==='battle')&&!online&&!draw.battle)return 1
+   if((at>0||kind==='battle')&&!draw.battle)return 1
    if(kind==='battle')return ease(demo.progress)
    if(purchase&&!landed&&i===purchase.i)return 1
    if(kind!=='draw'||i<first)return
    if(elapsed<exit)return ease(elapsed/exit)
-   if(online)return 0
    const next=drawn(pose,cam,width/height,draw,i-first,elapsed-exit)
    if(!next)return 1
    Object.assign(pose,next)
@@ -234,11 +211,11 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
     card(m,p,images.get('s'+frame.changes[0].i),pose,null,0,false)
    }
    samplePreview(sample,images,frame,at>0)
-   if(purchase&&(!landed||!online)){
+   if(purchase){
     const {cam,m}=ctx,n=purchase.hand.handCards.length
     const start=p.handStudy.pose(p,cam,width/height,n,purchase.i,0,0,0,false)
     flightFX(ctx,p,deploy,start,purchase.target,elapsed,
-     pose=>card(m,p,images.get('h'+purchase.i),pose,null,0,false),online)
+     pose=>card(m,p,images.get('h'+purchase.i),pose,null,0,false))
    }
   }
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))

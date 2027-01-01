@@ -174,11 +174,32 @@
     "formation": {
       "mode": 3,
       "lanes": 5,
-      "width": 292,
+      "width": 320,
       "depth": 570,
-      "front": 387,
+      "front": 402,
       "offset": 0.48,
-      "bend": 51
+      "bend": 70,
+      "axis": 0,
+      "rankA": 6,
+      "rankB": 5,
+      "rankC": 5,
+      "slant": 22
+    },
+    "overhead": {
+      "mode": 1,
+      "color": "#ffdfa8",
+      "power": 0.85,
+      "desk": 0.65,
+      "unit": 1.25,
+      "shadow": 0.72,
+      "fade": 0.85,
+      "x": 0,
+      "z": 0,
+      "height": 8,
+      "radius": 7.2,
+      "ratio": 0.66,
+      "turn": -28,
+      "soft": 0.58
     },
     "impact": {
       "white": 0.71,
@@ -210,6 +231,77 @@
       "backShade": 1.5,
       "backExposure": 1.26,
       "backGrade": 1
+    }
+  },
+  "presentation": {
+    "sample": {
+      "mode": 0,
+      "stack": 1,
+      "attackSize": 59,
+      "attackX": -2,
+      "attackY": 0,
+      "healthSize": 58,
+      "healthX": 0,
+      "healthY": 0,
+      "delay": 0.05,
+      "grow": 0.1,
+      "hold": 0.07,
+      "shrink": 0.15,
+      "scale": 1.99,
+      "bounce": 0.22,
+      "ink": "#100b08",
+      "radius": 32,
+      "noise": 0.74,
+      "detail": 3.6,
+      "spread": 1.08,
+      "drops": 0.73,
+      "band": 46,
+      "stroke": 0.5,
+      "outline": "#ffe0a1",
+      "attack": "#281a11",
+      "health": "#881f1b",
+      "body": "#321c10",
+      "clarity": 0.04
+    },
+    "draw": {
+      "exit": 0,
+      "flight": 0.24,
+      "beat": 0.094,
+      "arc": 0,
+      "turn": -27,
+      "x": 92,
+      "y": 96,
+      "battle": 1
+    },
+    "deploy": {
+      "mode": 2,
+      "lift": 0.04,
+      "hold": 0.12,
+      "height": 0.62,
+      "size": 0.83,
+      "color": "#c79158",
+      "power": 0.3,
+      "flight": 0.23,
+      "arc": 0,
+      "trail": 0.84,
+      "shock": 0.85,
+      "settle": 0.36
+    },
+    "hud": {
+      "mode": 0,
+      "size": 0.95,
+      "base": "#ebc78a",
+      "ink": "#30180d",
+      "trim": "#922d19",
+      "curl": 0.4,
+      "grain": 1.29,
+      "edge": 1.14,
+      "light": 0.92,
+      "fill": 0.18,
+      "candle": 1.35,
+      "shadow": 0.72,
+      "dim": 0.81,
+      "source": "live"
     }
   }
 }

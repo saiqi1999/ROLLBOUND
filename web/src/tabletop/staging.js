@@ -1,3 +1,4 @@
+import {overheadFrame} from '../../atelier/mix/overhead.js'
 import {clamp,ease,mix} from '../../atelier/table/plan.js'
 
 export function cameraMix(p,cfg,n,time,rise){
@@ -19,7 +20,7 @@ export function lightingFrame(staging,elapsed=1){
   for(const k in layers)layers[k]=mix(1,layers[k],t)
  }
  const lights=[]
- return {impact,layers,lights,
+ return {impact,layers,lights,overhead:overheadFrame(staging.overhead,elapsed),
   flash(age){return age>=0&&age*1000<impact.flash?impact.white:0},
   hit(q,side,age){
    if(!impact.power||!(age>=0&&age*1000<impact.life))return

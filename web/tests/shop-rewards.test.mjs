@@ -6,7 +6,7 @@ import {encounters} from '../src/data.ts'
 import {camera,encode} from '../atelier/table/plan.js'
 import {parse,initial} from '../atelier/table/arrival.js'
 import {fanPose} from '../atelier/table/fan.js'
-import {giftDuration,giftPose,rewards} from '../atelier/table/rewards.js'
+import {giftDuration,giftPose,rewards,advanceGifts,shopTime} from '../atelier/table/rewards.js'
 import {vertexStream} from '../atelier/table/geometry.js'
 import {treasury} from '../atelier/table/treasury.js'
 import {cardsFor,project} from '../src/tabletop/model.js'
@@ -71,4 +71,50 @@ test('all treasury styles expose their moved target, without phantom coins at ze
  for(const invalid of [{purseStyle:4},{purseStyle:1.5},{purseZ:-8},{purseMetal:'red'},{giftFlight:0},{giftBeat:-1}]){
   assert.throws(()=>parse(encode({...initial,...invalid})))
  }
+})
+
+test('each automatic award lands once even when the first shop frames are slow',()=>{
+ const p={giftHold:.2,giftFlight:.18,giftBeat:.35}
+ for(const [n,expected] of [[2,['remove']],[4,['midasBomb']],[6,['midas']],[8,['midas','midas']]]){
+  const run=newRun(87)
+  run.stage=n-1
+  run.results=[...Array(Math.max(0,n-3)).fill('胜利'),...Array(Math.min(n-1,2)).fill('落败')]
+  run.tagInventory={midas:1}
+  for(let j=0;j<3;j++)recruit(run,'guard',999,999)
+  startBattle(run)
+  while(run.phase==='battle')commitBattleWindow(run,simulateBattleWindow(run.battle))
+  const pending=[...run.battle.tagRewards]
+  assert.deepEqual(pending,expected)
+  advance(run)
+  assert.equal(run.phase,'shop')
+  const original=structuredClone(run)
+  let clock=0,active=advanceGifts([],pending,run.tagInventory,0,p,false)
+  assert.equal(active.length,0)
+  assert.deepEqual(pending,expected)
+  active=advanceGifts(active,pending,run.tagInventory,0,p,true)
+  assert.equal(pending.length,0)
+  assert.deepEqual(active.map(g=>g.tag),expected)
+  const seen=expected.map(()=>new Set())
+  for(const elapsed of [.6,1.5,...Array(30).fill(.09)]){
+   clock=shopTime(clock,elapsed)
+   active=advanceGifts(active,pending,run.tagInventory,clock,p,true)
+   for(const g of active){
+    const age=clock-g.start
+    if(age>=0)seen[g.index].add(age<p.giftHold?'appear':'fly')
+   }
+  }
+  for(const frames of seen)assert.deepEqual([...frames],['appear','fly'])
+  assert.deepEqual(active,[])
+  assert.deepEqual(run,original)
+ }
+})
+
+test('a sold or consumed tag can no longer fly, and another acquisition queues behind a stack',()=>{
+ const p={giftHold:.2,giftFlight:.18,giftBeat:.35}
+ const stock={midas:2,remove:1}
+ let active=advanceGifts([],['midas','midas','remove'],stock,2,p,true)
+ active=advanceGifts(active,['remove'],stock,2.1,p,true,'midas')
+ assert.deepEqual(active.map(g=>g.tag),['remove','remove'])
+ assert.equal(active[1].start,active[0].start+p.giftBeat)
+ assert.deepEqual(advanceGifts(active,[],{},2.15,p,true),[])
 })

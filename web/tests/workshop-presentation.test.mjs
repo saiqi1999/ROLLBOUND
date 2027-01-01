@@ -11,7 +11,7 @@ import {samples} from '../atelier/mix/fan.js'
 import {newRun} from '../src/engine.ts'
 import preset from '../src/tabletop/plan.json' with {type:'json'}
 import {paperLight} from '../atelier/mix/parchment.js'
-import {growthClip,rollTrack,rollFrame,statStudy,digitLayout,statScale} from '../atelier/mix/card-study.js'
+import {growthClip,rollTrack,rollFrame,statStudy,digitLayout,statScale,statChanges} from '../atelier/mix/card-study.js'
 import {inkPhase} from '../atelier/mix/ink-burst.js'
 import {unitOffer} from '../src/data.ts'
 import {buy} from '../src/shop/rules.ts'
@@ -177,7 +177,7 @@ test('independent glyph sizes and positions round trip across all three effects'
  const attack=()=>digitLayout(q,false,16,207,99,57)
  const hp=()=>digitLayout(q,true,125,207,99,57)
  const a=attack(),h=hp()
- Object.assign(q,{attackX:7,attackY:-15,attackSize:60})
+ Object.assign(q,{attackX:q.attackX+7,attackY:-15,attackSize:60})
  assert.deepEqual(attack(),{...a,center:a.center+7,baseline:192,font:60})
  assert.deepEqual(hp(),h)
  const moved=attack()
@@ -236,4 +236,28 @@ test('single card cue follows the actual first gain and tracks timing edits',()=
   if(mode===1)close(inkPhase(q,render(peak).age).burst,.2)
   assert.ok(render(peak).age>=q.delay)
  }
+})
+
+test('published presentation keeps native UI and the selected card, draw and landing settings',()=>{
+ const {hud,sample,draw,deploy}=initial().presentation
+ assert.equal(hud.source,'live')
+ assert.deepEqual([sample.stack,sample.attackSize,sample.attackX,sample.healthSize,sample.band],[1,59,-2,58,46])
+ assert.equal(statStudy(sample,.1).stacked({price:1}),false)
+ close(statScale(sample,.18),1.99)
+ assert.deepEqual([draw.exit,draw.battle,draw.x,draw.y],[0,1,92,96])
+ close(duration('draw',p,{draw},4),.522)
+ assert.equal(deploy.mode,2)
+ close(duration('deploy',p,{deploy}),.75)
+})
+
+test('activation values follow unit identity before a disappearing piece leaves the wheel',()=>{
+ const previous={a:{attack:3,health:5},b:{attack:9,health:10},c:{attack:2,health:1}}
+ const before=[{id:'a'},{id:'b'},null,{id:'c'}]
+ const after={board:[null,{id:'a'},{id:'c'},{id:'new'}],stats:{
+  a:{attack:4,health:5},c:{attack:2,health:5},new:{attack:5,health:4}}}
+ const changes=statChanges(previous,after,before)
+ assert.deepEqual(changes,[
+  {i:0,attack:1,health:0,oldAttack:'3',oldHealth:'15'},
+  {i:3,attack:0,health:12,oldAttack:'2',oldHealth:'3'}])
+ assert.deepEqual(statChanges(previous,after).map(e=>e.i),[1,2])
 })

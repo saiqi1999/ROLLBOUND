@@ -163,7 +163,11 @@ export function prefab(atlas,art,heroes,price){
   }
   if(state.live){
    slots.forEach((card,i)=>paint('s'+i,card,i))
-   hand.forEach((card,i)=>paint('h'+i,card,card.tile))
+   hand.forEach((card,i)=>{
+    // Each copy joins the displayed stack on landing, never the paid offer.
+    const incoming=card.count&&gifts&&!state.live.reduced?state.live.gifts.filter(g=>g.tag===card.tagId).length:0
+    paint('h'+i,incoming?{...card,count:Math.max(1,card.count-incoming)}:card,card.tile)
+   })
    for(const [id,exit] of exits??[])paint(id,exit.card,exit.page)
    if(gifts){
     const used=new Set([...slots,...hand].filter(Boolean).map(k=>k.tile))

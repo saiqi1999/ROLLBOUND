@@ -96,7 +96,7 @@ test('attack light and flash have independent strengths and lifetimes and never 
 test('published desk battle locks the lens to opening count and separates the light and flash cutoffs',()=>{
  const {figures,staging}=published
  assert.deepEqual(initial(),decode(JSON.stringify(published)))
- assert.equal(initial().staging.overhead.mode,0)
+ assert.equal(initial().staging.overhead.mode,1)
  for(const [id,group] of Object.entries(staging))for(const [key,v] of Object.entries(group))assert.equal(initial().staging[id][key],v)
  const base={...figures,fov:40}
  assert.deepEqual(battleView(base,staging,32,0,4),base)
@@ -104,6 +104,8 @@ test('published desk battle locks the lens to opening count and separates the li
  assert.equal(shot(6).angle,13)
  const full=shot(32),fx=full.battleFX
  assert.deepEqual([full.angle,full.dolly,full.aim,full.fov],[23,11.7,.94,39])
+ assert.equal(fx.overhead.power,.85)
+ assert.deepEqual([fx.overhead.color,fx.overhead.turn,fx.overhead.unit,fx.overhead.desk],['#ffdfa8',-28,1.25,.65])
  assert.equal(fx.flash(.064),.71)
  assert.equal(fx.flash(.065),0)
  fx.hit([0,0,0],0,.065)
@@ -119,7 +121,8 @@ test('actual shop to combat transition uses the approved five ranks, including c
  const points=b=>b.units.filter(u=>!u.side&&u.field).map(u=>b.runtime.actors[u.id].position)
  const pos=points(run.battle)
  assert.deepEqual(pos.slice(0,5).map(p=>p.y),[35,177.5,320,462.5,605])
- assert.deepEqual([pos[0].x,pos.at(-1).x],[336,44])
+ // The 70 bend is limited to 51 to keep the rearmost unit on the field.
+ assert.deepEqual([pos[0].x,pos[2].x,pos.at(-1).x],[351,402-320/6,COMBAT.fieldMargin])
  const cloneRun=newRun(122)
  cloneRun.roster=run.roster.map(u=>({...u,tag:'clone'}))
  assert.ok(startBattle(cloneRun))

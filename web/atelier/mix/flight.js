@@ -66,12 +66,14 @@ function ring(m,center,r,width,color,power,segments,turn,broken){
   m.panel(pos,w,width,axis,mul(color,power),8)
  }
 }
-export function flightFX({m,cam},p,q,start,target,time,draw,original=false){
+export const landingTime=q=>q.lift+q.hold+q.flight
+export function deploymentFold(q,time){
+ const t=time-landingTime(q)
+ return t<0?ease(time/q.lift):1-ease(t/q.settle)
+}
+
+export function flightFX({m,cam},p,q,start,target,time,draw){
  const end=resting(p,target)
- if(original){
-  draw(slidePose(start,end,time*1000/p.slide))
-  return
- }
  const {pose,energy,impact,t}=journey(start,end,cam,q,time),color=rgb(q.color)
  const ground=add(end.center,Y,p.thick*.5+.018)
  const intensity=q.power*energy

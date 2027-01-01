@@ -10,7 +10,7 @@ import {decode} from '../atelier/mix/settings.js'
 
 test('rank controls always use 16 places and honour the edited row',()=>{
  const cfg=defaults('formation')
- assert.deepEqual(counts(cfg,16),[5,5,6])
+ assert.deepEqual(counts(cfg,16),[6,5,5])
  for(const rank of ranks)for(let value=1;value<=8;value++){
   cfg[rank]=value;balance(cfg,rank)
   assert.equal(cfg[rank],value)
@@ -52,19 +52,26 @@ test('the preview simulates the mirrored formation, leaving the published replay
  }
  assert.deepEqual(live,match(16,32).first)
 })
-test('earlier drafts retain the approved formation and no lamp, malformed inputs cannot replace them',()=>{
+test('earlier drafts inherit the published formation and lamp unless explicitly overridden',()=>{
  const cfg=decode(JSON.stringify(published))
- assert.equal(cfg.staging.overhead.mode,0)
+ assert.equal(cfg.staging.overhead.mode,1)
+ const legacy=structuredClone(published)
+ delete legacy.staging.overhead
+ for(const k of ['axis','rankA','rankB','rankC','slant'])delete legacy.staging.formation[k]
+ assert.deepEqual(decode(JSON.stringify(legacy)),cfg)
+ legacy.staging.overhead={...published.staging.overhead,mode:0}
+ assert.equal(decode(JSON.stringify(legacy)).staging.overhead.mode,0)
  assert.equal(cfg.staging.formation.mode,3)
  assert.deepEqual(stageSettings(published.staging),cfg.staging)
- for(const [group,patch] of [['formation',{rankA:6}],['formation',{rankA:null}],['formation',{axis:2}],['formation',{slant:-56}],['overhead',{height:0}],['overhead',{soft:0}],['overhead',{color:'rgb'}]]){
+ for(const [group,patch] of [['formation',{rankA:5}],['formation',{rankA:null}],['formation',{axis:2}],['formation',{slant:-56}],['overhead',{height:0}],['overhead',{soft:0}],['overhead',{color:'rgb'}]]){
   const next=structuredClone(cfg)
   Object.assign(next.staging[group],patch)
   assert.throws(()=>decode(JSON.stringify(next)))
  }
 })
-test('ceiling has a deterministic fade and rotation, and adds no light outside the preview',()=>{
+test('ceiling fades and rotates deterministically without changing the published lamp',()=>{
  const lamp=defaults('overhead')
+ lamp.mode=0
  assert.equal(overheadFrame(lamp,10),undefined)
  lamp.mode=1;lamp.turn=90;lamp.radius=6;lamp.ratio=.5
  assert.equal(overheadFrame(lamp,0),undefined)
@@ -72,5 +79,5 @@ test('ceiling has a deterministic fade and rotation, and adds no light outside t
  assert.equal(a.power,lamp.power/2)
  assert.ok(Math.abs(a.matrix[2]*6-1)<1e-6&&Math.abs(a.matrix[1]*3+1)<1e-6)
  assert.equal(overheadFrame(lamp,10).power,lamp.power)
- assert.equal(overheadFrame(published.staging.overhead,10),undefined)
+ assert.equal(overheadFrame(published.staging.overhead,10).power,.85)
 })

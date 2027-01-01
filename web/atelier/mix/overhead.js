@@ -10,9 +10,9 @@ export function overheadFrame(cfg,elapsed){
  return {...cfg,power:cfg.power*ease(elapsed/cfg.fade),matrix:[c,-s/cfg.ratio,s,c/cfg.ratio]}
 }
 
-// The ceiling lamp is a separate pass in the workshop. Its shadow never
+// The ceiling lamp is a separate pass. Its shadow never
 // consumes an attack light or overwrites one of the four impact tiles.
-export const workshopPass={
+export const overheadPass={
  ...battlePass,
  vertexUniforms:battlePass.vertexUniforms+`
  uniform bool ceilingCast;

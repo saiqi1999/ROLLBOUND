@@ -1,7 +1,8 @@
 import './table.css'
 import preset from './plan.json'
 import published from './mix.json'
-import {battlePass} from '../../atelier/mix/battle-pass.js'
+import {overheadPass} from '../../atelier/mix/overhead.js'
+import {proofPass,statStudy} from '../../atelier/mix/card-study.js'
 import {battleView} from './staging.js'
 import {deployed} from '../battle/unit-state.ts'
 import {normalPass} from '../../atelier/mix/relight.js'
@@ -69,7 +70,7 @@ export async function tableScene(canvas,viewport,invalidate=()=>{},workshop){
  // A slow portrait download must not keep the shop from opening.
  const atlas=pages(),kit=workshop?.kit??preset.kit
  if(workshop)Object.assign(atlas,workshop.graphics)
- else atlas.battlePass=battlePass
+ else atlas.battlePass=proofPass(overheadPass)
  // Page 31 and the two pages beside the hand are occupied in full shops.
  // Isolate the pet, action glyphs and prices from the live card cache.
  atlas.props=Object.assign(document.createElement('canvas'),{width:1024,height:512,dirty:true})
@@ -142,9 +143,10 @@ export async function createTable(root,onError){
   const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr))
   if(shop){
    s.cursor=reduce?ready:Math.min(ready,s.cursor+dt)
-   shop.update(direction(p,s.cursor).view,bounds,clock,dt)
+   shop.update(direction(p,s.cursor).view,bounds,dt)
   }
   if(s.t<p.burnTime)p.handStudy=tableHand(p,s,width/height)
+  if(s.t<p.burnTime+p.move)p.statStudy=statStudy(published.presentation.sample,p.handStudy?.visible)
   view.render(p,s,clock,w,h)
  }
  function loop(ms){
@@ -191,6 +193,7 @@ export async function createTable(root,onError){
    if(old){s.live.labels=old.live.labels.slice();s.live.labels[4]='0 金';s.live.disabled=old.live.disabled;s.fold=old.fold}
    canvas.after(hud)
    arena=combat(state,{...battlePlan,delay},canvas,hud,reduce)
+   if(!published.presentation.draw.battle)s.live.handFX=()=>1
    s.live.battle=arena.draw
    frame(performance.now());raf=requestAnimationFrame(loop)
    return arena.approach

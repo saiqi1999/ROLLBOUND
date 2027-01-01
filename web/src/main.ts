@@ -36,7 +36,7 @@ import {searchPicker,paintShopBoard,paintShopControls,paintShopFight,paintShopGo
 import {bindShopHand,type HandCard,type HandTarget} from './view/shop-hand.ts';
 import {slimeRemovalBenefit,tagDetails} from './view/tags.ts';
 import {paintBattle,renderBattle,renderResult} from './view/battle.ts';
-import {paintBattleSettlement} from './view/battle-settlement.ts';
+import {awardedTags,paintBattleSettlement} from './view/battle-settlement.ts';
 import {tutorialRun,prepareLesson,lessonStep} from './tutorial.ts';
 import {lessonHeader,coach,lessonResult} from './view/tutorial.ts';
 import {bindTooltips} from './view/tooltip.ts';
@@ -656,16 +656,21 @@ function render(gifts:TagId[]=[]){
     }
     if(!table){
       illuminate(app);mountCamp(app,run.stage);
-      if(gifts.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      if(gifts.length){
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
         requestAnimationFrame(()=>gifts.forEach((tag,i)=>{
           const node=app.querySelector<HTMLElement>('.hand-card[data-card-type="held-tag"] [data-hand-tag="'+tag+'"]');
           if(!node)return;
+          if(reduced){
+            node.animate([{filter:'brightness(1.4)'},{filter:'brightness(1)'}],{duration:320,delay:i*350});
+            return;
+          }
           const r=node.getBoundingClientRect();
           const x=innerWidth/2-r.left-r.width/2,y=innerHeight/2-r.top-r.height/2;
           const center='translate('+x+'px,'+y+'px) ';
           node.animate([{transform:center+'scale(.2)',opacity:0},{transform:center+'scale(1.5)',offset:.18,opacity:1},
             {transform:center+'scale(1.4)',offset:.52},{transform:'translate(0,0) scale(1)'}],
-            {duration:1000,delay:i*340,easing:'ease-in-out'});
+            {duration:650,delay:100+i*660,easing:'ease-in-out'});
         }));
       }
     }
@@ -872,7 +877,7 @@ app.addEventListener('click',event=>{
     case 'speed':stopTimer();speed=speed===1?2:speed===2?4:1;paintControls();schedule();break;
     case 'skip':void fastFinish();break;
     case 'advance':{
-      const gifts=run.battle?.tagRewards?.slice()??[];
+      const gifts=awardedTags(run.battle);
       leaveBattle();
       advance(run);
       if(teaching)prepareLesson(run);

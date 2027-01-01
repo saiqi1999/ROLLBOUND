@@ -50,7 +50,7 @@ export function defaults(){
   version:'RB2',entry:defs('entry'),fan:defs('fan'),
   wheel:{...defs('wheel'),...liveWheel,strength:17,beam:0,target:'#a9ff84',scatter:0,travel:0,pause:0,sparks:0,
    edge:0,metal:'#b0925f',rim:6,inside:0,alpha:33,grid:2,gap:5,radius:7,size:132,strip:0,numbers:145},
-  hand:{...defs('hand'),...liveHand,count:8,deck:0,hero:32},tags,
+  hand:{...defs('hand'),...liveHand,count:4,deck:0,hero:32},tags,
   ui:{...defs('ui'),skin:0,keep:false,weight:800,radius:16,line:4,shadow:7},
   layout:{shop:{轮盘:{...defs('region'),font:98,align:3}}},
   end:outcomes.map((_,i)=>({...defs('end'),scene:finaleScenes[i],title:i?'远征失败':'远征凯旋',

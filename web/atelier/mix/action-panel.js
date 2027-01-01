@@ -1,3 +1,4 @@
+import published from '../../src/tabletop/mix.json' with {type:'json'}
 import {presentation,fields,styles,duration} from './presentation.js'
 import {nearest} from '../table/board.js'
 import {WHEEL_SIZE} from '../../src/shop/wheel.ts'
@@ -179,7 +180,7 @@ export function actionPanel({scheme,controls,group,getView,seek,pause,change,sav
  function reset(id){
   if(id==='cards')id='draw'
   if(!Object.hasOwn(fields,id))return
-  settings()[id]=presentation()[id]
+  settings()[id]=presentation(published.presentation)[id]
   if(id==='hud')hud=true
   update()
  }

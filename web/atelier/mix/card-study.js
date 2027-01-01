@@ -201,6 +201,20 @@ export function statStudy(q,visible=1){
   }}
 }
 
+// Diff the underlying stats, including gains that cross an abbreviation boundary.
+// The live wheel can still be showing the previous layout during a link.
+export function statChanges(previous,after,board=after.board){
+ const changes=[]
+ board.forEach((slot,i)=>{
+  if(!slot)return
+  const a=previous[slot.id],b=after.stats[slot.id]
+  if(!a||!b)return
+  const attack=b.attack-a.attack,health=scaledHealth(b.health)-scaledHealth(a.health)
+  if(attack||health)changes.push({i,attack,health,oldAttack:formatStat(a.attack),oldHealth:formatStat(scaledHealth(a.health))})
+ })
+ return changes
+}
+
 // Use real per-event snapshots instead of subtracting abbreviated card text.
 // Only replay links that change stats. All other changes remain in the frames.
 export function growthClip(run,icons){
@@ -211,14 +225,7 @@ export function growthClip(run,icons){
  let previous=spin.drawnStats
  const steps=[]
  for(const e of spin.events){
-  const changes=[]
-  e.after.board.forEach((slot,i)=>{
-   if(!slot)return
-   const a=previous[slot.id],b=e.after.stats[slot.id]
-   if(!a||!b)return
-   const attack=b.attack-a.attack,health=scaledHealth(b.health)-scaledHealth(a.health)
-   if(attack||health)changes.push({i,attack,health,oldAttack:formatStat(a.attack),oldHealth:formatStat(scaledHealth(a.health))})
-  })
+  const changes=statChanges(previous,e.after)
   previous=e.after.stats
   if(!changes.length)continue
   const anchor=e.after.board.findIndex(k=>k&&k.id===e.source)

@@ -25,10 +25,17 @@ const views=[
 type Metric=Exclude<typeof views[number]['key'],'opponents'>;
 
 
+// The report and next hand use the same receipt, including older saved battles.
+// The engine already credited these tags at the end of the fight.
+export function awardedTags(battle:Run['battle']):TagId[]{
+  const tags=battle?.tagRewards?.slice()??[];
+  if(battle?.roundRemovalReward)tags.push('remove');
+  return tags;
+}
+
 export function battleRewards(run:Run){
   const rewards=new Map<TagId,number>();
-  for(const tag of run.battle?.tagRewards??[])rewards.set(tag,(rewards.get(tag)??0)+1);
-  if(run.battle?.roundRemovalReward)rewards.set('remove',(rewards.get('remove')??0)+1);
+  for(const tag of awardedTags(run.battle))rewards.set(tag,(rewards.get(tag)??0)+1);
   const prizes=[...rewards].map(([tag,count])=>
     '获得 '+magicTags[tag].name+'标签 ×'+count+'（持有 '+tagCount(run.tagInventory,tag)+'）');
   if(run.battle?.graveGold)prizes.push('掘墓骷髅 · 金币 +'+run.battle.graveGold);

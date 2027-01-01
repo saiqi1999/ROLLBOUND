@@ -157,11 +157,14 @@ export function stage(atlas,art,heroes,price,viewport){
   const chosen=fx?.chosen??links(s.slots,p)
   const linkTime=roll?u-rt.landed:fx?.type==='link'?u:-1
   const vanish=ease((t-p.move*.6)/p.burnTime)
+  const shopTime=s.live?.shopTime??time
   for(const i of idx){
    let pose=resting(p,i),fade=vanish
    if(fx?.type==='burn'&&i===chosen.anchor)fade=ease(u/p.burnTime)
    const slide=s.slides.get(i)
-   if(slide){
+   if(slide&&s.live?.deploy){
+    if(s.live.deploy(ctx,images.get('s'+i),card,i,slide))continue
+   }else if(slide){
     const part=(time-slide.start)*1000/p.slide
     if(part<1)pose=slidePose(slide.pose,pose,part)
     else s.slides.delete(i)
@@ -194,7 +197,7 @@ export function stage(atlas,art,heroes,price,viewport){
    card(m,p,images.get(id),pose,t||fx?null:id,fade,light||s.hover===id||s.live?.lit.has(id))
   }
   for(const [id,exit] of s.live?.exits??[]){
-   const u=clamp((time-exit.start)/p.burnTime)
+   const u=clamp((shopTime-exit.start)/p.burnTime)
    if(u>=1){s.live.exits.delete(id);continue}
    const pose={...exit.pose,center:add(exit.pose.center,exit.pose.axis[2],.04)}
    card(m,p,images.get(id),pose,null,ease(u),false)
@@ -207,12 +210,14 @@ export function stage(atlas,art,heroes,price,viewport){
    const fade=s.live?.handFX?.(ctx,pose,i)??s.studio?.hand(ctx,p,s,pose,i)??(fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime))
    const entry=images.get(id)
    const incoming=k.tagId&&k.count&&!t&&s.chosen!==i&&s.live?.gifts?.filter(g=>g.tag===k.tagId)
-   if(!incoming?.length||k.count>incoming.length)card(m,p,entry,pose,t||fx?null:id,fade,s.hover===id||i===s.chosen)
+   const highlight=s.live?.reduced&&incoming?.some(g=>shopTime>=g.start&&shopTime-g.start<p.giftHold)
+   if(!incoming?.length||k.count>incoming.length||s.live?.reduced)card(m,p,entry,pose,t||fx?null:id,fade,highlight||s.hover===id||i===s.chosen)
+   if(s.live?.reduced)return
    if(incoming?.length){
     // Leave the underlying hand target available immediately.
     if(k.count<=incoming.length)m.targets.push([id,pose.center,p.width*pose.size,p.length*pose.size,pose.axis])
     for(const g of incoming){
-     const age=time-g.start
+     const age=shopTime-g.start
      if(age<0||age>=giftDuration(p))continue
      const fly=giftPose(pose,cam,p,age,g.index)
      const w=p.width*fly.size,h=p.length*fly.size
