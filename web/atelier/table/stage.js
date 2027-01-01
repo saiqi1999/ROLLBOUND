@@ -81,7 +81,7 @@ function card(m,p,entry,pose,id,fade,lit){
  if(id)m.targets.push([id,front,w,h,axis])
  if(fade<=0){
   m.box(center,w+(lit?.046:0),h+(lit?.046:0),thick,axis,lit?rgb(p.linkColor):[.51,.32,.13],lit?8:0)
-  m.panel(front,w,h,axis,tintCard,12,entry.uv,entry.stats??1)
+  m.panel(front,w,h,axis,tintCard,12,entry.uv)
   return
  }
  // The fragment mask is shared by the shadow pass and the visible face.

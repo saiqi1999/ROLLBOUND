@@ -9,7 +9,7 @@ import {proofPass,statStudy,growthClip,rollFrame,rollTrack,proofView} from './ca
 import {samples} from './fan.js'
 import {tableHand} from '../../src/tabletop/hand.js'
 import {updateFan} from '../table/fan.js'
-import {ease,mix} from '../table/plan.js'
+import {add,ease,mix} from '../table/plan.js'
 import {graphics,lightingPass} from './portable.js'
 import preset from '../../src/tabletop/plan.json'
 import {normalPass} from './relight.js'
@@ -85,9 +85,9 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   return [['手牌',plain.handCards,'h'],['轮盘',plain.slots,'s']].flatMap(([where,cards,prefix])=>
    cards.flatMap((card,i)=>card?.kind?[{id:prefix+i,label:where+' '+(i+1)+' · '+card.name}]:[]))
  }
- function rollInfo(){
+ function rollInfo(solo){
   spin??=growthClip(run,art.icons)
-  return {...rollTrack(scheme.desk.table,scheme.mix.presentation.sample,spin),hasGain:!!spin?.steps.length}
+  return {...rollTrack(scheme.desk.table,scheme.mix.presentation.sample,spin,solo),hasGain:!!spin?.steps.length}
  }
  function drawCount(){refreshHand();return refill.handCards.filter(c=>c.price!=null).length}
  function refreshHand(){
@@ -158,7 +158,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   const purchase=kind==='deploy'?deployment(demo.slot,demo.source):null
   const landed=purchase&&elapsed+1e-6>=(online?base.slide/1000:deploy.lift+deploy.hold+deploy.flight)
   const q=scheme.mix.presentation.sample
-  const frame=kind==='roll'?rollFrame(base,q,spin,elapsed):null
+  const frame=kind==='roll'?rollFrame(base,q,spin,elapsed,demo.solo):null
   const hand=frame?.slots?{slots:frame.slots,handCards:plain.handCards}:purchase?(landed?purchase.landed:purchase.air):gift?gifted:kind==='draw'&&elapsed>=exit?refill:plain
   if(hand.handCards!==s.handCards||hand.slots!==s.slots){Object.assign(s,hand);live.revision++}
   s.money=at?0:coins
@@ -221,7 +221,14 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
    return 0
   }
   s.live.present=(ctx,images,card)=>{
-   samplePreview(sample,images,frame,q,p,ctx.cam,online,at>0)
+   p.statStudy?.animate(images,frame,p,mode.lite)
+   if(sample&&demo?.solo&&frame?.changes?.length){
+    const {cam,m}=ctx,d=cam.d*.42
+    const size=Math.min(height/width>1?width/height*.84/p.width:1,.84/p.length)*2*d/cam.f
+    const pose={center:add(cam.eye,cam.basis[2],-d),axis:cam.basis,size}
+    card(m,p,images.get('s'+frame.changes[0].i),pose,null,0,false)
+   }
+   samplePreview(sample,images,frame,at>0)
    if(purchase&&(!landed||!online)){
     const {cam,m}=ctx,n=purchase.hand.handCards.length
     const start=p.handStudy.pose(p,cam,width/height,n,purchase.i,0,0,0,false)

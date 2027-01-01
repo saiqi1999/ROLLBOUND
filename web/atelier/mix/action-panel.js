@@ -36,7 +36,15 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
   $('windowScreens').append(b)
  }
  const settings=()=>scheme.mix.presentation
+ function sampleButtons(){
+  const roll=demo?.kind==='roll'
+  pressed($('demoStill'),!roll)
+  pressed($('demoSolo'),roll&&demo.solo)
+  pressed($('demoRoll'),roll&&!demo.solo)
+  $('demoGain').textContent=['定位峰值','定位炸开','定位换字'][settings().sample.mode]
+ }
  function highlight(){
+  sampleButtons()
   for(const id of Object.keys(styles)){
    const values=settings()[id]
    for(const b of $(id+'Looks').children)pressed(b,values.mode===styles[id][b.textContent].mode)
@@ -68,13 +76,15 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
   const p=scheme.desk.table
   if(demo){
    if(demo.kind==='roll'){
-    const info=getView()?.rollInfo()
+    const info=getView()?.rollInfo(demo.solo)
+    if(info&&demo.pinned)demo.progress=info.peak
     demo.duration=info?.duration??1;demo.hasGain=info?.hasGain
    }else demo.duration=duration(demo.kind,p,settings(),demo.count)
    demo.elapsed=demo.progress*demo.duration
   }
+  sampleButtons()
   $('fxTime').value=demo?.progress??0
-  $('fxName').textContent=demo?labels[demo.kind]+(demo.kind==='deploy'?' · '+slotLabel():''):'特效进度'
+  $('fxName').textContent=demo?(demo.solo?'单张演示':labels[demo.kind])+(demo.kind==='deploy'?' · '+slotLabel():''):'特效进度'
   $('fxSeconds').textContent=(demo?.elapsed??0).toFixed(2)+' s'
   $('fxPause').textContent=demo?.running?'暂停':'继续'
   $('fxPause').disabled=!demo||demo.progress>=1
@@ -83,10 +93,10 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
   change(false)
  }
  function slotLabel(){return (slot+1)+' 格'}
- function play(kind){
+ function play(kind,solo=false){
   if(kind!=='deploy'&&kind!=='roll')last=kind
   seek(0);change(true)
-  demo={kind,slot,source,progress:0,running:true,count:getView()?.drawCount()??4,delay:0}
+  demo={kind,solo,slot,source,progress:0,running:true,count:getView()?.drawCount()??4,delay:0}
   update()
  }
  function edit(kind){
@@ -112,7 +122,11 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
      b.onclick=()=>{
       Object.assign(cfg,values)
       if(id==='hud'){hud=true;change(true)}
-      else if(id==='sample')refreshSample()
+      else if(id==='sample'){
+       if(demo?.kind!=='roll')play('roll',true)
+       else if(demo.progress>=1)play('roll',demo.solo)
+       else refreshSample()
+      }
       else play('deploy')
       build();save()
      }
@@ -120,7 +134,13 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
     }
    }
    for(const [title,rows] of Object.entries(groups)){
-    controls(group(host,title),rows,cfg,key=>{
+    let options=rows
+    if(id==='sample'){
+     if((title==='原位缩放'&&cfg.mode!==0)||(title==='墨印炸开'&&cfg.mode!==1))continue
+     options=rows.filter(([k])=>k!=='mode'&&(cfg.mode!==2||title!=='动作节奏'||k==='delay'))
+     if(cfg.mode===1)options=options.map(([key,label,...rest])=>[key,({grow:'聚墨用时',hold:'墨印停留',shrink:'炸开用时'})[key]??label,...rest])
+    }
+    controls(group(host,title),options,cfg,key=>{
      if(id==='hud'||id==='sample'){
       if(key==='mode'){
        Object.assign(cfg,Object.values(styles[id])[cfg.mode])
@@ -174,21 +194,23 @@ export function actionPanel({scheme,controls,group,getView,seek,change,save,back
   $('demo'+kind[0].toUpperCase()+kind.slice(1)).onclick=()=>play(kind)
  }
  $('demoStill').onclick=()=>{seek(0);change(true)}
+ $('demoSolo').onclick=()=>play('roll',true)
  $('demoRoll').onclick=()=>play('roll')
  $('demoGain').onclick=()=>{
-  play('roll')
-  demo.running=false;demo.progress=getView()?.rollInfo()?.peak??0
+  if(demo?.kind!=='roll')play('roll',true)
+  demo.running=false;demo.pinned=true
   update()
  }
  $('sampleSource').onchange=$('sampleValues').onchange=()=>seek(0)
  const current=()=>pane==='sample'?'roll':pane==='deploy'?'deploy':last
- $('fxReplay').onclick=()=>play(current())
- $('fxLoop').onchange=()=>{if($('fxLoop').checked)play(current())}
- $('fxPause').onclick=()=>{demo.running=!demo.running;update()}
+ const replay=()=>play(current(),pane==='sample'&&!!demo?.solo)
+ $('fxReplay').onclick=replay
+ $('fxLoop').onchange=()=>{if($('fxLoop').checked)replay()}
+ $('fxPause').onclick=()=>{demo.pinned=false;demo.running=!demo.running;update()}
  $('fxTime').oninput=e=>{
   const progress=e.target.valueAsNumber
   if(demo?.kind!==current())play(current())
-  demo.progress=progress;demo.running=false;update()
+  demo.pinned=false;demo.progress=progress;demo.running=false;update()
  }
  return {show,build,reset,edit,tick,sources,
   ready(){

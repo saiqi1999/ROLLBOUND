@@ -74,8 +74,7 @@ export function handPrint(h,fan,layout){
   edge(trim,omit);c.lineWidth=h.border;c.strokeStyle=trim;c.strokeRect(10,10,220,300)
   if(h.frame===1)for(let j=0;j<4;j++)if(j!==omit)disk(j%2?223:17,j>1?303:17,5,'#ffe08c')
   const foot=309-p.descH,stat=foot-23,mid=h.composition===1
-  const panel=card.kind&&p.statStudy,stack=panel?.stacked?.(card)
-  const top=mid?15:51,bottom=panel?foot-(stack?0:panel.band)-(mid?32:0):mid?stat-48:stat-23
+  const top=mid?15:51,bottom=mid?stat-48:stat-23
   const color=accent[card.kind?unitRaces(card.kind)[0]:'neutral']||accent.neutral
   c.save();c.beginPath();c.rect(13,top,214,bottom-top);c.clip()
   c.globalAlpha=.46;box(12,top,216,bottom-top,h.land?color:'#6a4227')
@@ -90,8 +89,7 @@ export function handPrint(h,fan,layout){
   c.globalAlpha=Math.min(1,Math.abs(h.sky-100)/100)
   box(10,top,220,bottom-top,h.sky>100?'#ffefbf':'#11080b');c.globalAlpha=1
   const k=h.scale/100
-  const artEnd=stack?bottom-2*panel.row(bottom):bottom
-  iconAt(c,art,card,icon,stack?94:120,(top+artEnd)/2,133*k,(artEnd-top)*.79*k)
+  iconAt(c,art,card,icon,120,(top+bottom)/2,133*k,(bottom-top)*.79*k)
   c.restore()
   box(11,bottom,218,3,trim)
   if(mid){
@@ -110,8 +108,7 @@ export function handPrint(h,fan,layout){
    box(x-26,top+7,52,25,trim)
    text(rank,x,top+20,h.tagSize*1.6,'#fff0be',48)
   }
-  if(panel)panel.draw(c,card,foot-(stack&&mid?32:0))
-  else if(card.kind&&h.stats!==4){
+  if(card.kind&&h.stats!==4){
    const side=h.composition!==0||h.stats===3
    const y=side?stat-2:stat
    const r=Math.min(24,h.tagSize*1.78)
@@ -133,5 +130,5 @@ export function handPrint(h,fan,layout){
   }
   finish(c,card,p)
  }
- return {pose:layout.pose,visible,middle:custom&&h.composition===1,key,heading,ornament,finish,custom,face}
+ return {pose:layout.pose,visible,key,heading,ornament,finish,custom,face}
 }

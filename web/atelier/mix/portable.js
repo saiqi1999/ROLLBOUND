@@ -133,7 +133,10 @@ function portable(canvas,atlas,roster,error){
     const im=id===15?atlas.props:(id===4||id===9)?roster:atlas
     const [l,t,right,bottom]=uv
     const source=[im,l*im.width,t*im.height,(right-l)*im.width,(bottom-t)*im.height]
-    if(id===11)ctx.drawImage(scorch(source,p,value),0,0,1,1)
+    const slot=Math.floor(l*8)+8*Math.floor(t*2048/336)
+    const proof=id===12&&p.statStudy?.prints.get(slot)
+    if(proof)ctx.drawImage(proof,0,0,1,1)
+    else if(id===11)ctx.drawImage(scorch(source,p,value),0,0,1,1)
     else ctx.drawImage(...source,0,0,1,1)
    }
    ctx.restore()

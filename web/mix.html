@@ -15,7 +15,7 @@
 <button id="compare" aria-pressed="false">对比线上</button><button id="expand" title="放大预览">放大</button></div></div>
 <div id="scene"><div id="optics"><canvas id="table-world" aria-label="桌面实战画面"></canvas><canvas id="table-hud"></canvas>
 <div id="table-overlay"><div id="inspect" hidden></div><div id="visitor-name" hidden><i></i><strong></strong><div class="traits"></div></div></div>
-</div><div id="sampleLayer" hidden><div id="proofCard"></div><canvas id="growth" aria-hidden="true"></canvas></div>
+</div><div id="sampleLayer" hidden><div id="proofCard"></div></div>
 <div id="windowLayer" hidden><div id="windowPaper"><canvas aria-hidden="true"></canvas><div id="windowActions" role="group"></div></div></div>
 <button id="unzoom" hidden>返回全景</button><span id="stamp" hidden>线上画面</span><p id="loading">正在布置棋局…</p></div>
 <div class="transport"><button id="play" class="gold">▶ 播放</button><button id="restart">重播开场</button>
@@ -42,12 +42,12 @@
 <p class="note">悬停或长按看大牌。「对比线上」使用同一手牌，切换回正式版排布与印刷。<a class="more" href="./studio.html#hand">平面手牌 ↗</a></p>
 </div>
 <div id="pane-sample" hidden>
-<div id="sampleLooks" class="row fx-buttons"></div>
-<div class="row fx-buttons"><button id="demoStill">商店样张</button><button id="demoRoll" class="gold">摇盘预览</button><button id="demoGain">定位成长</button></div>
+<div id="sampleLooks" class="row fx-buttons" aria-label="攻血变化方式"></div>
+<div class="row fx-buttons"><button id="demoStill">商店样张</button><button id="demoSolo">单张演示</button><button id="demoRoll">摇盘预览</button><button id="demoGain">定位峰值</button></div>
 <div id="samplePlayer"></div>
 <label class="control"><span>放大样张</span><select id="sampleSource" aria-label="放大样张"></select></label>
 <label class="control"><span>样张数字</span><select id="sampleValues" aria-label="样张数字"><option>实际攻血</option><option>8 / 21</option><option>128 / 999</option><option>1000 / 1.2K</option><option>隐藏样张</option></select></label>
-<p class="note" id="sampleNote">测试数字仅用于左侧样张。摇盘播放本阵容的攻血变化，可暂停逐帧查看。</p>
+<p class="note" id="sampleNote" hidden></p>
 <div id="sampleFields"></div>
 </div>
 <div id="pane-props" hidden><div class="row"><button data-go="shop">查看桌面</button><button data-go="reveal">查看对手</button><a class="more" href="./table.html#props">演练 ↗</a></div>

@@ -57,15 +57,19 @@ function face(p,card,art,grain,icon,scale=1,study){
  const ink=p.ink,trim=p.frameGold
  c.scale(scale,scale);c.textAlign='center';c.textBaseline='middle'
  const {box,text,path,disk,edge,crest}=engraving(c)
- const dY=309-p.descH,stat=dY-22,top=51
- const stack=card.kind&&p.statStudy?.stacked(card)
- const bottom=stack?dY:card.kind&&p.statStudy?dY-p.statStudy.band:stat-22,cy=(top+bottom)/2
+ const dY=309-p.descH,stat=dY-22,top=51,bottom=stat-22,cy=(top+bottom)/2
  box(0,0,240,320,p.paper)
  if(card.count)box(0,0,240,320,'#4b241a50')
  const shade=c.createRadialGradient(113,133,32,113,133,201)
  shade.addColorStop(0,'#fff1bc2b');shade.addColorStop(1,'#61200467')
  box(0,0,240,320,shade)
  c.globalAlpha=p.fiber;c.drawImage(grain,0,0);c.globalAlpha=1
+ // The workshop may print an entire proof on the same textured stock.
+ if(p.statStudy){
+  p.statStudy.face(c,card,art,icon,p,study,linesFor)
+  img.title=card.name+' · '+card.description
+  return img
+ }
  const custom=study?.custom
  if(custom){
   study.face(c,card,icon,art,p,linesFor)
@@ -84,20 +88,15 @@ function face(p,card,art,grain,icon,scale=1,study){
  c.globalAlpha=.17;crest(120,cy,(bottom-top)*.5,ink)
  c.globalAlpha=1
  if(card.kind){
-  const b=art.frames[card.kind].bounds
-  const foot=stack?bottom-2*p.statStudy.row(dY):bottom
-  const fit=Math.min((stack?130:157)/b.w,(foot-top-10)/b.h)*p.icon
+  const b=art.frames[card.kind].bounds,fit=Math.min(157/b.w,(bottom-top-10)/b.h)*p.icon
   c.save();c.beginPath();c.rect(12,top,216,bottom-top);c.clip();c.imageSmoothingEnabled=false
-  c.drawImage(icon,(stack?94:120)-b.mid*fit,foot-5-b.bottom*fit,80*fit,64*fit);c.restore()
-  if(p.statStudy)p.statStudy.draw(c,card,dY)
-  else{
-   c.save();c.translate(4,stat-271)
-   path('M25 286L43 260L55 255L52 267L30 291Z M25 271L42 285L38 289L21 275Z',ink,0,true)
-   path('M148 287Q123 270 131 258Q137 250 148 261Q159 249 166 259Q173 269 148 287Z','#831e20',0,true)
-   c.restore()
-   text(card.attack,87,stat+2,35,card.aura?'#155548':ink,58)
-   text(card.hp,199,stat+2,34,'#831e20',54)
-  }
+  c.drawImage(icon,120-b.mid*fit,bottom-5-b.bottom*fit,80*fit,64*fit);c.restore()
+  c.save();c.translate(4,stat-271)
+  path('M25 286L43 260L55 255L52 267L30 291Z M25 271L42 285L38 289L21 275Z',ink,0,true)
+  path('M148 287Q123 270 131 258Q137 250 148 261Q159 249 166 259Q173 269 148 287Z','#831e20',0,true)
+  c.restore()
+  text(card.attack,87,stat+2,35,card.aura?'#155548':ink,58)
+  text(card.hp,199,stat+2,34,'#831e20',54)
   if(card.charge!=null){
    box(15,bottom-38,47,34,card.full?'#854226':'#443045')
    c.save();c.translate(19,bottom-33)
@@ -155,10 +154,9 @@ export function prefab(atlas,art,heroes,price){
      img.getContext('2d').drawImage(card.icon,0,0)
      sprites.set(card.icon,printInk(img,p.saturation))
     }
-    const print=(scale,stats)=>face(p,stats?{...card,...stats}:card,art,grain,sprites.get(card.spell?card.icon:kind),scale,study)
+    const print=(scale,overrides)=>face(p,overrides?{...card,...overrides}:card,art,grain,sprites.get(card.spell?card.icon:kind),scale,study)
     c.drawImage(print(1),page%8*256+4,(page>>3)*336+4)
     entry={uv:tile(page),key,print,disabled:card.disabled}
-    if(p.statStudy)entry.stats=kind?(p.statStudy.stacked(card)?2:1):0
     pages.set(page,entry);atlas.dirty=true
    }
    images.set(id,entry)

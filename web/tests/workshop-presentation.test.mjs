@@ -11,7 +11,8 @@ import {samples} from '../atelier/mix/fan.js'
 import {newRun} from '../src/engine.ts'
 import preset from '../src/tabletop/plan.json' with {type:'json'}
 import {paperLight} from '../atelier/mix/parchment.js'
-import {growthClip,rollTrack,rollFrame,statStudy} from '../atelier/mix/card-study.js'
+import {growthClip,rollTrack,rollFrame,statStudy,digitLayout,statScale} from '../atelier/mix/card-study.js'
+import {inkPhase} from '../atelier/mix/ink-burst.js'
 import {unitOffer} from '../src/data.ts'
 import {buy} from '../src/shop/rules.ts'
 
@@ -104,7 +105,7 @@ test('previous plaque drafts keep lighting settings and gain the new card study'
  assert.equal(restored.deploy.arc,.72)
  q.hud.paper=-1
  assert.throws(()=>decode(JSON.stringify(old)))
- for(const [id,key,v] of [['hud','grain',2],['hud','shadow',null],['hud','curl',.01],['sample','stack',.8],['sample','font',300],['sample','gain','#zzzzzz'],['sample','clarity',1.1],['sample','pop',-1],['sample','hold',NaN]]){
+ for(const [id,key,v] of [['hud','grain',2],['hud','shadow',null],['hud','curl',.01],['sample','stack',.8],['sample','attackSize',300],['sample','healthX',-60],['sample','attackY',1.2],['sample','ink','#zzzzzz'],['sample','detail',0],['sample','shrink',0],['sample','clarity',1.1],['sample','mode',-1],['sample','hold',NaN]]){
   const d=presentation()
   d[id][key]=v
   assert.throws(()=>presentation(d))
@@ -141,5 +142,82 @@ test('growth preview tracks the actual roll, scales health once and leaves the s
  assert.equal(Number(frame.slots[i].hp)-Number(clip.drawn[i].hp),health)
  assert.equal(Number(frame.slots[i].attack)-Number(clip.drawn[i].attack),attack)
  assert.equal(rollFrame(p,q,clip,duration).slots,clip.settled)
- assert.ok(rollTrack(p,{...q,hold:1.8},clip).duration>duration)
+ assert.ok(rollTrack(p,{...q,hold:.8,shrink:.7},clip).duration>duration)
+})
+
+test('old plaques retain geometry but never reuse fill colours for paper lettering',()=>{
+ const draft=initial()
+ draft.presentation.sample={
+  mode:1,stack:2,font:48,band:51,clarity:.83,stroke:3,attack:'#644120',health:'#822832',digits:'#fff5ce',
+  outline:'#211112',pop:1,scale:1.24,hold:.6,glow:.65,rise:.12,gain:'#fff29c'}
+ const migrated=decode(JSON.stringify(draft)).presentation.sample
+ assert.deepEqual(migrated,{...presentation().sample,attackSize:48,healthSize:48,band:51,stack:2,clarity:.83})
+ draft.presentation.sample.font=75
+ assert.throws(()=>decode(JSON.stringify(draft)))
+})
+
+test('independent glyph sizes and positions round trip across all three effects',()=>{
+ const draft=initial(),q=draft.presentation.sample
+ const attack=()=>digitLayout(q,false,16,207,99,57)
+ const hp=()=>digitLayout(q,true,125,207,99,57)
+ const a=attack(),h=hp()
+ Object.assign(q,{attackX:7,attackY:-15,attackSize:60})
+ assert.deepEqual(attack(),{...a,center:a.center+7,baseline:192,font:60})
+ assert.deepEqual(hp(),h)
+ const moved=attack()
+ Object.assign(q,{healthX:-3,healthY:9,healthSize:42,noise:1.23,drops:.92,ink:'#1a0c09'})
+ assert.deepEqual(attack(),moved)
+ assert.deepEqual(hp(),{...h,center:h.center-3,baseline:216,font:42})
+ for(const choice of Object.values(styles.sample)){
+  Object.assign(q,choice)
+  assert.deepEqual(decode(JSON.stringify(draft)),draft)
+ }
+})
+test('pulse and ink target only changed stats, and scrubbing back restores the previous values',()=>{
+ const q=presentation().sample
+ const t=q.delay+q.grow+q.hold/2,end=q.delay+q.grow+q.hold+q.shrink+.01
+ close(statScale(q,0),1)
+ close(statScale(q,t),q.scale)
+ close(statScale(q,end),1)
+ assert.ok(statScale({...q,bounce:.12},end-.01-q.shrink*.32)<1)
+ const card={print:(_,params)=>params},images=new Map([['s3',card],['s9',card],['s11',card]])
+ const slots={3:{attack:'4',hp:'18'},9:{attack:'9',hp:'1.2K'}}
+ const changes=[{i:3,attack:2,health:0,oldAttack:'2',oldHealth:'18'},{i:9,attack:0,health:12,oldAttack:'9',oldHealth:'999'}]
+ function at(age){
+  const s=statStudy(q)
+  s.animate(images,{slots,changes,age},p,false)
+  return s
+ }
+ assert.deepEqual(at(t).prints.get(3),{attack:'4',hp:'18',attackScale:q.scale,healthScale:1})
+ assert.deepEqual(at(t).prints.get(9),{attack:'9',hp:'1.2K',attackScale:1,healthScale:q.scale})
+ assert.equal(at(t).prints.has(11),false)
+ assert.equal(at(end).prints.size,0)
+ q.mode=1
+ assert.deepEqual(inkPhase(q,t),{active:true,gather:1,burst:0})
+ const splash=at(t)
+ assert.equal(splash.prints.get(3).attackScale,0)
+ assert.equal(splash.prints.get(3).healthScale,1)
+ assert.ok(splash.ink.centres[12]>0&&splash.ink.centres[14]===-1)
+ assert.ok(splash.ink.centres[36]===-1&&splash.ink.centres[38]>0)
+ assert.equal(at(end).ink,undefined)
+ assert.equal(at(end).prints.size,0)
+ assert.equal(at(0).prints.get(9).hp,'999')
+ q.mode=2
+ assert.equal(at(0).prints.get(3).attack,'2')
+ assert.equal(at(q.delay).prints.size,0)
+})
+
+test('single card cue follows the actual first gain and tracks timing edits',()=>{
+ const clip={rank:new Map(),steps:[{changes:[{i:4}]},{changes:[{i:1}]}]}
+ for(const mode of [0,1,2]){
+  const q={...presentation().sample,mode,delay:.6,hold:.51,shrink:.79}
+  const {duration,peak}=rollTrack(p,q,clip,true)
+  const render=t=>rollFrame(p,q,clip,duration*t,true)
+  assert.ok(peak>0&&peak<1)
+  assert.equal(render(peak).changes[0].i,4)
+  assert.equal(render(1).changes[0].i,4)
+  if(mode===0)close(statScale(q,render(peak).age),q.scale)
+  if(mode===1)close(inkPhase(q,render(peak).age).burst,.2)
+  assert.ok(render(peak).age>=q.delay)
+ }
 })

@@ -2,17 +2,25 @@
 // cursor are transient. The existing table owns the shared ember settings.
 export const fields={
  sample:{
-  '商店 · 攻血印刷':[
-   ['mode','数字底板',0,['深色双栏','金边徽记','明纸重墨']],
+  '攻血排版':[
+   ['mode','变化方式',0,['原位缩放','墨印炸开','直接换字']],
    ['stack','手牌布局',0,['重叠时靠左竖排','底边并排','始终靠左竖排']],
-   ['font','数字字号',43,30,58,1,' px'],['band','底板高度',51,42,67,1,' px'],
-   ['clarity','数字补光',.83,0,1,.01],['stroke','描边粗细',3,0,7,.5,' px'],['attack','攻击底色','#644120'],['health','生命底色','#822832'],
-   ['digits','数字颜色','#fff5ce'],['outline','描边颜色','#211112']],
-  '摇盘 · 成长提示':[
-   ['pop','提示方式',1,['仅更新卡面','增量与新值','只突出新值']],
-   ['scale','数字放大',1.24,.75,1.9,.01,'×'],['hold','停留时长',.6,.12,1.8,.01,' s'],
-   ['glow','发光强度',.65,0,1,.01],['rise','向上浮动',.12,0,.48,.01],
-   ['gain','增量颜色','#fff29c']]},
+   ['attackSize','攻击字号',47,24,68,1,' px'],['attackX','攻击左右',0,-56,56,1,' px'],['attackY','攻击上下',0,-92,24,1,' px'],
+   ['healthSize','生命字号',47,24,68,1,' px'],['healthX','生命左右',0,-56,56,1,' px'],['healthY','生命上下',0,-92,24,1,' px']],
+  '动作节奏':[
+   ['delay','触发延迟',.05,0,.7,.01,' s'],
+   ['grow','放大用时',.15,.04,.6,.01,' s'],['hold','峰值停留',.09,0,.8,.01,' s'],
+   ['shrink','缩小用时',.3,.06,.9,.01,' s']],
+  '原位缩放':[
+   ['scale','峰值倍率',1.65,1,2.2,.01,'×'],['bounce','回弹幅度',0,0,.25,.01]],
+  '墨印炸开':[
+   ['ink','墨水颜色','#100b08'],['radius','墨团半径',32,16,54,1,' px'],
+   ['noise','噪声强度',.74,0,1.5,.01],['detail','噪声密度',3.6,1,9,.1],
+   ['spread','飞溅距离',1.08,.15,2.2,.01,'×'],['drops','墨滴密度',.73,0,1,.01]],
+  '纸面与墨色':[
+   ['band','攻血行高',57,42,67,1,' px'],['stroke','描边粗细',1.5,0,4,.5,' px'],
+   ['outline','描边颜色','#ffe0a1'],['attack','攻击墨色','#281a11'],['health','生命墨色','#881f1b'],
+   ['body','描述墨色','#321c10'],['clarity','纸面补光',.58,0,1,.01]]},
  draw:{
   '刷新 · 右下抽牌':[
    ['exit','旧牌退场',0,['直接消失','溶解后抽牌']],
@@ -42,10 +50,7 @@ export const fields={
    ['dim','背景压暗',.56,0,.95,.01]]}
 }
 export const styles={
- sample:{
-  '深色双栏':{mode:0,font:43,band:51,stroke:3,attack:'#644120',health:'#822832',digits:'#fff5ce',outline:'#211112'},
-  '金边徽记':{mode:1,font:47,band:58,stroke:4,attack:'#2b3337',health:'#8b2921',digits:'#fff6d0',outline:'#241507'},
-  '明纸重墨':{mode:2,font:45,band:54,stroke:1.5,attack:'#f8d587',health:'#ffa987',digits:'#28190e',outline:'#ffe6a3'}},
+ sample:{'原位缩放':{mode:0},'墨印炸开':{mode:1},'直接换字':{mode:2}},
  deploy:{
   '鎏金直落':{mode:0,lift:.12,hold:.09,height:.43,size:1.06,color:'#ffd477',power:1.4,flight:.22,arc:.48,trail:.32,shock:.65,settle:.23},
   '星弧牵引':{mode:1,lift:.16,hold:.13,height:.51,size:.96,color:'#68efff',power:1.65,flight:.4,arc:1.24,trail:.88,shock:.8,settle:.32},
@@ -64,22 +69,39 @@ function migratePlaques(data){
     !range(data.fill,.05,1)||!range(data.candle,0,3))throw Error('请检查旧版界面方案')
  return {...styles.hud['烛光羊皮'],size:Math.min(1.08,data.size),light:data.light,fill:data.fill,candle:data.candle}
 }
-export function presentation(raw){
- if(raw!==undefined&&(!raw||typeof raw!=='object'||Array.isArray(raw)))throw Error('请检查商店演出方案')
- const result={}
- for(const [key,groups] of Object.entries(fields)){
-  const section=result[key]={}
-  // The former status plaques used light lettering on dark wood. Never put
-  // those colours on a scroll. Validate the old section before migrating.
-  const data=key==='hud'?migratePlaques(raw?.hud):raw?.[key]
-  for(const [id,label,def,min,max,step] of Object.values(groups).flat()){
+// Old block colours were backgrounds, so reusing them as ink could make
+// the digits disappear. Keep compatible layout settings after validation.
+const legacySample=[
+ ['mode','旧式样',0,['','','']],['stack','手牌布局',0,['','','']],
+ ['font','攻血字号',43,30,58,1],['band','攻血行高',51,42,67,1],
+ ['clarity','补光',.83,0,1],['stroke','描边',3,0,7],
+ ...['attack','health','digits','outline','gain'].map(k=>[k,'旧版颜色','#000000']),
+ ['pop','旧版提示',1,['','','']],['scale','放大',1.24,.75,1.9],
+ ['hold','停留',.6,.12,1.8],['glow','发光',.65,0,1],['rise','上浮',.12,0,.48]]
+function readSection(rows,data){
+ const section={}
+ for(const [id,label,def,min,max,step] of rows){
    const value=data===undefined?def:data?.[id]
    const valid=typeof def==='string'?typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value):
     Array.isArray(min)?Number.isInteger(value)&&value>=0&&value<min.length:
     Number.isFinite(value)&&value>=min&&value<=max&&(step!==1||Number.isInteger(value))
    if(!valid)throw Error('请检查'+label)
    section[id]=value
-  }
+ }
+ return section
+}
+function migrateSample(rows,data){
+ if(data?.pop===undefined||data.grow!==undefined)return data
+ const {font,band,stack,clarity}=readSection(legacySample,data)
+ return {...readSection(rows),attackSize:font,healthSize:font,band,stack,clarity}
+}
+export function presentation(raw){
+ if(raw!==undefined&&(!raw||typeof raw!=='object'||Array.isArray(raw)))throw Error('请检查商店演出方案')
+ const result={}
+ for(const [key,groups] of Object.entries(fields)){
+  const rows=Object.values(groups).flat()
+  const data=key==='hud'?migratePlaques(raw?.hud):key==='sample'?migrateSample(rows,raw?.sample):raw?.[key]
+  result[key]=readSection(rows,data)
  }
  return result
 }
