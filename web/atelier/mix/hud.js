@@ -1,148 +1,235 @@
-import {add,ease} from '../table/plan.js'
-import {random} from '../table/surfaces.js'
-import {workshopPass} from './overhead.js'
+import {units,unitGrade,unitEffectText} from '../../src/data.ts'
+import {magicTags} from '../../src/magic-tags.ts'
+import {formatStat,scaledHealth} from '../../src/health.ts'
+import {currentAttack,maxHealth} from '../../src/battle/unit-state.ts'
+import {expeditionProgress} from '../../src/expedition.ts'
+import {height,parchment,line,polygon,ellipse,illuminate} from './parchment.js'
+import {star,mark,crest,margins,wilderness} from './engraving.js'
 
-// Camera-facing plaques use the table's actual sun, fill, torch positions and
-// shadow map. A distinct coverage value keeps small type out of depth blur.
-export const shopPass={
- ...workshopPass,
- uniforms:workshopPass.uniforms+`
- uniform sampler2D panelSheet;
- uniform vec4 uiLight;
- uniform vec2 uiReflect;`,
- sample:`if(id==16){if(casting)discard;texel=texture(panelSheet,tex);}`,
- surface:`
- if(id==16||id==12||id==10||id==3){
-  float weight=id==16?uiLight.x:(id==12?uiLight.y:uiLight.z);
-  if(id==16)rgb=albedo;
-  if(weight>0.){
-   vec3 warmth=torch(candle-P,n,v,.1)+torch(vec3(5.,2.,-4.6)-P,n,v,.1)*.78;
-   vec3 lit=lights+warmth*(uiReflect.x-1.);
-   float floorLight=uiLight.w;
-   if(id==16){
-    // Use the bevel's printed highlights for a narrow brushed-metal response.
-    float gold=smoothstep(.08,.42,albedo.r-albedo.b)*smoothstep(.38,.82,albedo.r);
-    vec3 h=normalize(l+v);
-    float strip=pow(max(0.,1.-abs(h.x+.08*h.z)),9.);
-    vec3 glint=gold*uiReflect.y*(strip*key*vis+warmth*uiReflect.x);
-    vec3 face=albedo*(vec3(floorLight)+.96*lit)+glint;
-    // Preserve engraved lettering even when the plaque falls into shadow.
-    float ink=smoothstep(.53,.87,dot(albedo,vec3(.3,.6,.1)));
-    face=max(face,albedo*(.35+.68*ink));
-    rgb=mix(albedo,face,weight);
-   }else{
-    vec3 face=albedo*(vec3(floorLight)+lit)*fill+spec*.34;
-    rgb=mix(rgb,face,weight);
-   }
-  }
- }`,
- coverage:'id==16?.76:'+workshopPass.coverage,
- classify:`if(abs(sampleColor.a-.76)<.01){color=vec4(min(sampleColor.rgb*1.12,vec3(1.)),1.);return;}`+workshopPass.classify,
- setup(gl,tex,depth,attach){
-  const base=workshopPass.setup(gl,tex,depth,attach)
-  tex(10,true)
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
-  let revision
-  return {...base,world(u,p,mesh){
-   gl.uniform1i(u.panelSheet,10)
-   const cfg=p.uiPrint?.config
-   if(cfg){
-    const {canvas,key}=p.uiPrint
-    if(key!==revision){
-     gl.activeTexture(gl.TEXTURE10)
-     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas)
-     revision=key
-    }
-    gl.uniform4f(u.uiLight,cfg.light,cfg.paper,cfg.props,cfg.fill)
-    gl.uniform2f(u.uiReflect,cfg.candle,cfg.relief)
-   }else gl.uniform4f(u.uiLight,0,0,0,0)
-   base.world(u,p,mesh)
-  }}
- }
-}
+const outcomes={win:'胜利',loss:'失败',draw:'平局'}
+const metrics=[['对手阵容',null],['有效输出','damageDealt'],['承担伤害','damageTaken'],['攻击次数','attacks']]
+const percent=value=>value*100+'%'
+const face='"Kaiti SC","STKaiti","KaiTi","Songti SC","Noto Serif CJK SC",serif'
 
-// Each strip has the same native height, so all lettering shares a pixel size.
-const plates=[[0,0,438],[448,0,550],[0,112,472]]
-const height=96
-function engrave(canvas,q,count,battle){
- const c=canvas.getContext('2d'),rand=random(99)
- c.clearRect(0,0,canvas.width,canvas.height)
- const flat=q.mode===0,leather=q.mode===2
- function box(x,y,w,h,ink){c.fillStyle=ink;c.fillRect(x,y,w,h)}
- function edge(w,i,tone){
-  const a=height-i,b=w-i,d=12
-  c.beginPath()
-  c.moveTo(i+d,i);c.lineTo(b-d,i);c.lineTo(b,i+d);c.lineTo(b,a-d)
-  c.lineTo(b-d,a);c.lineTo(i+d,a);c.lineTo(i,a-d);c.lineTo(i,i+d)
-  c.closePath();c.fillStyle=tone;c.fill()
+function print(page,art,clip,state,q){
+ const c=page.getContext('2d'),w=page.width,mid=w/2,actions=[]
+ const {ink,base,trim}=q,{screen}=state
+ const roster=clip.first.units.filter(u=>!u.side)
+ c.textBaseline='middle'
+ c.imageSmoothingEnabled=false
+ function text(str,x,y,size,color=ink,align='center',limit=w){
+  c.font='bold '+size+'px '+face
+  c.textAlign=align;c.fillStyle=color;c.fillText(str,x,y,limit)
  }
- function glyph(pattern,x,y,color){
-  const r=5
-  for(const [row,line] of pattern.entries())for(const [col,bit] of [...line].entries()){
-   if(bit==='0')continue
-   box(x+col*r,y+row*r,r,r,bit==='1'?color:'#fff1bb')
-  }
+ function lineAt(y,left=89,right=w-89){
+  line(c,left,y,right,y,ink,2)
+  for(const x of [left,right])star(c,x,y,10,ink)
  }
- for(const [i,[x,y,w]] of plates.entries()){
-  c.save();c.translate(x,y)
-  if(flat){box(0,0,w,height,'#262329');box(0,92,w,3,'#77644b')}
-  else{
-   edge(w,0,'#140e10');edge(w,4,q.trim);edge(w,8,'#311718');edge(w,11,q.base)
-   for(let j=0;j<280;j++){
-    c.globalAlpha=.025+rand()*.095
-    box(14+rand()*(w-70),13+rand()*68,leather?rand()*5:rand()*44,1+rand()*3,rand()>.5?'#ffce82':'black')
-   }
-   c.globalAlpha=1
-   box(18,4,w-36,2,'#fff1b5')
-   for(const k of [20,w-29]){
-    box(k,44,10,10,'#1a110f');box(k,41,10,10,q.trim);box(k,41,6,4,'#ffedb0')
-   }
-   if(leather)for(let t=28;t<w-30;t+=15)for(const v of [15,79])box(t,v,8,2,q.trim)
+ function heading(str,sub){
+  const span=str.length*29
+  text(str,mid,145,59)
+  lineAt(145,104,mid-span-25);lineAt(145,mid+span+25,w-104)
+  if(sub)text(sub,mid,208,30,trim)
+ }
+ function action(label,x,y,width,h,cmd,value){
+  actions.push({label,cmd,value,style:{left:percent((x-width/2)/w),top:percent((y-h/2)/height),width:percent(width/w),height:percent(h/height)}})
+ }
+ function button(label,x,y,width,cmd,value,primary=false){
+  const edge=width/2
+  const outline=(i,color)=>{
+   const a=edge-i,b=32-i
+   polygon(c,[x-a,y,x-a+13,y-b,x+a-13,y-b,x+a,y,x+a-13,y+b,x-a+13,y+b],color)
   }
-  const text=(s,u,size=38,color=flat?'#f4ddae':q.ink)=>{
-   c.font='bold '+size+'px "Noto Sans CJK SC",sans-serif'
-   c.textAlign='center';c.textBaseline='middle'
-   c.fillStyle='#10090b';c.fillText(s,u+2,51)
-   c.fillStyle=color;c.fillText(s,u,48)
-  }
-  if(i===0){
-   text('阵容 '+count,107);text(battle?'交战中':'下战对手',303)
-   box(185,29,3,38,q.trim)
-  }else if(i===1){
-   glyph(['001111100','112222211','101111101','111111111','001111100','000111000','000010000','001111100'],39,28,'#f4af38')
-   text('2/7',129,41)
-   text('第 4 轮',275,41)
-   glyph(['011101110','121111111','111111111','111111111','011111110','001111100','000111000','000010000'],385,28,'#fc6355')
-   text('2/3',473,41)
-   for(const k of [186,362])box(k,32,3,32,q.trim)
-  }else{
-   text('音效',100);text('全屏',236);text(battle?'暂停':'教学',372)
-   for(const k of [168,304])box(k,32,3,32,q.trim)
-  }
+  outline(0,primary?trim:ink)
+  outline(3,base)
+  outline(6,primary?trim:base+'cc')
+  for(const d of [-1,1])star(c,x+d*(edge-24),y,7,primary?base:ink)
+  text(label,x,y,31,primary?'#ffedc4':ink,'center',width-60)
+  action(label,x,y,width,68,cmd,value)
+ }
+ function portrait(kind,x,y,d,flip=false){
+  const frame=art.frames[kind],{mid,bottom,w,h}=frame.bounds
+  const [u,v]=frame.idle[0],r=art.roster
+  const l=Math.max(0,Math.floor(mid-w/2)-2),t=Math.max(0,bottom-h-2)
+  const sw=Math.min(80-l,w+5),sh=Math.min(64-t,h+4),scale=d/Math.max(sw,sh)
+  c.save();c.translate(x,y);if(flip)c.scale(-1,1)
+  c.drawImage(r,Math.round(u*r.width-.5)+l,Math.round(v*r.height-.5)+t,sw,sh,-sw*scale/2,-sh*scale/2,sw*scale,sh*scale)
   c.restore()
  }
-}
-export function interfaceStudy(){
- const canvas=document.createElement('canvas')
- canvas.width=1024;canvas.height=224
- let key
- return {
-  prepare(p,config,count,battle){
-   const id=[config.mode,config.base,config.trim,config.ink,count,battle].join('/')
-   if(id!==key){engrave(canvas,config,count,battle);key=id}
-   p.uiPrint={key,canvas,config}
-  },
-  place({m,cam,t},p,aspect){
-   const {config}=p.uiPrint
-   if(config.mode===3)return
-   const [right,up,back]=cam.basis,d=cam.d*.56,half=d/cam.f
-   const h=Math.min(half*.16,half*aspect*.115)*config.size
-   const center=add(add(cam.eye,back,-d),up,half*(.964-2*p.bars/100*ease(t/p.curtain))-h*.5)
-   for(const [i,[x,y,width]] of plates.entries()){
-    const w=h*width/height
-    const pos=add(center,right,(i-1)*(aspect*half*.97-w*.5))
-    m.panel(pos,w,h,cam.basis,[1,1,1],16,[x/canvas.width,y/canvas.height,(x+width)/canvas.width,(y+height)/canvas.height])
-   }
+ function stats(u,x,y){
+  text('攻 '+formatStat(currentAttack(u)),x,y,26,ink,'left',95)
+  text('血 '+formatStat(maxHealth(u)),x+110,y,26,trim,'left',110)
+ }
+ function paginate(total,n){
+  const pages=Math.max(1,Math.ceil(total/n)),current=Math.min(state.page,pages-1)
+  if(pages>1){
+   button('上页',mid-135,616,132,'page',(current+pages-1)%pages)
+   text((current+1)+' / '+pages,mid,616,29)
+   button('下页',mid+135,616,132,'page',(current+1)%pages)
   }
+  return current*n
+ }
+ function report(){
+  const label=outcomes[screen]
+  const {trophies,hearts}=expeditionProgress(['胜利','失败','胜利',label])
+  margins(c,q,w)
+  crest(c,q,mid,186,screen)
+  text(label[0],mid-66,330,118,screen==='loss'?trim:ink)
+  text(label[1],mid+66,330,118,screen==='loss'?trim:ink)
+  for(const d of [-1,1]){
+   const x=mid+d*236
+   lineAt(332,x-69,x+69)
+   star(c,x,332,17,ink)
+  }
+  text('第 四 战',mid,411,30,trim)
+  for(let i=0;i<10;i++){
+   const x=mid+(i-4.5)*56+(i<7?-8:8),filled=i<7?i<trophies:i>=7+hearts
+   mark(c,i<7?'win':'loss',x,470,48,filled?(i<7?ink:trim):ink+'43',base)
+  }
+  line(c,mid+112,449,mid+112,490,ink,2)
+  text('获得移除标签 × 1',mid,537,31,trim)
+  button('回看对局',mid-229,617,218,'replay')
+  button('继续',mid,617,220,'shop',null,true)
+  button('战斗统计',mid+229,617,218,'screen','stats')
+  return label+'，奖杯 '+trophies+'，剩余生命 '+hearts
+ }
+ function ledger(){
+  heading('战斗统计')
+  const key=metrics[state.metric][1]
+  metrics.forEach(([label],i)=>button(label,mid+(i-1.5)*235,225,218,'metric',i,i===state.metric))
+  const sides=key?clip.teams.map(rows=>rows.slice().sort((a,b)=>b[key]-a[key])):
+   [0,1].map(side=>clip.first.units.filter(u=>u.side===side).map(unit=>({unit})))
+  const max=Math.max(1,...sides.flat().map(o=>o[key]??0))
+  const offset=paginate(Math.max(...sides.map(t=>t.length)),4)
+  line(c,mid,282,mid,554,ink+'88')
+  for(const [i,rows] of sides.entries()){
+   const x=i?mid+38:106
+   text(i?'对手':'我方',x+231,297,32,i?trim:ink)
+   lineAt(324,x,x+458)
+   rows.slice(offset,offset+4).forEach((item,j)=>{
+    const y=355+j*57,u=item.unit
+    portrait(u.kind,x+23,y,51,!!i)
+    text(units[u.kind].name,x+61,y,28,ink,'left',171)
+    if(key){
+     const length=item[key]/max
+     c.fillStyle=ink+'26';c.fillRect(x+236,y-7,139,14)
+     c.fillStyle=i?trim:ink;c.fillRect(x+236,y-7,139*length,14)
+     text(formatStat(item[key]),x+456,y,26,ink,'right',78)
+    }else stats(u,x+238,y)
+   })
+  }
+  lineAt(561,109,w-109)
+  button('返回战报',w-227,616,220,'screen',state.result,true)
+  return '战斗统计 · '+metrics[state.metric][0]
+ }
+ function search(){
+  const tags=screen==='tags',title=tags?'搜寻标签':'搜寻人类'
+  const options=tags?['double','lifesteal','shield']:['lancer','archer','medic']
+  heading(title)
+  options.forEach((id,i)=>{
+   const {name,atk,hp}=tags?magicTags[id]:units[id]
+   const grade=tags?magicTags[id].grade:unitGrade(id)
+   const desc=tags?magicTags[id].text:unitEffectText(id)
+   const picked=state.choice===i,x=mid+(i-1)*336,y=400+(i===1?-7:4)-(picked?15:0)
+   c.save();c.translate(x,y);c.rotate((i-1)*.038)
+   c.shadowColor='#1c0c08b0';c.shadowBlur=12;c.shadowOffsetX=5;c.shadowOffsetY=10
+   c.fillStyle=base;c.fillRect(-154,-188,308,376)
+   c.shadowColor='transparent'
+   const g=c.createLinearGradient(-154,-110,154,174)
+   g.addColorStop(0,'#fff6d34f');g.addColorStop(.47,'#d5781a12');g.addColorStop(1,'#6731054b')
+   c.fillStyle=g;c.fillRect(-154,-188,308,376)
+   c.strokeStyle=picked?trim:ink;c.lineWidth=picked?9:4;c.strokeRect(-153,-187,306,374)
+   c.lineWidth=2;c.strokeRect(-144,-178,288,356)
+   text(name,0,-146,36,picked?trim:ink)
+   lineAt(-117,-133,133)
+   for(let j=0;j<grade;j++)star(c,-116,-91+j*27,14,trim)
+   ellipse(c,0,-49,64,60,ink+'21')
+   if(tags)c.drawImage(art.icons[id],-56,-104,112,112)
+   else portrait(id,0,-51,122)
+   lineAt(20,-132,132)
+   if(!tags)text('攻 '+atk+'　血 '+scaledHealth(hp),0,48,29,trim)
+   const rows=[]
+   let row=''
+   c.font='bold 24px '+face
+   for(const ch of desc){
+    if(c.measureText(row+ch).width>257&&!'，。、）'.includes(ch)){rows.push(row);row=''}
+    row+=ch
+   }
+   rows.push(row)
+   rows.forEach((s,n)=>text(s,0,(tags?87:115)+(n-(rows.length-1)/2)*30,24,ink,'center',259))
+   c.restore()
+   action(name,x,y,304,378,'choice',picked?-1:i)
+  })
+  const selected=options[state.choice]
+  const note=selected?'已选 · '+(tags?magicTags:units)[selected].name:'选 取 一 张'
+  text(note,mid,635,31,trim)
+  return title+'，'+note
+ }
+ function finale(){
+  const cleared=screen==='final',title=cleared?'远征凯旋':'远征失败'
+  heading(title,cleared?'第九战　七胜　二负':'第九战　六胜　三负')
+  wilderness(c,q,103,244,w-206,160)
+  const dx=(w-306)/roster.length
+  roster.forEach((u,i)=>{
+   const x=153+(i+.5)*dx,s=Math.min(111,dx*1.24)
+   const {w,h}=art.frames[u.kind].bounds
+   ellipse(c,x,389,s*.37,7,ink+'ac')
+   portrait(u.kind,x,390-s*.46*(h+4)/Math.max(w+5,h+4),s,x>mid)
+  })
+  const offset=paginate(roster.length,4)
+  roster.slice(offset,offset+4).forEach((u,i)=>{
+   const x=i%2?mid+39:105,y=450+Math.floor(i/2)*66
+   portrait(u.kind,x+25,y,61)
+   text(units[u.kind].name,x+67,y,29,ink,'left',178)
+   stats(u,x+247,y)
+  })
+  lineAt(561,109,w-109)
+  button('再来一局',w-227,616,220,'shop',null,true)
+  return title+'，远征队共 '+roster.length+' 人'
+ }
+ const label=outcomes[screen]?report():screen==='stats'?ledger():['search','tags'].includes(screen)?search():finale()
+ return {label,actions}
+}
+
+export function interfaceStudy(art){
+ const layer=document.getElementById('windowLayer'),paper=document.getElementById('windowPaper')
+ const canvas=paper.querySelector('canvas'),buttons=document.getElementById('windowActions')
+ const page=document.createElement('canvas'),ctx=canvas.getContext('2d')
+ let material,previousPrint,previousClip,previousLight,sheet
+ function bind({actions,label},state){
+  buttons.ariaLabel=label
+  const focus=buttons.contains(document.activeElement)?document.activeElement.ariaLabel:null
+  buttons.replaceChildren(...actions.map(({label,cmd,value,style})=>{
+   const b=document.createElement('button')
+   b.ariaLabel=label;Object.assign(b.style,style)
+   b.onclick=()=>state.act(cmd,value)
+   if(cmd==='choice'||cmd==='metric')b.setAttribute('aria-pressed',String(cmd==='choice'?value===-1:state.metric===value))
+   return b
+  }))
+  if(focus)([...buttons.children].find(b=>b.ariaLabel===focus)??buttons.firstChild)?.focus({preventScroll:true})
+ }
+ return (state,q,clip,colors)=>{
+  layer.hidden=!state
+  if(!state)return
+  const width=outcomes[state.screen]?1140:1240
+  const scale=Math.min(layer.clientWidth/width,layer.clientHeight/height)*q.size/1.08
+  const [x,y,z]=colors.source,d=Math.hypot(x,y,z)||1
+  layer.style.background='rgba(10,5,4,'+q.dim+')'
+  paper.style.width=width*scale+'px';paper.style.height=height*scale+'px'
+  paper.style.filter='drop-shadow('+(-x/d*35*scale)+'px '+((21+z/d*13)*scale)+'px '+19*scale+'px rgba(8,3,2,'+q.shadow+'))'
+  const stock=[width,q.mode,q.ink,q.base,q.curl,q.grain,q.edge].join('/')
+  if(material!==stock){
+   sheet=parchment(width,q);material=stock
+   canvas.width=page.width=width;canvas.height=page.height=height
+  }
+  const content=[stock,q.trim,state.screen,state.result,state.page,state.metric,state.choice].join('/')
+  if(content!==previousPrint||clip!==previousClip){
+   const c=page.getContext('2d')
+   c.clearRect(0,0,width,height);c.drawImage(sheet,0,0)
+   bind(print(page,art,clip,state,q),state)
+   previousPrint=content;previousClip=clip;previousLight=null
+  }
+  const light=[q.light,q.candle,q.fill,colors.key,colors.source,colors.ambient,colors.candle,colors.flame].join('/')
+  if(light!==previousLight){illuminate(ctx,page,q,colors);previousLight=light}
  }
 }

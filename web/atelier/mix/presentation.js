@@ -1,6 +1,18 @@
 // Parameters live in the workshop mix. Shots, card identities and the scrub
 // cursor are transient. The existing table owns the shared ember settings.
 export const fields={
+ sample:{
+  '商店 · 攻血印刷':[
+   ['mode','数字底板',0,['深色双栏','金边徽记','明纸重墨']],
+   ['stack','手牌布局',0,['重叠时靠左竖排','底边并排','始终靠左竖排']],
+   ['font','数字字号',43,30,58,1,' px'],['band','底板高度',51,42,67,1,' px'],
+   ['clarity','数字补光',.83,0,1,.01],['stroke','描边粗细',3,0,7,.5,' px'],['attack','攻击底色','#644120'],['health','生命底色','#822832'],
+   ['digits','数字颜色','#fff5ce'],['outline','描边颜色','#211112']],
+  '摇盘 · 成长提示':[
+   ['pop','提示方式',1,['仅更新卡面','增量与新值','只突出新值']],
+   ['scale','数字放大',1.24,.75,1.9,.01,'×'],['hold','停留时长',.6,.12,1.8,.01,' s'],
+   ['glow','发光强度',.65,0,1,.01],['rise','向上浮动',.12,0,.48,.01],
+   ['gain','增量颜色','#fff29c']]},
  draw:{
   '刷新 · 右下抽牌':[
    ['exit','旧牌退场',0,['直接消失','溶解后抽牌']],
@@ -19,31 +31,47 @@ export const fields={
    ['trail','拖尾长度',.32,0,1,.01],['shock','冲击强度',.65,0,2,.05],
    ['settle','收光用时',.23,.08,.8,.01,' s']]},
  hud:{
-  '远征信息牌':[
-   ['mode','界面材质',1,['平面原色','黄铜木牌','烫金皮革','隐藏信息牌']],
-   ['size','面板大小',1,.8,1.2,.01,'×'],['base','底板颜色','#482717'],['trim','包边金属','#efb65c'],
-   ['ink','文字颜色','#fff2c4'],['relief','金属反光',.48,0,1.5,.01]],
+  '卷轴与油墨':[
+   ['mode','纸张样式',0,['烛光羊皮','焦边残卷','月白墨绘']],
+   ['size','卷轴大小',1,.65,1.08,.01,'×'],['base','纸张原色','#ebc78a'],['ink','雕版墨色','#30180d'],
+   ['trim','印泥颜色','#922d19'],['curl','卷边厚度',1,.4,1.3,.01],['grain','纸纹强度',.76,0,1.5,.01],
+   ['edge','边缘焦痕',.68,0,1.5,.01]],
   '环境光响应':[
-   ['light','面板受光',.86,0,1,.01],['fill','暗部补光',.43,.05,1,.01],
-   ['paper','纸牌受光',.46,0,1,.01],['props','道具与价签',.52,0,1,.01],
-   ['candle','烛光反射',1.25,0,3,.05]]}
+   ['light','纸面受光',.88,0,1,.01],['fill','暗部补光',.46,.05,1,.01],
+   ['candle','烛火反射',1.25,0,3,.05],['shadow','卷轴投影',.84,0,1,.01],
+   ['dim','背景压暗',.56,0,.95,.01]]}
 }
 export const styles={
+ sample:{
+  '深色双栏':{mode:0,font:43,band:51,stroke:3,attack:'#644120',health:'#822832',digits:'#fff5ce',outline:'#211112'},
+  '金边徽记':{mode:1,font:47,band:58,stroke:4,attack:'#2b3337',health:'#8b2921',digits:'#fff6d0',outline:'#241507'},
+  '明纸重墨':{mode:2,font:45,band:54,stroke:1.5,attack:'#f8d587',health:'#ffa987',digits:'#28190e',outline:'#ffe6a3'}},
  deploy:{
   '鎏金直落':{mode:0,lift:.12,hold:.09,height:.43,size:1.06,color:'#ffd477',power:1.4,flight:.22,arc:.48,trail:.32,shock:.65,settle:.23},
   '星弧牵引':{mode:1,lift:.16,hold:.13,height:.51,size:.96,color:'#68efff',power:1.65,flight:.4,arc:1.24,trail:.88,shock:.8,settle:.32},
   '熔印重击':{mode:2,lift:.18,hold:.18,height:.54,size:1.15,color:'#ff793d',power:1.95,flight:.26,arc:1.64,trail:.48,shock:1.4,settle:.38}},
  hud:{
-  '平面原色':{mode:0,light:0,paper:0,props:0},
-  '黄铜木牌':{mode:1,base:'#482717',trim:'#efb65c',ink:'#fff2c4',light:.86,fill:.43,relief:.48,candle:1.25,paper:.46,props:.52},
-  '烫金皮革':{mode:2,base:'#17383a',trim:'#c89a62',ink:'#fff1cd',light:1,fill:.36,relief:.31,candle:1.8,paper:.28,props:.65}}
+  '烛光羊皮':{mode:0,base:'#ebc78a',ink:'#30180d',trim:'#922d19',curl:1,grain:.76,edge:.68,light:.88,fill:.46,candle:1.25,shadow:.84,dim:.56},
+  '焦边残卷':{mode:1,base:'#dca45d',ink:'#24140e',trim:'#7e1e10',curl:.78,grain:1.22,edge:1.24,light:1,fill:.37,candle:1.85,shadow:.96,dim:.7},
+  '月白墨绘':{mode:2,base:'#e7e3cb',ink:'#162027',trim:'#394f57',curl:.58,grain:.55,edge:.37,light:.55,fill:.65,candle:.45,shadow:.64,dim:.46}}
+}
+function migratePlaques(data){
+ if(!data||data.curl!==undefined||data.paper===undefined)return data
+ const range=(x,lo,hi)=>Number.isFinite(x)&&x>=lo&&x<=hi
+ if(!Number.isInteger(data.mode)||!range(data.mode,0,3)||!range(data.size,.8,1.2)||
+    !['base','trim','ink'].every(k=>typeof data[k]==='string'&&/^#[0-9a-f]{6}$/i.test(data[k]))||
+    !['paper','props','light'].every(k=>range(data[k],0,1))||!range(data.relief,0,1.5)||
+    !range(data.fill,.05,1)||!range(data.candle,0,3))throw Error('请检查旧版界面方案')
+ return {...styles.hud['烛光羊皮'],size:Math.min(1.08,data.size),light:data.light,fill:data.fill,candle:data.candle}
 }
 export function presentation(raw){
  if(raw!==undefined&&(!raw||typeof raw!=='object'||Array.isArray(raw)))throw Error('请检查商店演出方案')
  const result={}
  for(const [key,groups] of Object.entries(fields)){
   const section=result[key]={}
-  const data=raw?.[key]
+  // The former status plaques used light lettering on dark wood. Never put
+  // those colours on a scroll. Validate the old section before migrating.
+  const data=key==='hud'?migratePlaques(raw?.hud):raw?.[key]
   for(const [id,label,def,min,max,step] of Object.values(groups).flat()){
    const value=data===undefined?def:data?.[id]
    const valid=typeof def==='string'?typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value):

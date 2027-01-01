@@ -130,19 +130,11 @@ function portable(canvas,atlas,roster,error){
    }else if(id<3||id===8||id===13||id===14){
     ctx.fillStyle=css(col,id===1?.6:1);ctx.fillRect(0,0,1,1)
    }else{
-    const im=id===16?p.uiPrint.canvas:id===15?atlas.props:(id===4||id===9)?roster:atlas
+    const im=id===15?atlas.props:(id===4||id===9)?roster:atlas
     const [l,t,right,bottom]=uv
     const source=[im,l*im.width,t*im.height,(right-l)*im.width,(bottom-t)*im.height]
     if(id===11)ctx.drawImage(scorch(source,p,value),0,0,1,1)
-    else {
-     if(id===16){
-      const q=p.uiPrint.config
-      const {ambient,key,flame}=light.colors
-      const gain=q.fill+ambient[1]+key[1]*.8+flame[1]*q.candle*.08
-      ctx.filter='brightness('+Math.max(.3,1+(gain-1)*q.light)+')'
-     }
-     ctx.drawImage(...source,0,0,1,1)
-    }
+    else ctx.drawImage(...source,0,0,1,1)
    }
    ctx.restore()
   }

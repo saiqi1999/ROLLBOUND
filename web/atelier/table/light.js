@@ -62,7 +62,6 @@ void main(){
  vec4 texel=vec4(1.);
  if(id==3||id==5||id==10||id==11||id==12)texel=texture(paper,tex,-.91);
  if(id==15){texel=texture(props,tex,-.91);id=10;}
- ${fx?.sample??''}
  if(id==11){
   vec2 uv=(mod(tex*2048.,vec2(256.,336.))-4.)/vec2(240.,320.);
   vec2 grid=vec2(burn.x,burn.x*1.333)*4.;

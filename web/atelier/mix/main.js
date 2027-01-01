@@ -12,14 +12,14 @@ import {desk,align,importScheme,loadScheme} from '../scheme.js'
 import {groups} from '../table/arrival.js'
 import {sections} from '../table/kits.js'
 import {handPanel,handInteraction} from './hand-panel.js'
-import {actionPanel} from './action-panel.js'
+import {actionPanel,startsInSearch} from './action-panel.js'
 import {waveform} from './wave.js'
 
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)]
 nav('mix')
 const scheme=loadScheme()
 retime(scheme.desk.table)
-const start=currentPanel(),startShop=['table','hand','props','wallet','cards','deploy','hud'].includes(start)
+const start=currentPanel(),startShop=['table','hand','sample','props','wallet','cards','deploy'].includes(start)||(start==='hud'&&startsInSearch)
 for(let n=1;n<=16;n++)$('count').add(new Option(n+' 对 '+n,n,n===7,n===7))
 if(start==='lighting')$('count').value='3'
 if(stageGroups[start])$('count').value='16'
@@ -239,7 +239,9 @@ const tableGroups={
 const tableFields=Object.fromEntries(Object.values(groups).flat().map(row=>[row[0],row]))
 const kitGroups=Object.fromEntries(Object.entries(sections).map(([title,rows])=>[title,rows.filter(([key])=>!['divider','drawTime','sprayTime','mist','ringTime'].includes(key))]))
 const extraGroups={wallet:['金币陈设'],cards:['统一溶解','赠牌入手']}
-const actions=actionPanel({scheme,controls,group,getView:()=>view,seek,save,change(exit){
+const actions=actionPanel({scheme,controls,group,getView:()=>view,seek,save,
+ backdrop(name){if(name==='replay')seek(opening,true);else seek(shots[name])},
+ change(exit){
  if(exit)chooseOnline(false)
  dirty=true
 }})
@@ -525,7 +527,7 @@ function frame(ms){
  if(sweep){phase+=dt*1.35;dirty=true}
  if(playing||dirty){
   dirty=false
-  const info=view.render(at,comparing?live:cfg.figures,playing,actions.demo,$('walletFunds').valueAsNumber,actions.hud)
+  const info=view.render(at,comparing?live:cfg.figures,playing,actions.demo,$('walletFunds').valueAsNumber,actions.hud,actions.sample)
   if(info){
    end=info.end;$('clock').max=end
    if(at>end)seek(end)

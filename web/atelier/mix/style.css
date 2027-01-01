@@ -243,3 +243,20 @@ body:has(#tab-hand[aria-selected=true]) #optics{touch-action:none;-webkit-touch-
  .tabs{max-height:108px;overflow:auto}
  .tabs button{padding-block:5px}
 }
+
+#windowScreens{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:12px}
+#windowScreens button{font-size:12px;padding:9px 0}
+#windowLayer{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#windowPaper{position:relative}
+#windowActions button{position:absolute;padding:0;background:transparent;border:0;border-radius:0;pointer-events:auto;touch-action:manipulation}
+#windowActions button:is(:hover,:focus-visible){background:#fff1a71c;outline:2px solid #f5cb78;outline-offset:-2px}
+#windowActions button:active{background:#371b0b40}
+#scene:has(#windowLayer:not([hidden])) :is(#table-hud,#visitor-name){visibility:hidden}
+@media(max-width:600px) and (orientation:portrait){
+ #monitor:not(.big) #scene:has(#windowLayer:not([hidden])){aspect-ratio:1.46}
+}
+#sampleLayer{position:absolute;inset:0;pointer-events:none}
+#proofCard{position:absolute;left:1.4%;top:4%;width:23%;aspect-ratio:3/4;filter:drop-shadow(4px 6px 9px #000b)}
+#pane-sample .control:has(select){grid-template-columns:94px minmax(0,1fr)}
+#pane-sample .control:has([type=color]){grid-template-columns:80px 1fr 67px}
+@media(min-width:1100px){.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}}

@@ -15,7 +15,9 @@
 <button id="compare" aria-pressed="false">对比线上</button><button id="expand" title="放大预览">放大</button></div></div>
 <div id="scene"><div id="optics"><canvas id="table-world" aria-label="桌面实战画面"></canvas><canvas id="table-hud"></canvas>
 <div id="table-overlay"><div id="inspect" hidden></div><div id="visitor-name" hidden><i></i><strong></strong><div class="traits"></div></div></div>
-</div><button id="unzoom" hidden>返回全景</button><span id="stamp" hidden>线上画面</span><p id="loading">正在布置棋局…</p></div>
+</div><div id="sampleLayer" hidden><div id="proofCard"></div><canvas id="growth" aria-hidden="true"></canvas></div>
+<div id="windowLayer" hidden><div id="windowPaper"><canvas aria-hidden="true"></canvas><div id="windowActions" role="group"></div></div></div>
+<button id="unzoom" hidden>返回全景</button><span id="stamp" hidden>线上画面</span><p id="loading">正在布置棋局…</p></div>
 <div class="transport"><button id="play" class="gold">▶ 播放</button><button id="restart">重播开场</button>
 <div id="rail"><input type="range" min="0" max="16" step=".001" id="clock" aria-label="战斗进度"></div><output id="clockText"></output>
 <select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
@@ -38,6 +40,15 @@
 <div class="hand-tools" id="handTools" aria-label="手牌调节分组"></div>
 <div id="handFields"></div>
 <p class="note">悬停或长按看大牌。「对比线上」使用同一手牌，切换回正式版排布与印刷。<a class="more" href="./studio.html#hand">平面手牌 ↗</a></p>
+</div>
+<div id="pane-sample" hidden>
+<div id="sampleLooks" class="row fx-buttons"></div>
+<div class="row fx-buttons"><button id="demoStill">商店样张</button><button id="demoRoll" class="gold">摇盘预览</button><button id="demoGain">定位成长</button></div>
+<div id="samplePlayer"></div>
+<label class="control"><span>放大样张</span><select id="sampleSource" aria-label="放大样张"></select></label>
+<label class="control"><span>样张数字</span><select id="sampleValues" aria-label="样张数字"><option>实际攻血</option><option>8 / 21</option><option>128 / 999</option><option>1000 / 1.2K</option><option>隐藏样张</option></select></label>
+<p class="note" id="sampleNote">测试数字仅用于左侧样张。摇盘播放本阵容的攻血变化，可暂停逐帧查看。</p>
+<div id="sampleFields"></div>
 </div>
 <div id="pane-props" hidden><div class="row"><button data-go="shop">查看桌面</button><button data-go="reveal">查看对手</button><a class="more" href="./table.html#props">演练 ↗</a></div>
 <div id="propControls"></div></div>
@@ -63,9 +74,10 @@
 </div><div id="targets" aria-label="选择落点"></div></div>
 <div id="deployFields"></div></div>
 <div id="pane-hud" hidden>
+<div id="windowScreens" role="group" aria-label="预览界面"></div>
 <div class="row fx-buttons" id="hudLooks"></div>
 <div class="row fx-buttons"><button id="toggleHud">隐藏预览</button><button data-go="shop">看商店</button><button data-go="fight">看交战</button></div>
-<p class="note">试排阵容、奖杯、生命与常用操作。切到「桌面」调节主光和烛火，可在同一画面检查可读性。信息牌仅供预览。</p>
+<p class="note">点卷轴上的按钮可翻页、切换统计或试选卡牌。胜负和奖励为示例，统计取自工坊模拟战。切到「桌面」可调主光和烛火。</p>
 <div id="hudFields"></div></div>
 <div id="pane-camera" hidden>
 <div class="row stage-actions"><button data-go="rise">重看起身</button><button data-go="stand">列阵</button><button data-go="fight">交战</button></div>

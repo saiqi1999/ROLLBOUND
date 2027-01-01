@@ -1,6 +1,7 @@
 import {arrangeDiagonal} from './diagonal.js'
 import {headcounts} from "./staging.js"
 import {createBattle,simulateBattleWindow} from '../../src/battle/resolve.ts'
+import {summarizeBattleStatistics,tallyBattleEvents} from '../../src/battle/statistics.ts'
 import {playbackFrames} from '../../src/playback.ts'
 import {battleSoundCues} from '../../src/audio/battle-sounds.ts'
 import {lanes} from './settings.js'
@@ -24,5 +25,8 @@ export function match(count,boost,formation){
   prev=frame.state
   elapsed+=frame.duration/1000
  }
- return {first,frames,elapsed,changes:headcounts(first,frames)}
+ const totals=new Map()
+ tallyBattleEvents(totals,result.events)
+ const teams=summarizeBattleStatistics(result.next,totals)
+ return {first,frames,teams,elapsed,changes:headcounts(first,frames)}
 }

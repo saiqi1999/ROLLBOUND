@@ -72,7 +72,7 @@ export function scene(canvas,atlas,art,wood){
    glow(pos,.24,.27,cam.basis,c,.32*p.fire)
   }
   draw(m.finish(),cam,light,p,w,h)
-  live?.project?.(m.targets,cam)
+  live?.project?.(m.targets,cam,light.colors)
  }
  return {render,dropInfo,pick:(x,y)=>cam&&m.pick(x,y,cam,aspect)}
 }
