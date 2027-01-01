@@ -1,3 +1,4 @@
+import {presentation} from './presentation.js'
 import {stageSettings} from "./staging.js"
 import {checkEdits} from './clip.js'
 import published from '../../src/tabletop/mix.json' with {type:'json'}
@@ -41,13 +42,14 @@ export const candle=defaults(lightFields)
 export const lightingLooks={'烛火左照':candle,'冷月右照':{...candle,light:'#9cd9ff',azimuth:62,elevation:24,spec:.61,rough:.35},
  '逆光金边':{...candle,light:'#ffb45e',azimuth:111,elevation:8,strength:2.1,spec:.82,power:2.45,fill:.62}}
 export function initial(){
- return {...structuredClone(published),staging:stageSettings()}
+ return {...structuredClone(published),staging:stageSettings(),presentation:presentation()}
 }
 export function decode(text){
  const v=JSON.parse(text)
  if(v?.version!=='RB-MIX-1')throw Error('请使用 RB-MIX-1 方案')
  const result=initial()
  result.staging=stageSettings(v.staging)
+ result.presentation=presentation(v.presentation)
  result.audio.edits=checkEdits(v.audio?.edits)
  if(v.lighting!==undefined){
   for(const [k,label,value,min,max] of lightFields){

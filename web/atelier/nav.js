@@ -2,7 +2,7 @@ import './nav.css'
 // All workshop destinations live here. Scene tabs are not document links:
 // navigating between them never recreates the canvas, mixer or clock.
 export const pages={wheel:'轮盘',hand:'手牌',entry:'入场特效',tags:'标签',ui:'界面',end:'远征结算'}
-export const panels={table:'桌面',hand:'手牌',props:'道具色盘',wallet:'金币陈设',cards:'卡牌特效',camera:'人数镜头',formation:'起始阵型',overhead:'战场顶光',impact:'攻击光影',layers:'分层后期',units:'棋子画面',lighting:'法线光照',effects:'攻击音效',wave:'波形编辑'}
+export const panels={table:'桌面',hand:'手牌',props:'道具色盘',wallet:'金币陈设',cards:'卡牌特效',deploy:'部署特效',hud:'界面受光',camera:'人数镜头',formation:'起始阵型',overhead:'战场顶光',impact:'攻击光影',layers:'分层后期',units:'棋子画面',lighting:'法线光照',effects:'攻击音效',wave:'波形编辑'}
 export const destinations={
  mix:['联合预览','./mix.html'],table:['动作演练','./table.html'],studio:['平面设计','./studio.html#wheel'],route:['九场布景','./expedition.html']
 }

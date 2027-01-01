@@ -196,7 +196,6 @@ textarea{background:#140f12;border:1px solid var(--trim);padding:12px;width:100%
  #monitor:not(.big) #scene{max-height:max(145px,calc(100dvh - 178px))}
  #lensReadout{padding:4px 8px}
 }
-.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 .tabs button{font-size:12px}
 #scene #inspect canvas{position:static;width:100%;height:auto}
 body:has(#tab-hand[aria-selected=true]) #optics{touch-action:none;-webkit-touch-callout:none;user-select:none}
@@ -224,3 +223,23 @@ body:has(#tab-hand[aria-selected=true]) #optics{touch-action:none;-webkit-touch-
 #formationFields .stage-options{display:grid;grid-template-columns:repeat(12,1fr)}
 #formationFields .stage-options button{grid-column:span 3;padding-inline:1px}
 #formationFields .stage-options button:nth-child(-n+3){grid-column:span 4;color:var(--gold)}
+
+.fx-buttons{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-bottom:9px}
+.fx-buttons button,.fx-transport button{font-size:12px;padding:8px 0}
+.fx-transport button{padding-inline:11px}
+.fx-transport{font-size:12px;flex-wrap:wrap}
+#effectPlayer{background:#1a1316;border:1px solid #594134;border-radius:6px;padding:10px;margin:10px 0}
+#effectPlayer .control{grid-template-columns:54px 1fr 51px;margin-top:3px;font-size:12px}
+#fxName{margin-left:auto;color:var(--gold)}
+.drop-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin-block:14px}
+.drop-controls label{display:grid;gap:6px;font-size:13px}
+.drop-controls select{width:100%}
+#targets{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+#targets button{width:32px;height:29px;font-size:12px;padding:0}
+#targets button[aria-pressed=true]{background:#fcc370;color:#301e15}
+:is(#pane-deploy,#pane-hud,#pane-cards) .control:has([type=color]){grid-template-columns:80px 1fr 67px}
+#optics.place-card{cursor:crosshair}
+@media(orientation:landscape) and (max-height:570px){
+ .tabs{max-height:108px;overflow:auto}
+ .tabs button{padding-block:5px}
+}

@@ -204,7 +204,7 @@ export function stage(atlas,art,heroes,price,viewport){
    const id='h'+i,pose=s.drag&&s.chosen===i?held(p,cam,s.drag):
     (p.handStudy?.pose??fanPose)(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,0,s.chosen===i)
    poses[i]=pose
-   const fade=s.studio?.hand(ctx,p,s,pose,i)??(fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime))
+   const fade=s.live?.handFX?.(ctx,pose,i)??s.studio?.hand(ctx,p,s,pose,i)??(fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime))
    const entry=images.get(id)
    const incoming=k.tagId&&k.count&&!t&&s.chosen!==i&&s.live?.gifts?.filter(g=>g.tag===k.tagId)
    if(!incoming?.length||k.count>incoming.length)card(m,p,entry,pose,t||fx?null:id,fade,s.hover===id||i===s.chosen)
@@ -228,5 +228,6 @@ export function stage(atlas,art,heroes,price,viewport){
     }
    }
   })
+  s.live?.present?.(ctx,images,card)
  }}
 }

@@ -62,6 +62,7 @@ void main(){
  vec4 texel=vec4(1.);
  if(id==3||id==5||id==10||id==11||id==12)texel=texture(paper,tex,-.91);
  if(id==15){texel=texture(props,tex,-.91);id=10;}
+ ${fx?.sample??''}
  if(id==11){
   vec2 uv=(mod(tex*2048.,vec2(256.,336.))-4.)/vec2(240.,320.);
   vec2 grid=vec2(burn.x,burn.x*1.333)*4.;
@@ -163,6 +164,7 @@ void main(){
  if(id==1)rgb+=albedo*battle*vec3(.41,.31,.19)*max(0.,1.-.071*dot(P.xz,P.xz));
  if(id==4)rgb=rgb*figure.z+vec3(.78,.58,.22)*mod(type.y,2.);
  ${grade?.material??''}
+ ${fx?.surface??''}
  // Soft shoulder for highlights on pale paper and brass.
  outColor=vec4(min(rgb,vec3(.76))+.24*(1.-exp(-max(rgb-.76,vec3(0.))*4.)),${fx?.coverage??'id==4?0.:1.'});
 }`

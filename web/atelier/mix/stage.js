@@ -2,7 +2,9 @@ import {attackContactMs} from '../../src/battle/attack-presentation.ts'
 import {crowd} from './staging.js'
 import {battleView} from '../../src/tabletop/staging.js'
 import published from '../../src/tabletop/mix.json'
-import {workshopPass,overheadFrame} from './overhead.js'
+import {overheadFrame} from './overhead.js'
+import {drawn,flightFX} from './flight.js'
+import {interfaceStudy,shopPass} from './hud.js'
 import {samples} from './fan.js'
 import {tableHand} from '../../src/tabletop/hand.js'
 import {updateFan} from '../table/fan.js'
@@ -14,7 +16,7 @@ import {fitCamera,tableScene} from '../../src/tabletop/game.js'
 import {combat,openingLength} from '../../src/tabletop/combat.js'
 import {rewards,giftDuration} from '../table/rewards.js'
 import {tablePoint} from '../table/board.js'
-import {pointer} from '../../src/tabletop/model.js'
+import {cardPages,pointer} from '../../src/tabletop/model.js'
 import {timeline} from '../table/arrival.js'
 import {newRun} from '../../src/engine.ts'
 import {unitOffer} from '../../src/data.ts'
@@ -31,7 +33,7 @@ export function retime(base){
 }
 
 export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight){
- const mode={...graphics(canvas),battlePass:workshopPass},pass=await lightingPass(mode,()=>normalPass(getLight,true))
+ const mode={...graphics(canvas),battlePass:shopPass},pass=await lightingPass(mode,()=>normalPass(getLight,true))
  const {view,art,studio,kit,refreshModels}=await tableScene(canvas,viewport,invalidate,{kit:{...scheme.desk.kit},normalPass:pass,graphics:mode})
  let base=scheme.desk.table,online=false,rosterSize,boost,layout
  let previousCount,transition,shownCount
@@ -57,7 +59,26 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
  const live={alias:base.alias,labels:['转动 0','刷新 1','冻结','开战','12 金'],revision:1,disabled:[],exits:new Map(),lit:new Set()}
  const s={kit,studio,live,orbit:[base.orbitYaw,base.orbitPitch,base.orbitZoom],chosen:-1,raised:[],target:-1,slides:new Map(),
   money:12,locked:false,fold:0,spinAt:-1,bump:0,spin:0}
- let plain,gifted,lens,run,sampleKey
+ const plaques=interfaceStudy()
+ let plain,gifted,refill,units,lens,run,sampleKey,order,oldCards
+ const emptyExits=new Map()
+ function deployment(target,index){
+  const hand=plain.handCards.some(c=>c.kind)?plain:units
+  const i=hand.handCards[index]?.kind?index:hand.handCards.findIndex(c=>c.kind)
+  if(order?.hand===hand&&order.target===target&&order.i===i)return order
+  const slots=hand.slots.slice(),landed=slots.slice()
+  // Reserve this one demonstration slot, even in the 16-person stress test.
+  slots[target]=null
+  const {price,frozen,personalName,...face}=hand.handCards[i]
+  landed[target]={...face,tile:target}
+  return order={hand,i,target,air:{slots,handCards:hand.handCards},landed:{slots:landed,handCards:hand.handCards.filter((_,j)=>j!==i)}}
+ }
+ function offers(){
+  refreshHand()
+  const hand=plain.handCards.some(c=>c.kind)?plain:units
+  return hand.handCards.flatMap((card,i)=>card.kind?[{i,name:card.name}]:[])
+ }
+ function drawCount(){refreshHand();return refill.handCards.filter(c=>c.price!=null).length}
  function refreshHand(){
   const {hand:h,fan}=scheme.design
   const key=[h.count,h.frozen,h.hero,h.deck,fan.owned].join()
@@ -65,6 +86,17 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   sampleKey=key
   plain=samples(run,art.icons,h,fan)
   gifted=samples(run,art.icons,h,fan,true)
+  refill=samples(run,art.icons,{...h,frozen:0},fan,false,true)
+  units=h.deck===2?samples(run,art.icons,{...h,deck:1},fan):plain
+  // Comparison uses the actual outgoing-on-top dissolve, including the
+  // limited page budget shared with large hands and full boards.
+  const used=new Set([...refill.slots,...refill.handCards].filter(Boolean).map(c=>c.tile))
+  const free=cardPages.filter(k=>!used.has(k))
+  oldCards=new Map()
+  for(let i=plain.handCards.length-1;i>=0&&free.length;i--){
+   const card=plain.handCards[i]
+   if(card.price!=null)oldCards.set('out'+i,{i,card,page:free.pop()})
+  }
   inspect()
  }
  function inspect(id,x){
@@ -106,10 +138,15 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   live.battle=viewer.draw
   index=0;last=0
  }
- function render(at,look,audible,demo,coins){
+ function render(at,look,audible,demo,coins,showUI){
   refreshHand()
-  const gift=demo?.kind==='gift',hand=gift?gifted:plain
-  if(hand.handCards!==s.handCards){Object.assign(s,hand);live.revision++}
+  const {draw,deploy,hud:ui}=scheme.mix.presentation
+  const elapsed=demo?.elapsed??0,kind=demo?.kind,gift=kind==='gift'
+  const exit=!online&&draw.exit?base.burnTime:0
+  const purchase=kind==='deploy'?deployment(demo.slot,demo.source):null
+  const landed=purchase&&elapsed+1e-6>=(online?base.slide/1000:deploy.lift+deploy.hold+deploy.flight)
+  const hand=purchase?(landed?purchase.landed:purchase.air):gift?gifted:kind==='draw'&&elapsed>=exit?refill:plain
+  if(hand.handCards!==s.handCards||hand.slots!==s.slots){Object.assign(s,hand);live.revision++}
   s.money=at?0:coins
   live.labels[4]=s.money+' 金'
   s.fx=demo?.kind==='burn'?{type:'burn',elapsed:demo.elapsed}:null
@@ -139,8 +176,46 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   if(pose.battleFX)pose.battleFX.overhead=overheadFrame(cfg.overhead,at-rise+.6)
   const p=fitCamera(pose,live.alias,width,height)
   if(at<p.burnTime)p.handStudy=tableHand(p,s,width/height,online?undefined:scheme.design)
+  live.exits=emptyExits
+  if(online&&kind==='draw'&&demo.progress<1&&lens){
+   live.exits=oldCards
+   for(const item of oldCards.values()){
+    item.start=time-demo.progress*p.burnTime
+    item.pose=p.handStudy.pose(p,lens,width/height,s.handCards.length,item.i,0,0,0,false)
+   }
+  }
+  const fold=s.fold
+  s.target=purchase&&!landed?purchase.target:-1
+  if(purchase){
+   const phase=landed?1-ease((elapsed-(online?base.slide/1000:deploy.lift+deploy.hold+deploy.flight))/deploy.settle):ease(elapsed/deploy.lift)
+   s.fold=phase
+  }
+  const first=hand.handCards.findIndex(k=>k.price!=null)
+  s.live.handFX=({cam},pose,i)=>{
+   if((at>0||kind==='battle')&&!online&&!draw.battle)return 1
+   if(kind==='battle')return ease(demo.progress)
+   if(purchase&&!landed&&i===purchase.i)return 1
+   if(kind!=='draw'||i<first)return
+   if(elapsed<exit)return ease(elapsed/exit)
+   if(online)return 0
+   const next=drawn(pose,cam,width/height,draw,i-first,elapsed-exit)
+   if(!next)return 1
+   Object.assign(pose,next)
+   return 0
+  }
+  s.live.present=(ctx,images,card)=>{
+   if(purchase&&(!landed||!online)){
+    const {cam,m}=ctx,n=purchase.hand.handCards.length
+    const start=p.handStudy.pose(p,cam,width/height,n,purchase.i,0,0,0,false)
+    flightFX(ctx,p,deploy,start,purchase.target,elapsed,
+     pose=>card(m,p,images.get('h'+purchase.i),pose,null,0,false),online)
+   }
+   if(p.uiPrint)plaques.place(ctx,p,width/height)
+  }
+  if(!online&&showUI)plaques.prepare(p,ui,rosterSize,!!at)
   const dpi=Math.min(devicePixelRatio||1,p.limit/Math.max(width,height))
   view.render(p,s,time,Math.round(width*dpi),Math.round(height*dpi))
+  s.fold=fold
   return {end:opening+clip.elapsed,count:clip.changes.findLast(c=>c.at<=Math.max(0,at-opening)).n,angle:pose.angle,dolly:pose.dolly,
    lights:Math.min(p.battleFX?.lights.length??0,cfg.impact.limit)}
  }
@@ -154,5 +229,5 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   return shots.fight
  }
- return {prepare,render,configure,point,contact,inspect,pick,fanStep}
+ return {prepare,render,configure,point,contact,inspect,pick,fanStep,offers,drawCount}
 }

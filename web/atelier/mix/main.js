@@ -12,13 +12,14 @@ import {desk,align,importScheme,loadScheme} from '../scheme.js'
 import {groups} from '../table/arrival.js'
 import {sections} from '../table/kits.js'
 import {handPanel,handInteraction} from './hand-panel.js'
+import {actionPanel} from './action-panel.js'
 import {waveform} from './wave.js'
 
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)]
 nav('mix')
 const scheme=loadScheme()
 retime(scheme.desk.table)
-const start=currentPanel(),startShop=['table','hand','props','wallet','cards'].includes(start)
+const start=currentPanel(),startShop=['table','hand','props','wallet','cards','deploy','hud'].includes(start)
 for(let n=1;n<=16;n++)$('count').add(new Option(n+' 对 '+n,n,n===7,n===7))
 if(start==='lighting')$('count').value='3'
 if(stageGroups[start])$('count').value='16'
@@ -98,7 +99,7 @@ function controls(container,rows,obj,change){
   const input=line.querySelector('input'),out=line.querySelector('output')
   if(!color)Object.assign(input,{min,max,step})
   input.value=obj[id]
-  const refresh=()=>out.textContent=(color?input.value:Number(input.value).toFixed(step===1?0:step===.1?1:2))+unit
+  const refresh=()=>out.textContent=(color?input.value:Number(input.value).toFixed(step===1?0:step===.1?1:step<.01?3:2))+unit
   refresh()
   input.oninput=()=>{
    obj[id]=color?input.value:input.valueAsNumber;refresh()
@@ -238,22 +239,25 @@ const tableGroups={
 const tableFields=Object.fromEntries(Object.values(groups).flat().map(row=>[row[0],row]))
 const kitGroups=Object.fromEntries(Object.entries(sections).map(([title,rows])=>[title,rows.filter(([key])=>!['divider','drawTime','sprayTime','mist','ringTime'].includes(key))]))
 const extraGroups={wallet:['金币陈设'],cards:['统一溶解','赠牌入手']}
+const actions=actionPanel({scheme,controls,group,getView:()=>view,seek,save,change(exit){
+ if(exit)chooseOnline(false)
+ dirty=true
+}})
 function extras(key){
  const host=$(key==='wallet'?'walletControls':'fxControls')
  host.replaceChildren()
  for(const title of extraGroups[key]){
-  controls(group(host,title),groups[title],scheme.desk.table,id=>{
+  controls(group(host,title==='统一溶解'?'余烬 · 开战与单张烧牌':title),groups[title],scheme.desk.table,id=>{
    chooseOnline(false)
    if(key==='cards'){
-    const kind=id.startsWith('burn')?'burn':'gift'
-    if(!demo||demo.kind!==kind||demo.progress>=1)startEffect(kind)
-    else updateEffect()
+    const kind=actions.demo?.kind
+    actions.edit(!id.startsWith('burn')?'gift':kind==='draw'&&cfg.presentation.draw.exit?'draw':kind==='burn'?'burn':'battle')
    }
   })
  }
 }
 function buildDesk(){
- extras('wallet');extras('cards')
+ extras('wallet');extras('cards');actions.build()
  const {table,kit}=scheme.desk
  $('tableControls').replaceChildren();$('propControls').replaceChildren()
  const change=()=>{chooseOnline(false);view?.configure()}
@@ -359,23 +363,23 @@ $('sweep').onclick=()=>{
 }
 const hand=handPanel({scheme,group,controls,tableFields,desk,save,change(){
  chooseOnline(false)
- if(at||playing||demo)seek(0)
+ if(at||playing||actions.demo)seek(0)
  dirty=true
 },fold(){
  if(hand.folded){gestures.clear();focus(0)}
  dirty=true
 },zoom(on){
- if(at||demo)seek(0)
+ if(at||actions.demo)seek(0)
  focus(on?3:0)
  if(on)locate(.5,.89)
 }})
 // A folded hand has only a narrow visible lip, so extend its touch area upward.
 optics.addEventListener('click',event=>{
- if(pane!=='hand'||!hand.folded||at||demo||playing)return
+ if(pane!=='hand'||!hand.folded||at||actions.demo||playing)return
  const r=optics.getBoundingClientRect()
  if(r.bottom-event.clientY<=Math.max(44,r.height*scheme.desk.table.edge/100))hand.unfold()
 })
-const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!demo&&!playing&&!hand.folded&&!optics.classList.contains('close'),()=>scheme.desk.table)
+const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!actions.demo&&!playing&&!hand.folded&&!optics.classList.contains('close'),()=>scheme.desk.table)
 function rebuild(){
  $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();hand.build();buildLighting();buildStaging();sound.levels();chooseOnline(false)
 }
@@ -387,7 +391,7 @@ const select=tabs(document.querySelector('.tabs'),next=>{
  if(pane==='wave')wave.stop()
  if(pane==='lighting')sweepLight(false)
  $('lensReadout').hidden=!stageGroups[next]
- pane=next;position();$('panel').scrollTop=0
+ pane=next;actions.show(next);position();$('panel').scrollTop=0
  if(next==='wave')wave.open()
  if(matchMedia('(max-width:739px), (max-width:1020px) and (orientation:portrait)').matches){
   const top=document.querySelector('.tabs').getBoundingClientRect().top
@@ -401,8 +405,8 @@ $('reset').onclick=()=>{
  if(extraGroups[pane]){
   const original=desk().table
   for(const group of extraGroups[pane])for(const [key] of groups[group])scheme.desk.table[key]=original[key]
-  if(demo)updateEffect()
  }
+ actions.reset(pane)
  if(pane==='hand')hand.reset()
  if(stageGroups[pane])cfg.staging[pane]=stageDefaults(pane)
  if(pane==='units')cfg.figures=initial().figures
@@ -431,34 +435,8 @@ function pause(next=false){
  playing=next;previous=0
  $('play').textContent=playing?'Ⅱ 暂停':'▶ 播放'
 }
-let demo
-function updateEffect(){
- const p=scheme.desk.table
- if(demo){
-  demo.duration=demo.kind==='burn'?p.burnTime:p.giftHold+p.giftFlight+p.giftBeat*2
-  demo.elapsed=demo.progress*demo.duration
- }
- $('fxTime').value=demo?.progress??0
- $('fxName').textContent=!demo?'特效进度':demo.kind==='burn'?'烧牌':'赠牌'
- $('fxSeconds').textContent=(demo?.elapsed??0).toFixed(2)+' s'
- $('fxPause').textContent=demo?.running?'暂停':'继续'
- $('fxPause').disabled=!demo||demo.progress>=1
- dirty=true
-}
-function startEffect(kind){
- seek(0);chooseOnline(false)
- demo={kind,progress:0,running:true}
- updateEffect()
-}
-$('demoBurn').onclick=()=>startEffect('burn')
-$('demoGift').onclick=()=>startEffect('gift')
-$('fxPause').onclick=()=>{demo.running=!demo.running;updateEffect()}
-$('fxTime').oninput=e=>{
- const progress=e.target.valueAsNumber
- if(!demo)startEffect('burn')
- demo.progress=progress;demo.running=false;updateEffect()
-}
 function position(){
+ optics.classList.toggle('place-card',pane==='deploy'&&!at)
  optics.classList.toggle('move-wallet',pane==='wallet'&&!at)
  optics.classList.toggle('move-light',pane==='overhead'&&at>=rise)
  const slot=at===0?'shop':at<rise?'reveal':at<opening-.25?'rise':at<opening?'stand':'fight'
@@ -466,7 +444,7 @@ function position(){
  $('clock').value=at;$('clockText').textContent=at.toFixed(1)+' s'
 }
 function seek(t,play=false){
- if(demo){demo=null;updateEffect()}
+ actions.clear()
  gestures.clear();hand.unfold()
  if(t<rise||pane==='hand')focus(0)
  at=Math.max(0,Math.min(t,end));dirty=true;track=null
@@ -492,6 +470,7 @@ function prepare(){
  updateGuide()
  if(!view)return
  end=view.prepare(Number($('count').value),boost)
+ actions.sources()
  $('clock').max=end;seek(Math.min(at,end))
 }
 $('count').onchange=prepare
@@ -541,16 +520,12 @@ function frame(ms){
   if(isBattle()!==old){track=null;syncSong()}
   position()
  }
- if(demo?.running){
-  demo.progress=Math.min(1,demo.progress+dt*Number($('speed').value)/demo.duration)
-  if(demo.progress>=1)demo.running=false
-  updateEffect()
- }
+ actions.tick(dt*Number($('speed').value))
  if(view.fanStep(dt,hand.folded))dirty=true
  if(sweep){phase+=dt*1.35;dirty=true}
  if(playing||dirty){
   dirty=false
-  const info=view.render(at,comparing?live:cfg.figures,playing,demo,$('walletFunds').valueAsNumber)
+  const info=view.render(at,comparing?live:cfg.figures,playing,actions.demo,$('walletFunds').valueAsNumber,actions.hud)
   if(info){
    end=info.end;$('clock').max=end
    if(at>end)seek(end)
@@ -565,7 +540,7 @@ function frame(ms){
 }
 rebuild();position()
 stage($('table-world'),$('table-hud'),$('table-overlay'),id=>sound.hit(id),()=>{dirty=true},scheme,lighting).then(model=>{
- view=model;view.configure(comparing);prepare()
+ view=model;view.configure(comparing);prepare();actions.ready()
  if(start==='impact')seek(view.contact())
  $('loading').hidden=true
  requestAnimationFrame(renderFrame)
