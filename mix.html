@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png"><script src="./workshop-boot.js"></script>  <script type="module" crossorigin src="./assets/mix-utsvRQdU.js"></script>
+<title>联合预览 · ROLLBOUND 场景工坊</title><link rel="icon" href="./assets/finish-flag-DQ4o4ayS.png"><script src="./workshop-boot.js"></script>  <script type="module" crossorigin src="./assets/mix-CzzOJVlr.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
   <link rel="modulepreload" crossorigin href="./assets/common-BIUGAKtA.js">
   <link rel="modulepreload" crossorigin href="./assets/mirror-lineups-C8ps4Gb_.js">
@@ -12,7 +12,7 @@
   <link rel="modulepreload" crossorigin href="./assets/options-DpYT_Gf-.js">
   <link rel="modulepreload" crossorigin href="./assets/route-Bl-B5xUk.js">
   <link rel="modulepreload" crossorigin href="./assets/nav-5w4zt6vl.js">
-  <link rel="modulepreload" crossorigin href="./assets/scheme-B9CrBj4a.js">
+  <link rel="modulepreload" crossorigin href="./assets/scheme-BWCDcYiv.js">
   <link rel="modulepreload" crossorigin href="./assets/hand-H4hRrggf.js">
   <link rel="modulepreload" crossorigin href="./assets/engine-DUhcA2UD.js">
   <link rel="modulepreload" crossorigin href="./assets/statistics-BXJEcO2P.js">
@@ -20,7 +20,7 @@
   <link rel="stylesheet" crossorigin href="./assets/nav-BVwTWcQ2.css">
   <link rel="stylesheet" crossorigin href="./assets/common-D4YangXH.css">
   <link rel="stylesheet" crossorigin href="./assets/table-51LsL8am.css">
-  <link rel="stylesheet" crossorigin href="./assets/mix-D0HN55pN.css">
+  <link rel="stylesheet" crossorigin href="./assets/mix-CCmxs4NW.css">
 </head>
 <body>
 <header><a class="brand" href="./mix.html"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAATklEQVR4AZXBQRHAMAgAwQteeMCnViIVK3ywQ5uZRgC7y9SbAeFTGVQGV2VQGVyVQWVwCEPL1JtfZXD4szkqg8OfzSUMLVNvJky9GRCGXrQlGfJXsfddAAAAAElFTkSuQmCC" alt=""><span><small>ROLLBOUND</small>场景工坊</span></a>
@@ -99,12 +99,16 @@
 <div id="deployFields"></div></div>
 <div id="pane-hud" hidden>
 <div class="row fx-buttons" id="hudSource" role="group" aria-label="界面受光版本">
-<button value="live">沿用线上版</button><button value="parchment">羊皮纸卷轴</button></div>
+<button value="live">沿用线上版</button><button value="parchment">羊皮纸卷轴</button><button value="gilt">暗金战报</button></div>
 <div id="windowScreens" role="group" aria-label="预览界面"></div>
 <div class="row fx-buttons" id="hudLooks"></div>
 <div class="row fx-buttons"><button id="toggleHud">隐藏预览</button><button data-go="shop">看商店</button><button data-go="fight">看交战</button></div>
 <p class="note" id="hudNote"></p>
 <p class="note">胜负和奖励为示例，统计取自工坊模拟战。</p>
+<div id="giltPanel" hidden>
+<div id="giltFields"></div>
+<button id="giltReset">重置暗金参数</button>
+</div>
 <div id="hudFields"></div></div>
 <div id="pane-camera" hidden>
 <div class="row stage-actions"><button data-go="rise">重看起身</button><button data-go="stand">列阵</button><button data-go="fight">交战</button></div>
