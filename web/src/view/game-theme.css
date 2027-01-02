@@ -1,10 +1,10 @@
 /* Only loaded by the game. Leave the wheel and its animation nodes alone. */
-body[data-game] :is(#app,#detail,.hand-preview,.hand-ghost) :not(.shop,.shop-floor,#wheel-panel,#wheel-panel *,#arena,#arena *) {
+body[data-game] :is(#app,#detail,.hand-preview,.hand-ghost) :not(.shop,.shop-floor,#wheel-panel,#wheel-panel *,#arena,#arena *):not(:where(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale) *)) {
   font-family:"Rollbound UI Pixel","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
   font-weight:800;
   letter-spacing:0;
 }
-body[data-game] :is(#detail,.battle-result-card,.battle-statistics,.hand-preview,.shop-detail-body) {
+body[data-game] :is(#detail,.battle-result-card,.battle-statistics,.hand-preview,.shop-detail-body):not(:where(#app[data-gilt] *)) {
   border-width:4px;
   border-radius:16px;
   box-shadow:0 7px #110e1a80,inset 0 0 0 1px #ffffff30;

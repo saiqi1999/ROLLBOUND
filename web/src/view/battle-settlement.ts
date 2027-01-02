@@ -1,3 +1,4 @@
+import {giltTitle} from './gilt-title.ts';
 import {formatStat as shownStat} from '../health.ts';
 import {unitRaces,type Kind} from '../data.ts';
 import {unitNames} from '../unit-names.ts';
@@ -102,9 +103,11 @@ export function paintBattleSettlement(
   const title=run.results.at(-1)!;
   const {finished,cleared}=expeditionProgress(run.results);
   const ending=finished?(cleared?'远征通关':'生命耗尽 · 远征结束'):'';
+  const gilt=root.hasAttribute('data-gilt');
   settlement.innerHTML='<div class="battle-result-card" data-outcome="'+title+'">'+
-    '<h2 class="battle-settlement-title" id="battle-settlement-title" tabindex="-1" aria-describedby="expedition-progress'+
-    (ending?' expedition-outcome':'')+'">'+title+'</h2>'+renderExpeditionProgress(run.results,animateProgress)+
+    (gilt?'<div class="gilt-round">第 '+(run.stage+1)+' 战</div>':'')+
+    '<h2 class="battle-settlement-title'+(gilt?' gilt-title':'')+'" id="battle-settlement-title" tabindex="-1" aria-describedby="expedition-progress'+
+    (ending?' expedition-outcome':'')+'">'+(gilt?giltTitle(title):title)+'</h2>'+renderExpeditionProgress(run.results,animateProgress)+
     (ending?'<p class="expedition-outcome" id="expedition-outcome">'+ending+'</p>':'')+
     '<div class="battle-settlement-actions"><button type="button" data-act="replay" data-tooltip="重新播放刚刚结束的战斗。"'+
     (run.history.length?'':' disabled')+'>回看对局</button>'+
@@ -114,6 +117,7 @@ export function paintBattleSettlement(
     ' data-tooltip="查看双方阵容，以及每名棋子的输出、承伤和攻击次数。">'+
     '<span>战斗统计</span><i aria-hidden="true"></i></button>'+battleRewards(run)+'</div>'+
     '<section class="battle-statistics" id="battle-statistics" aria-label="战斗统计" hidden>'+
+    (gilt?'<div class="gilt-heading" aria-hidden="true">战斗统计</div>':'')+
     '<div class="battle-stat-tabs" role="tablist" aria-label="结算页签">'+views.map(({key,label,help},index)=>
       '<button type="button" role="tab" id="battle-stat-'+key+'" aria-controls="battle-stat-panel"'+
       ' aria-selected="'+(index===0)+'" tabindex="'+(index===0?0:-1)+'"'+tooltip(help)+'>'+label+'</button>').join('')+'</div>'+

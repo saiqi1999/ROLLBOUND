@@ -1,3 +1,4 @@
+import {giltTitle} from './gilt-title.ts';
 import {livePrice,liveFace} from './selection.ts';
 import {price as renderPrice} from '../../atelier/price.js';
 import {countHumans,hasRace,races,encounters,REFRESH_COST,spells,unitEffectText,unitGrade,units,type Kind} from '../data.ts';
@@ -16,11 +17,13 @@ import './shop.css';
 import {composeCard,measureHand} from './card-art.ts';
 
 // The workshop shares only the display. Buying, saving and progression belong to the game.
-export function searchPicker(run:Run,search:NonNullable<Run['shop']['searches']>[number]){
+export function searchPicker(run:Run,search:NonNullable<Run['shop']['searches']>[number],gilt=false){
   const picker=document.createElement('dialog');
   picker.className='search-picker';
   picker.setAttribute('aria-labelledby','search-title');
-  picker.innerHTML='<h2 id="search-title">搜寻 · '+(search.race==='tag'?'标签':races[search.race])+'</h2>'+
+  picker.toggleAttribute('data-gilt',gilt);
+  const title='搜寻 · '+(search.race==='tag'?'标签':races[search.race]);
+  picker.innerHTML='<h2 id="search-title"'+(gilt?' class="gilt-title"':'')+'>'+(gilt?giltTitle(title):title)+'</h2>'+
     '<p>'+(search.race==='tag'?'选择一枚标签加入手牌':'选择一名棋子免费加入队伍')+'</p><div class="search-cards">'+
     (search.race==='tag'?search.choices.map((tag,index)=>{
       const item=magicTags[tag];

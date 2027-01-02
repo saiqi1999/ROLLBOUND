@@ -8,6 +8,10 @@ import {rgb} from './light.js'
 const planks=[[.89,.77,.68],[.94,.57,.44],[.53,.61,.68],[1,1.08,1.22]]
 const leather=[.24,.082,.047],wax=[.94,.72,.39]
 export const lamp=p=>[-p.candleX,p.candleH,p.candleZ]
+export function tableLight(p,flicker=1){
+ return {source:[p.kx,p.ky,p.kz],key:mul(rgb(p.key),p.power),ambient:mul(rgb(p.sky),p.ambient),
+  candle:lamp(p),flame:mul(rgb(p.flame),p.fire*flicker)}
+}
 export function desk(m,p,s,cam,time,clock){
  const {panel,box,turn,contact,glow}=m
  const gold=rgb(p.gold),rand=random(736),wood=rgb(p.stain).map((v,i)=>v*planks[p.wood][i])

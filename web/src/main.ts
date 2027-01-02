@@ -6,6 +6,8 @@ import './view/shop-hints.css';
 import {bindShopHints} from './view/shop-hints.ts';
 import {renderFinale} from './view/finale.ts';
 import './view/game-theme.css';
+import './view/gilt.css';
+import {applyPublishedGilt,useGilt} from './view/published-gilt.js';
 import {battleSoundCues} from './audio/battle-sounds.ts';
 import {setBattleMusic,bindGameAudio,effectVoiceLimit,playSound,stopEffects} from './audio/mixer.ts';
 import {afterNextPaint,ARENA_ART_WAIT_MS,COMBAT_TICK_MS,yieldToBrowser} from './timing.ts';
@@ -339,7 +341,8 @@ function showSearch(){
   if(!search||run.phase!=='shop')return;
   clearShopHand();
   dismissTooltip();
-  const picker=searchPicker(run,search);
+  const picker=searchPicker(run,search,useGilt&&!teaching);
+  if(!teaching)applyPublishedGilt(picker);
   picker.addEventListener('click',event=>{
     const button=(event.target as Element).closest<HTMLButtonElement>('[data-choice]');
     if(!button||search!==run.shop.searches?.[0])return;
@@ -537,7 +540,10 @@ function finishPlayback(snap=false,announce=false){
   if(snap)arena?.paintArena(battle,undefined,speed,true);
   else arena?.setArenaPlayback(speed,true);
   if(teaching)lessonResult(app,run.stage===1,!!loaded);
-  else paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined,announce);
+  else{
+    applyPublishedGilt(app);
+    paintBattleSettlement(app,run,battleTotals?summarizeBattleStatistics(battle,battleTotals):undefined,announce);
+  }
   if(snap||announce)stopEffects('battle');
   if(announce){
     const result=run.results.at(-1);
@@ -588,6 +594,7 @@ async function fastFinish(){
 }
 
 function mountBattle(){
+  delete app.dataset.gilt;
   const token=++arenaToken;
   arenaReady=false;
   const host=renderBattle(app,run,replayIndex!==undefined);
@@ -641,6 +648,7 @@ function mountBattle(){
 }
 
 function render(gifts:TagId[]=[]){
+  delete app.dataset.gilt;
   setBattleMusic(run.phase==='battle');
   shopHints.restart();
   dismissTooltip();
@@ -681,8 +689,10 @@ function render(gifts:TagId[]=[]){
     paused=true;
     mountBattle();
     finishPlayback();
-  }else if(run.phase==='end')renderFinale(app,run);
-  else renderResult(app,run);
+  }else if(run.phase==='end'){
+    if(!teaching)applyPublishedGilt(app);
+    renderFinale(app,run);
+  }else renderResult(app,run);
   paintMirrorStatus();
 }
 

@@ -1,9 +1,11 @@
+import publishedMix from '../../src/tabletop/mix.json' with {type:'json'}
+import {giltFinish} from '../../src/view/gilt-style.js'
 import {units,unitGrade,unitEffectText} from '../../src/data.ts'
 import {magicTags} from '../../src/magic-tags.ts'
 import {formatStat,scaledHealth} from '../../src/health.ts'
 import {currentAttack,maxHealth} from '../../src/battle/unit-state.ts'
 import {expeditionProgress} from '../../src/expedition.ts'
-import {height,parchment,line,polygon,ellipse,illuminate,paperLight} from './parchment.js'
+import {height,parchment,line,polygon,ellipse,illuminate} from './parchment.js'
 import {star,mark,crest,margins,wilderness} from './engraving.js'
 
 const outcomes={win:'胜利',loss:'失败',draw:'平局'}
@@ -255,7 +257,7 @@ function publishedPreview(layer){
   if(!frame.hasAttribute('src')){
    status.textContent='正在载入线上界面…'
    frame.style.visibility='hidden'
-   frame.src='./sample.html?hud=1&theme=gilt1'
+   frame.src='./sample.html?hud=1&theme=gilt2'
   }
   draw()
  }
@@ -285,8 +287,9 @@ export function interfaceStudy(art){
  }
  return (state,q,clip,colors,compare=false)=>{
   layer.hidden=!state
-  const native=compare||q.source!=='parchment'
-  const gilt=state&&!compare&&q.source==='gilt'?q.gilt:null
+  if(compare||q.source==='live')q=publishedMix.presentation.hud
+  const native=q.source!=='parchment'
+  const gilt=state&&q.source==='gilt'?q.gilt:null
   paper.hidden=native
   layer.toggleAttribute('data-gilt',!!gilt)
   optics.style.filter=gilt?.blur?'blur('+gilt.blur+'px)':''
@@ -294,8 +297,7 @@ export function interfaceStudy(art){
   if(gilt){
    layer.style.setProperty('--dim-bg',gilt.dim)
    layer.style.setProperty('--shade',gilt.shade)
-   const edge=x=>'rgb('+paperLight({light:gilt.light,candle:1.2,fill:.34},colors,x,0).join(' ')+')'
-   finish={...gilt,left:edge(-1),right:edge(1)}
+   finish=giltFinish(gilt,colors)
   }
   published(native&&state,clip,finish)
   if(!state||native){layer.style.background='';return}

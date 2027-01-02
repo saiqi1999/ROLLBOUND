@@ -4,7 +4,7 @@ import {mix,ease,rad,axes,camera,timing,add,mul} from './plan.js'
 import {flat,vertexStream,white} from './geometry.js'
 import {tile,heroes,paint,random} from './surfaces.js'
 import {rgb,renderer} from './light.js'
-import {desk,lamp} from './desk.js'
+import {desk,tableLight} from './desk.js'
 
 export function initialShop(){
  const slots=Array(WHEEL_SIZE).fill(null)
@@ -39,12 +39,11 @@ export function scene(canvas,atlas,art,wood){
   if(ink!==newInk||atlas.live!==live){atlas.live=live;ink=newInk;paint(atlas,p,s.money,live)}
   const normalizedTime=t>0?t:clock
   const onTable=ease(t/p.move),clear=ease((t-deploy+.52)/1.45)
-  const key=rgb(p.key),flame=rgb(p.flame)
+  const flame=rgb(p.flame)
   const flick=1+p.flicker*(.56*Math.sin(normalizedTime*6.2)+.35*Math.sin(normalizedTime*14))
   const light={battle:onTable,
    axes:axes(Math.atan2(p.kx,p.kz)/rad,Math.atan2(p.ky,Math.hypot(p.kx,p.kz))/rad),
-   colors:{source:[p.kx,p.ky,p.kz],key:mul(key,p.power),ambient:mul(rgb(p.sky),p.ambient),
-    candle:lamp(p),flame:mul(flame,p.fire*flick)},
+   colors:tableLight(p,flick),
    bars:ease(t/p.curtain)*p.bars/100,
    dof:p.dof*mix(.09,1,onTable),
    focus:cam.d+p.focus

@@ -1,3 +1,5 @@
+import {giltTitle} from './gilt-title.ts';
+import {renderExpeditionProgress} from './expedition-progress.ts';
 import {finaleScenes} from './selection.ts';
 import type {Run} from '../engine.ts';
 import {units} from '../data.ts';
@@ -24,8 +26,12 @@ export function renderFinale(root:HTMLElement,run:Run){
     '<li>'+art(kind)+(tag?tagBadge(tag):'')+'<div><strong>'+units[kind].name+'</strong>'+
     '<div class="final-values"><span>'+sword+formatStat(attack)+'</span><span>'+heart+formatStat(health)+'</span></div></div></li>'
   ).join('');
-  root.innerHTML='<section class="finale"><header><h1 tabindex="-1">'+(cleared?'远征凯旋':'远征失败')+
-    '</h1><b>第 '+rounds+' 战　'+score+'</b></header><div class="final-body">'+
+  const gilt=root.hasAttribute('data-gilt');
+  const title=cleared?'远征凯旋':'远征失败';
+  root.innerHTML='<section class="finale" data-outcome="'+(cleared?'胜利':'落败')+'">'+
+    '<header><h1 tabindex="-1"'+(gilt?' class="gilt-title"':'')+'>'+(gilt?giltTitle(title):title)+
+    '</h1><b>第 '+rounds+' 战　'+score+'</b>'+
+    (gilt?renderExpeditionProgress(run.results):'')+'</header><div class="final-body">'+
     '<div class="final-photo" role="img" aria-label="远征队合影"><div class="final-vista"></div>'+photo+'</div>'+
     '<ul tabindex="0" aria-label="最终阵容" class="final-list">'+(cards||'<li>无棋子</li>')+'</ul></div>'+
     '<button class="primary" data-act="reset">再来一局</button></section>';

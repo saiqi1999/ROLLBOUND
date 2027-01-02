@@ -1,9 +1,8 @@
 @import './gilt-title.css';
 
-/* Only applied inside the workshop's window preview. The table is in the
-   parent, so its depth blur never touches the type, icons or hit targets. */
-body:has(#app[data-gilt]),#app[data-gilt]{background:transparent}
-#app[data-gilt]{
+/* The workshop preview has its scenery in the parent document. */
+body:not([data-game]):has(#app[data-gilt]),body:not([data-game]) #app[data-gilt]{background:transparent}
+:is(#app[data-gilt],.search-picker[data-gilt]){
  --display:"Expedition Title","Songti SC","Noto Serif CJK SC",serif;
  --title-color:var(--g-win);
  --glint:color-mix(in srgb,var(--g-gold),white 40%);
@@ -17,28 +16,28 @@ body:has(#app[data-gilt]),#app[data-gilt]{background:transparent}
  --base:clamp(13px,min(2.85vw,3.8dvh),20px);
  color:var(--g-text);
 }
-#app[data-gilt][data-outcome=loss]{--title-color:var(--g-loss)}
-#app[data-gilt][data-outcome=draw]{--title-color:var(--g-draw)}
-#app[data-gilt] button{border-radius:0;touch-action:manipulation;transition:filter .12s}
-#app[data-gilt] button:hover{filter:brightness(1.25)}
-#app[data-gilt] button:active{filter:brightness(.92)}
-#app[data-gilt] .gilt-title{
+#app[data-gilt]:has(:is(.battle-result-card,.finale)[data-outcome="落败"]){--title-color:var(--g-loss)}
+#app[data-gilt]:has(.battle-result-card[data-outcome="平局"]){--title-color:var(--g-draw)}
+:is(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale),.search-picker[data-gilt]) button{border-radius:0;touch-action:manipulation;transition:filter .12s}
+:is(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale),.search-picker[data-gilt]) button:hover{filter:brightness(1.25)}
+:is(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale),.search-picker[data-gilt]) button:active{filter:brightness(.92)}
+:is(#app[data-gilt],.search-picker[data-gilt]) .gilt-title{
  position:relative;display:flex;align-items:center;justify-content:center;
  font:700 calc(1em * var(--g-title))/1.24 var(--display);
  color:var(--title-color);text-shadow:none;text-align:center;white-space:nowrap;
  filter:drop-shadow(0 2px 1px #100604);
 }
-#app[data-gilt] .gilt-title span{
+:is(#app[data-gilt],.search-picker[data-gilt]) .gilt-title span{
  letter-spacing:calc(var(--g-spacing)*1em);padding-left:calc(var(--g-spacing)*1em);
  background:linear-gradient(#fff8d6 3%,color-mix(in srgb,var(--title-color),white 24%) 30%,var(--title-color) 56%,color-mix(in srgb,var(--title-color),#3e100a 48%) 88%,var(--title-color));
  background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
  filter:drop-shadow(0 0 .24em color-mix(in srgb,var(--title-color) calc(85% * var(--g-halo)),transparent));
 }
-#app[data-gilt] .gilt-title svg{
+:is(#app[data-gilt],.search-picker[data-gilt]) .gilt-title svg{
  opacity:var(--g-rule);width:2.3em;flex-shrink:1;min-width:0;max-height:.58em;
  color:color-mix(in srgb,var(--g-gold) 72%,var(--g-left));
 }
-#app[data-gilt] .gilt-title svg:last-child{transform:scaleX(-1);color:color-mix(in srgb,var(--g-gold) 72%,var(--g-right))}
+:is(#app[data-gilt],.search-picker[data-gilt]) .gilt-title svg:last-child{transform:scaleX(-1);color:color-mix(in srgb,var(--g-gold) 72%,var(--g-right))}
 #app[data-gilt] .battle-settlement-title::before{
  content:"";position:absolute;width:120%;height:140%;z-index:-1;pointer-events:none;
  background:radial-gradient(closest-side,#0b0407b3,transparent);
@@ -49,8 +48,8 @@ body:has(#app[data-gilt]),#app[data-gilt]{background:transparent}
  width:min(100%,920px);background:none;box-shadow:none;border:none;padding:0;
  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;
  grid-template-areas:"round round round" "headline headline headline" "progress progress progress"
-                     "reward reward reward" "replay primary toggle";
- gap:2.5dvh clamp(10px,2.6vw,38px);font-size:var(--base);color:var(--g-text);
+                     "replay primary toggle";
+ gap:clamp(4px,2.5dvh,23px) clamp(5px,2.6vw,38px);font-size:var(--base);color:var(--g-text);
  text-shadow:var(--depth);
 }
 #app[data-gilt] .battle-result-card::before{
@@ -81,15 +80,28 @@ body:has(#app[data-gilt]),#app[data-gilt]{background:transparent}
 #app[data-gilt] [data-icon=skull] .expedition-mark{filter:drop-shadow(0 0 5px #c12f21a8)}
 #app[data-gilt] .expedition-finish{left:111%;top:0;bottom:0;width:1px;background:var(--g-gold)}
 #app[data-gilt] .expedition-finish::before{display:none}
+#app[data-gilt] .battle-result-card:has(.tag-reward,.expedition-outcome){
+ grid-template-areas:"round round round" "headline headline headline" "progress progress progress"
+                     "reward reward reward" "replay primary toggle";
+}
+#app[data-gilt] .battle-result-card:has(.tag-reward):has(.expedition-outcome){
+ grid-template-areas:"round round round" "headline headline headline" "progress progress progress"
+                     "ending ending ending" "reward reward reward" "replay primary toggle";
+}
+#app[data-gilt] .expedition-outcome{
+ grid-area:reward;margin:0;font-size:.9em;color:var(--glint);
+}
+#app[data-gilt] .battle-result-card:has(.tag-reward) .expedition-outcome{grid-area:ending}
 #app[data-gilt] .tag-reward{
  grid-area:reward;color:var(--g-text);padding:0 0 1.1dvh;border:none;
  font-size:calc(.9em * var(--g-reward));font-weight:600
 }
 #app[data-gilt] .battle-settlement-actions{display:contents}
+#app[data-gilt] .battle-settlement-actions button{white-space:normal}
 #app[data-gilt] :is(.battle-stat-toggle,[data-act=replay]){
  grid-area:toggle;justify-self:start;margin:0;min-height:38px;
  color:var(--g-text);font-size:.9em;font-weight:600;letter-spacing:.09em;
- background:none;text-shadow:var(--depth);border:0;padding:.4em;
+ background:none;text-shadow:var(--depth);border:0;padding:.4em;white-space:nowrap;
 }
 #app[data-gilt] [data-act=replay]{grid-area:replay;justify-self:end}
 #app[data-gilt] .battle-stat-toggle i{background:var(--g-gold)}
@@ -139,7 +151,7 @@ body:has(#app[data-gilt]),#app[data-gilt]{background:transparent}
  position:relative;isolation:isolate;
  background-color:var(--g-panel);color:var(--g-text);
  border:1px solid var(--brass);border-radius:0;
- box-shadow:0 12px 38px #060405cc,inset 0 0 0 3px var(--g-panel),inset 0 0 0 4px var(--edge);
+ box-shadow:0 12px 38px #060405cc,inset 0 0 0 3px var(--g-panel),inset 0 0 0 4px var(--brass);
 }
 #app[data-gilt] :is(.battle-statistics,.finale)::after{
  content:"";position:absolute;inset:-1px;pointer-events:none;z-index:2;
@@ -234,25 +246,31 @@ body:has(#app[data-gilt]),#app[data-gilt]{background:transparent}
 #app[data-gilt] .final-values{font-size:.9em;color:var(--glint)}
 #app[data-gilt] .final-values span+span{color:var(--health)}
 #app[data-gilt] .finale .primary{font-size:.96em;min-height:32px}
-#app[data-gilt] .search-picker{
+.search-picker[data-gilt]{
  --title-color:var(--g-win);
  border:none;box-shadow:none;background:none;color:var(--g-text);padding:2dvh;
  font-size:var(--base)
 }
-#app[data-gilt] .search-picker::backdrop{background:transparent}
-#app[data-gilt] .search-picker .gilt-title{font-size:min(6.4vw,9dvh)}
-#app[data-gilt] .search-picker p{color:var(--g-text);text-shadow:var(--depth)}
-#app[data-gilt] .search-cards button{
+.search-picker[data-gilt]{--g-shade-background:
+ radial-gradient(ellipse at center,transparent 28%,rgb(9 4 6 / var(--g-shade)) 89%),rgb(10 5 6 / var(--g-dim))}
+.search-picker[data-gilt]::backdrop{background:transparent}
+body[data-game] .search-picker[data-gilt]::backdrop{
+ --g-shade:inherit;--g-dim:inherit;--g-blur:inherit;--g-shade-background:inherit;
+ background:var(--g-shade-background);backdrop-filter:blur(calc(var(--g-blur)*1px))
+}
+.search-picker[data-gilt] .gilt-title{font-size:min(6.4vw,9dvh)}
+.search-picker[data-gilt] p{color:var(--g-text);text-shadow:var(--depth)}
+.search-picker[data-gilt] .search-cards button{
  border:1px solid var(--brass);background:var(--g-panel);
  box-shadow:inset 0 0 0 3px var(--g-panel),inset 0 0 0 4px var(--edge);
  padding:clamp(7px,2.8dvh,18px);color:var(--g-text)
 }
-#app[data-gilt] .search-cards button[aria-pressed=true]{
+.search-picker[data-gilt] .search-cards button:is([aria-pressed=true],:focus-visible,:hover){
  background:color-mix(in srgb,var(--g-accent) 36%,var(--g-panel));border-color:var(--glint);
  box-shadow:0 0 12px #ffbb5266,inset 0 0 0 2px var(--g-gold)
 }
-#app[data-gilt] .search-cards :is(button>span:first-child,strong){color:var(--glint)}
-#app[data-gilt] .search-cards .unit-effect{border-color:var(--edge);font-weight:500}
+.search-picker[data-gilt] .search-cards :is(button>span:first-child,strong){color:var(--glint)}
+.search-picker[data-gilt] .search-cards .unit-effect{border-color:var(--edge);font-weight:500}
 @media(max-width:640px){
  #app[data-gilt] .gilt-heading::before,#app[data-gilt] .gilt-heading::after{display:none}
  #app[data-gilt]{--team-size:calc(13px * var(--g-font))}
@@ -267,4 +285,24 @@ body:has(#app[data-gilt]),#app[data-gilt]{background:transparent}
 @media(prefers-reduced-motion:no-preference){
  #app[data-gilt] .battle-settlement-title span{animation:reveal-gilt .38s ease-out}
  @keyframes reveal-gilt{from{opacity:0;transform:scale(1.13)}}
+}
+
+/* Leave the running game's header outside the battle overlay. */
+body[data-game] #app[data-gilt] #battle-settlement:not([hidden]){
+ position:fixed;inset:max(var(--cap,var(--header-height)),var(--safe-top)) 0 var(--safe-bottom);
+ height:auto;isolation:isolate;z-index:45;
+}
+body[data-game] #app[data-gilt] #battle-settlement::after{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(ellipse at center,transparent 28%,rgb(9 4 6 / var(--g-shade)) 89%),rgb(10 5 6 / var(--g-dim));
+}
+#app[data-gilt] :is(#table-world,#table-hud,.arena-scene){
+ filter:blur(calc(var(--g-blur)*1px));
+}
+body[data-game] #app[data-gilt] .finale{
+ height:calc(93dvh - var(--safe-top) - var(--safe-bottom));
+ margin-top:calc(3.5dvh + var(--safe-top));
+}
+@media(max-height:370px) and (orientation:landscape){
+ body[data-game] #app[data-gilt] .battle-result-card{--headline:14dvh;row-gap:1.45dvh}
 }
