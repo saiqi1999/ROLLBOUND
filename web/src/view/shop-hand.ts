@@ -1,24 +1,22 @@
 import type {TableHand} from '../tabletop/game.js';
 import type {entryPlayer} from './entry.ts';
-import {badge} from '../../atelier/price.js';
-import {livePrice} from './selection.ts';
 import {neighborSlots} from '../shop/wheel.ts';
 import type {TagId} from '../magic-tags.ts';
 import {playSound} from '../audio/mixer.ts';
 
 export type HandCard={type:'offer';index:number;kind:'unit'|'spell'}|{type:'tag';tag:TagId;offerIndex?:number};
 export type HandTarget={slot?:number;unitId?:string};
-type CardDetails={title:string;html:string};
 
-const hoverDelay=200;
-const holdDelay=350;
+// A hold should never buy a card on release, even with instant inspection.
+const tapLimit=330;
 const dragDistance=7;
 
 type Gesture={
   face:HTMLButtonElement;
   card:HandCard;
   pointerId:number;
-  previewed:boolean;
+  started:number;
+  browsing:boolean;
   startX:number;
   startY:number;
   x:number;
@@ -49,7 +47,6 @@ function dropTarget(zone:HTMLElement):HandTarget{
 export function bindShopHand(
   root:HTMLElement,
   commit:(card:HandCard,target:HandTarget)=>boolean|undefined,
-  describe:(face:HTMLButtonElement)=>CardDetails|undefined,
   effects:ReturnType<typeof entryPlayer>,signal?:AbortSignal,table?:()=>TableHand|undefined,
 ){
   const coarsePointer=window.matchMedia('(pointer: coarse)');
@@ -61,69 +58,28 @@ export function bindShopHand(
   let suppressClick=false;
   let previewTimer=0;
   let previewFace:HTMLButtonElement|undefined;
-  let previewDescription='';
-  const preview=document.createElement('section');
-  preview.id='hand-preview';
-  preview.className='hand-preview';
-  preview.setAttribute('role','tooltip');
-  preview.hidden=true;
-  document.body.append(preview);
-
   function hidePreview(){
-    table?.()?.hide();
     window.clearTimeout(previewTimer);
-    preview.hidden=true;
-    previewFace?.setAttribute('aria-describedby',previewDescription);
+    table?.()?.hide();
+    previewFace?.closest('.hand-card')?.classList.remove('hand-inspected');
     previewFace=undefined;
   }
 
-  function showPreview(face:HTMLButtonElement){
-    if(!face.isConnected)return false;
-    const hand=table?.();
-    if(hand)return hand.inspect(face);
-    const details=describe(face);
-    if(!details)return false;
-    if(previewFace!==face)hidePreview();
-    preview.innerHTML='<h3>'+details.title+'</h3>'+details.html;
-    const cost=face.closest('.hand-card')?.querySelector<HTMLElement>('.rb-cost')?.dataset.cost;
-    if(cost)preview.querySelector('h3')!.append(badge(livePrice,cost,true));
-    const card=face.getBoundingClientRect();
-    const margin=8,gap=10;
-    const width=document.documentElement.clientWidth,height=window.innerHeight;
-    const landscape=width>height;
-    const tray=face.closest('.hand-tray')!.getBoundingClientRect();
-    const cardTop=landscape?Math.max(card.top,tray.top):card.top;
-    const roomAbove=Math.floor(cardTop-gap-margin);
-
-    preview.style.maxHeight='';
-    preview.removeAttribute('data-compact');
-    preview.hidden=false;
-    const beside=Math.max(card.left,width-card.right)>=preview.offsetWidth+gap+margin;
-    if(preview.offsetHeight>height-2*margin||(!beside&&preview.offsetHeight>roomAbove)){
-      preview.setAttribute('data-compact','');
-    }
-    preview.style.maxHeight=(height-2*margin)+'px';
-    const {width:w,height:h}=preview.getBoundingClientRect();
-    let left=(card.left+card.right-w)/2;
-    let top=cardTop-h-gap;
-    if(top<margin){
-      top=(card.top+card.bottom-h)/2;
-      if(card.right+gap+w<=width-margin)left=card.right+gap;
-      else if(card.left-gap-w>=margin)left=card.left-gap-w;
-    }
-    preview.style.left=Math.max(margin,Math.min(left,width-w-margin))+'px';
-    preview.style.top=Math.max(margin,Math.min(top,height-h-margin))+'px';
-    if(previewFace!==face)previewDescription=face.getAttribute('aria-describedby')??'';
+  function inspect(face:HTMLButtonElement,delay=0){
+    if(face===previewFace)return;
+    window.clearTimeout(previewTimer);
+    if(delay>0)hidePreview();
+    else previewFace?.closest('.hand-card')?.classList.remove('hand-inspected');
     previewFace=face;
-    face.setAttribute('aria-describedby',(previewDescription+' hand-preview').trim());
-    return true;
-  }
-
-  function schedulePreview(face:HTMLButtonElement,delay:number,onShow?:()=>void){
-    hidePreview();
-    previewTimer=window.setTimeout(()=>{
-      if(showPreview(face))onShow?.();
-    },delay);
+    const show=()=>{
+      if(!face.isConnected||face!==previewFace||face.closest('.shop[data-hand-collapsed]')||
+         root.hasAttribute('data-hand-aiming')||root.querySelector('#reels[aria-busy=true]'))return;
+      const hand=table?.();
+      if(hand&&!hand.inspect(face))return;
+      face.closest('.hand-card')?.classList.add('hand-inspected');
+    };
+    if(delay>0)previewTimer=window.setTimeout(show,delay);
+    else show();
   }
 
   function setPickHint(text:string){
@@ -220,15 +176,15 @@ export function bindShopHand(
     const fromInfo=event.relatedTarget instanceof Element&&event.relatedTarget.closest('.hand-info');
     if(!tile||(!fromInfo&&handTile(event.relatedTarget)===tile))return;
     const face=tile.querySelector<HTMLButtonElement>('.hand-face')!;
-    schedulePreview(face,table?.()?.hoverMs??hoverDelay);
+    inspect(face,table?.()?.hoverMs);
   },{signal});
   root.addEventListener('pointerout',event=>{
     const tile=handTile(event.target);
-    if(event.pointerType==='mouse'&&!gesture&&tile&&handTile(event.relatedTarget)!==tile)hidePreview();
+    if(event.pointerType==='mouse'&&!gesture&&tile&&!handTile(event.relatedTarget))hidePreview();
   },{signal});
   root.addEventListener('focusin',event=>{
     const face=handTile(event.target)?.querySelector<HTMLButtonElement>('.hand-face');
-    if(!gesture&&face===event.target&&face?.matches(':focus-visible'))showPreview(face);
+    if(!gesture&&face===event.target&&face?.matches(':focus-visible'))inspect(face);
   },{signal});
   root.addEventListener('focusout',event=>{
     if(event.target===previewFace)hidePreview();
@@ -241,9 +197,9 @@ export function bindShopHand(
     const face=handTile(event.target)?.querySelector<HTMLButtonElement>('.hand-face');
     if(!face)return;
     const {clientX:x,clientY:y,pointerId}=event;
-    const pointer:Gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId,previewed:false};
+    const pointer:Gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId,started:event.timeStamp,browsing:false};
     gesture=pointer;
-    if(event.pointerType!=='mouse')schedulePreview(face,table?.()?.pressMs??holdDelay,()=>{pointer.previewed=true;});
+    if(event.pointerType!=='mouse')inspect(face,table?.()?.pressMs);
   },{signal});
 
   document.addEventListener('pointermove',event=>{
@@ -256,7 +212,18 @@ export function bindShopHand(
     const x=gesture.x=event.clientX,y=gesture.y=event.clientY;
     if(!overlay){
       const dx=Math.abs(x-startX),dy=Math.abs(y-startY);
-      if(Math.max(dx,dy)<dragDistance)return;
+      if(!gesture.browsing&&Math.max(dx,dy)<dragDistance)return;
+      // Touch has implicit pointer capture. Probe the resting cards under
+      // the finger, and keep a horizontal sweep out of the purchase path.
+      if(event.pointerType!=='mouse'&&(gesture.browsing||dx>dy*1.4)){
+        const next=handTile(document.elementFromPoint(x,y))?.querySelector<HTMLButtonElement>('.hand-face');
+        if(next||gesture.browsing){
+          if(next!==face)gesture.browsing=true;
+          if(next)inspect(next,table?.()?.pressMs);
+          else hidePreview();
+          return;
+        }
+      }
       hidePreview();
       if(face.disabled){gesture=undefined;return;}
       if(selected&&selected!==face)selected.setAttribute('aria-pressed','false');
@@ -278,11 +245,11 @@ export function bindShopHand(
 
   document.addEventListener('pointerup',event=>{
     if(!gesture||event.pointerId!==gesture.pointerId)return;
-    const {card,previewed}=gesture;
+    const {card,browsing,started}=gesture;
     if(!overlay){
       gesture=undefined;
-      suppressClick=previewed;
-      if(!previewed||table?.())hidePreview();
+      suppressClick=browsing||(event.pointerType!=='mouse'&&event.timeStamp-started>=tapLimit);
+      hidePreview();
       return;
     }
     suppressClick=true;
@@ -293,7 +260,11 @@ export function bindShopHand(
 
   const cancel=(event:PointerEvent)=>{if(gesture?.pointerId===event.pointerId)clear();};
   document.addEventListener('pointercancel',cancel,{signal});
-  root.addEventListener('lostpointercapture',cancel,{signal});
+  root.addEventListener('lostpointercapture',event=>{
+    // In the flat shop, capture transfers from the stationary card to its
+    // button on drag. Only losing the button's capture cancels the drag.
+    if(event.target===gesture?.face)cancel(event);
+  },{signal});
   root.addEventListener('dragstart',event=>{
     // Folding the hand can expose a wheel portrait beneath the pointer.
     if(gesture||handTile(event.target))event.preventDefault();
@@ -342,7 +313,8 @@ export function bindShopHand(
         return;
       }
     }
-    const face=element.closest<HTMLButtonElement>('.hand-face');
+    const face=element.matches('.hand-card')?element.querySelector<HTMLButtonElement>('.hand-face'):
+      element.closest<HTMLButtonElement>('.hand-face');
     if(face&&!face.disabled){
       const wasSelected=selected===face;
       clear();
@@ -378,6 +350,6 @@ export function bindShopHand(
   },{signal});
 
   window.addEventListener('resize',effects.stop,{signal});
-  signal?.addEventListener('abort',()=>{clear();preview.remove();effects.stop();},{once:true});
+  signal?.addEventListener('abort',()=>{clear();effects.stop();},{once:true});
   return clear;
 }

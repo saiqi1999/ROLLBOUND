@@ -151,7 +151,7 @@ export async function createTable(root,onError){
  }
  function loop(ms){
   try{
-   if(!document.hidden&&(!shop||ms-last>=32||s.chosen>=0||s.slides.size||s.spinAt>=0)){
+   if(!document.hidden&&(!shop||ms-last>=32||s.fanMoving||s.handPulses?.size||s.chosen>=0||s.slides.size||s.spinAt>=0)){
     frame(ms);last=ms
    }
    raf=requestAnimationFrame(loop)

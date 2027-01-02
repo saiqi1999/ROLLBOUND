@@ -793,42 +793,27 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
 @container (max-width: 106px) {
   .hand-effect-text { white-space: normal; }
 }
-.hand-preview {
-  position: fixed;
-  z-index: 25;
-  display: grid;
-  gap: 6px;
-  width: min(228px, calc(100vw - 16px));
-  max-height: calc(100dvh - 16px);
-  overflow: hidden;
-  padding: 10px 12px 12px;
-  border: 3px solid var(--ink);
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: 4px 4px var(--tray);
-  pointer-events: none;
-  font-size: .86rem;
-  line-height: 1.45;
+/* Flat fallback. Only the print scales, so a returning edge cannot
+   intercept the pointer while the next card is already growing. */
+#app:not([data-table],.hand-dragging) #shop-hand .hand-card {pointer-events:auto;cursor:grab}
+#app:not([data-table]) #shop-hand .hand-face {pointer-events:none}
+#app:not([data-table]) #shop-hand .hand-card.hand-inspected {z-index:3}
+#app:not([data-table]) .hand-tray {
+  overflow:visible;
+  clip-path:inset(-100dvh -2vw 0);
 }
-.hand-preview h3 { font-size: 1.05rem; }
-.hand-preview:where(:has(.unit-effect)) { width: min(370px, calc(100vw - 16px)); }
-.hand-preview > .sprite { width: 100%; height: clamp(48px, 18dvh, 104px); }
-.hand-preview .tag-details { margin-top: 0; flex-wrap: wrap; gap: 6px; }
-.hand-preview .tag-details p { flex-basis: 100%; }
-.hand-preview[data-compact] {
-  display: block;
-  width: min(500px, calc(100vw - 16px));
-  padding: 6px 9px 7px;
-  font-size: .8rem;
-  line-height: 1.3;
+#app:not([data-table]) #shop-hand .hand-card::before,
+#app:not([data-table]) #shop-hand .hand-card::after,
+#app:not([data-table]) #shop-hand .hand-face {
+  transform-origin:50% 100%;
+  scale:var(--hand-zoom,1);
+  transition:scale 130ms ease-out;
 }
-.hand-preview[data-compact] > .sprite { float:left; width:clamp(42px,16dvh,80px); height:clamp(42px,16dvh,80px); margin-right:8px; }
-.hand-preview[data-compact] > :is(h3:first-child, .unit-tags + p) { display: inline; }
-.hand-preview[data-compact] > :is(.unit-tags, .unit-tags + p) { margin-inline-start: .55em; }
-.hand-preview[data-compact] > p { margin-top: .24em; }
-.hand-preview[data-compact] .unit-effect { white-space: normal; }
-.hand-preview[data-compact] .tag-details { flex-wrap: nowrap; }
-.hand-preview[data-compact] .tag-details p { flex: 1; font-size: inherit; line-height: inherit; }
+#app:not([data-table]) #shop-hand .hand-inspected {--hand-zoom:1.4}
+#app:not([data-table]) #shop-hand .hand-card>.rb-cost {
+  transform:translateY(calc((1 - var(--hand-zoom,1)) * 132cqw));
+  transition:transform 130ms ease-out;
+}
 
 .shop-details {
   width: 100%;

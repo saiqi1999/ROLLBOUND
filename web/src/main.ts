@@ -66,10 +66,7 @@ let battleTotals:BattleTotals|undefined=run.phase==='battle'&&!run.history.lengt
 const mirrorLoads=new WeakMap<Run,Promise<void>>();
 const shopHints=bindShopHints(app,loaded,()=>run.phase==='shop'&&!teaching&&!spinController&&!fightConfirmation);
 const entryFX=entryPlayer(app);
-const clearShopHand=bindShopHand(app,playHandCard,face=>{
-  const info=face.parentElement?.querySelector<HTMLButtonElement>('.hand-info');
-  return info?cardDetails(info):undefined;
-},entryFX,undefined,()=>table?.hand);
+const clearShopHand=bindShopHand(app,playHandCard,entryFX,undefined,()=>table?.hand);
 portraitPhone.addEventListener('change',()=>{
   clearShopHand();
   cancelFightConfirmation();

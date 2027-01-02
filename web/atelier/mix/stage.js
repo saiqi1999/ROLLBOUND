@@ -8,7 +8,7 @@ import {interfaceStudy} from './hud.js'
 import {proofPass,statStudy,growthClip,rollFrame,rollTrack,proofView} from './card-study.js'
 import {samples} from './fan.js'
 import {tableHand} from '../../src/tabletop/hand.js'
-import {updateFan} from '../table/fan.js'
+import {focusHand,updateFan} from '../table/fan.js'
 import {add,ease,mix} from '../table/plan.js'
 import {graphics,lightingPass} from './portable.js'
 import preset from '../../src/tabletop/plan.json'
@@ -103,13 +103,14 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   units=h.deck===2?samples(run,art.icons,{...h,deck:1},fan):plain
   inspect()
  }
- function inspect(id,x){
-  s.inspect=id;s.inspectX=x;s.hover=id
+ function inspect(id){
+  focusHand(s,id)
   invalidate()
  }
  function pick(x,y){
   const rect=canvas.getBoundingClientRect()
-  const id=view.pick(...pointer(rect,x,y))
+  // The picker applies aspect internally. Supply normalised screen axes.
+  const id=view.pick(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height)
   return id?.startsWith('h')?id:undefined
  }
  function fanStep(dt,fold){
@@ -235,5 +236,5 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   return shots.fight
  }
- return {prepare,render,renderHud,configure,point,contact,inspect,pick,fanStep,offers,drawCount,sampleOptions,rollInfo}
+ return {prepare,render,renderHud,configure,point,contact,inspect,pick,get handPlan(){return base},fanStep,offers,drawCount,sampleOptions,rollInfo}
 }

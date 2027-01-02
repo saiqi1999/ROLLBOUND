@@ -383,7 +383,7 @@ optics.addEventListener('click',event=>{
  const r=optics.getBoundingClientRect()
  if(r.bottom-event.clientY<=Math.max(44,r.height*scheme.desk.table.edge/100))hand.unfold()
 })
-const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!actions.demo&&!playing&&!hand.folded&&!optics.classList.contains('close'),()=>scheme.desk.table)
+const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!actions.demo&&!playing&&!hand.folded&&!optics.classList.contains('close'))
 function rebuild(){
  $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();hand.build();buildLighting();buildStaging();sound.levels();chooseOnline(false)
 }

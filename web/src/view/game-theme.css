@@ -1,10 +1,10 @@
 /* Only loaded by the game. Leave the wheel and its animation nodes alone. */
-body[data-game] :is(#app,#detail,.hand-preview,.hand-ghost) :not(.shop,.shop-floor,#wheel-panel,#wheel-panel *,#arena,#arena *):not(:where(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale) *)) {
+body[data-game] :is(#app,#detail,.hand-ghost) :not(.shop,.shop-floor,#wheel-panel,#wheel-panel *,#arena,#arena *):not(:where(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale) *)) {
   font-family:"Rollbound UI Pixel","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
   font-weight:800;
   letter-spacing:0;
 }
-body[data-game] :is(#detail,.battle-result-card,.battle-statistics,.hand-preview,.shop-detail-body):not(:where(#app[data-gilt] *)) {
+body[data-game] :is(#detail,.battle-result-card,.battle-statistics,.shop-detail-body):not(:where(#app[data-gilt] *)) {
   border-width:4px;
   border-radius:16px;
   box-shadow:0 7px #110e1a80,inset 0 0 0 1px #ffffff30;
@@ -70,6 +70,5 @@ body[data-game] .hand-card {--hand-title-height:max(36px,20cqw)}
 body[data-game] .hand-card[data-card-type='held-tag'] .hand-effect {background:#decee9;color:#301c3c}
 body[data-game] .hand-card[data-card-type='held-tag'] .hand-effect-text strong {text-shadow:none}
 .finale h1:focus {outline:none}
-body[data-game] :is(.roster-unit,.tag-details,.hand-preview) {--tag-icon-size:22px}
+body[data-game] :is(.roster-unit,.tag-details) {--tag-icon-size:22px}
 body[data-game] .roster-unit .tag-badge {top:4px;right:4px}
-body[data-game] .hand-preview h3:has(.rb-cost) {display:flex;align-items:center;justify-content:space-between;gap:8px}

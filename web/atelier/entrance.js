@@ -56,10 +56,7 @@ export function entranceDemo(root,p,scene){
   }
  }
  reset()
- clear=bindShopHand(root,commit,face=>({
-   title:face.querySelector('.hand-name').textContent,
-   html:face.querySelector('.hand-portrait img').outerHTML+'<p>'+face.querySelector('.hand-effect').textContent+'</p>'
- }),player,controller.signal)
+ clear=bindShopHand(root,commit,player,controller.signal)
  if(p.loop)demo(1)
  return {close:()=>controller.abort(),action(name,value){
    if(name==='pause'||name==='seek')player.control(name,value)

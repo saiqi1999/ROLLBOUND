@@ -5,7 +5,8 @@ import {samples} from '../atelier/mix/fan.js'
 import {fanLayout,tableHand} from '../src/tabletop/hand.js'
 import {handPrint} from '../atelier/mix/hand-print.js'
 import {imprint} from '../atelier/mix/marks.js'
-import {fanPose} from '../atelier/table/fan.js'
+import {parse as readTable} from '../atelier/table/arrival.js'
+import {fanPose,focusHand,updateFan,wheelDelay} from '../atelier/table/fan.js'
 import {camera} from '../atelier/table/plan.js'
 import plan from '../src/tabletop/plan.json' with {type:'json'}
 import {corners,project} from '../src/tabletop/model.js'
@@ -149,4 +150,58 @@ test('published hand matches the workshop at real shop counts and keeps the chos
   assert.equal(handCards.length,n)
  }
  assert.deepEqual(run,before)
+})
+
+test('the hand defaults to instant inspection without changing wheel tap behaviour',()=>{
+ const read=overrides=>readTable(JSON.stringify({...plan,table:{...plan.table,...overrides}}))
+ const {hoverMs,pressMs,enlarge}=read({})
+ assert.deepEqual([hoverMs,pressMs,enlarge],[0,0,140])
+ assert.deepEqual(wheelDelay,{mouse:230,touch:330})
+ for(const key of ['hoverMs','pressMs']){
+  for(const value of [0,230,330])assert.equal(read({[key]:value})[key],value)
+  for(const value of [-1,710,null])assert.throws(()=>read({[key]:value}))
+ }
+})
+
+function handState(count){
+ return {handCards:Array(count).fill(1),spinAt:-1,chosen:-1,fold:0,slides:new Map(),raised:[]}
+}
+
+test('a sweep and immediate reversal animate each strip independently, even between rendered frames',()=>{
+ for(const count of [4,12,20]){
+  const s=handState(count),tick=dt=>updateFan(s,plan.table,dt)
+  const last='h'+(count-1)
+  focusHand(s,'h0')
+  tick(.1)
+  assert.equal(s.raised[0],1)
+  focusHand(s,last)
+  tick(.02)
+  assert.ok(s.raised[0]<1&&s.raised[0]>0)
+  assert.ok(s.raised.slice(1).every(level=>level>0))
+  tick(.08)
+  assert.equal(s.raised.at(-1),1)
+  const before=s.raised[0]
+  focusHand(s,'h0')
+  tick(.02)
+  assert.ok(s.raised[0]>before&&s.raised.at(-1)<1)
+  tick(.1);tick(.14)
+  assert.deepEqual(s.raised,[1,...Array(count-1).fill(0)])
+  focusHand(s,null)
+  tick(.14)
+  assert.equal(tick(.02),false)
+  assert.ok(s.raised.every(level=>level===0))
+ }
+})
+
+test('a sub-frame visit shows a pulse but folding clears all pending hand motion',()=>{
+ const s=handState(4)
+ for(const id of ['h0','h1','h2',null])focusHand(s,id)
+ updateFan(s,plan.table,.02)
+ assert.ok(s.raised.slice(0,3).every(level=>level>0))
+ assert.equal(s.raised[3],0)
+ s.chosen=2
+ updateFan(s,plan.table,.16)
+ assert.ok(s.raised.every(level=>level===0))
+ assert.equal(s.handPulses.size,0)
+ assert.equal(s.handFocus,null)
 })

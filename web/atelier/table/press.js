@@ -15,7 +15,7 @@ import {walnut,pages,price,heroes} from './surfaces.js'
 import {effectDuration,rollTiming} from './lab.js'
 import {clamp} from './plan.js?visitor'
 import {marks} from './prefab.js'
-import {updateFan} from './fan.js'
+import {focusHand,updateFan,wheelDelay} from './fan.js'
 import {rotate} from './board.js'
 import {initialShop,scene} from './sequence.js'
 import {audience} from './audience.js'
@@ -44,11 +44,21 @@ let view,clock=0,stamp=0,infoUntil=0,dirty=true
 const s={...initialShop(),kit,compare:'ink',orbit:[0,0,1],fold:0,raised:[],spinAt:-1,hover:null,pressed:null,cursor:0,t:0,play:true,entry:true,spin:0,bump:0}
 let inspectTimer,inspectId,holding=false
 function closeCard(){
- clearTimeout(inspectTimer);inspectId=null;s.inspect=null;dirty=true
+ clearTimeout(inspectTimer);inspectId=null;s.inspect=null;focusHand(s,null);dirty=true
 }
 function prepareCard(id,x,touch){
  if(s.inspect==='sample'&&!touch)return
- if(!touch&&inspectId===id)return
+ if(inspectId===id)return
+ if(id?.startsWith('h')&&!s.fx&&!s.t&&s.chosen<0){
+  const delay=touch?p.pressMs:p.hoverMs
+  clearTimeout(inspectTimer);s.inspect=null;inspectId=id;dirty=true
+  if(!delay)focusHand(s,id)
+  else{
+   focusHand(s,null)
+   inspectTimer=setTimeout(()=>{if(inspectId===id)focusHand(s,id)},delay)
+  }
+  return
+ }
  closeCard()
  if(!/^[hs]\d+$/.test(id)||s.fx||s.t||s.chosen>=0)return
  if(id[0]==='s'&&!s.slots[+id.slice(1)])return
@@ -56,7 +66,7 @@ function prepareCard(id,x,touch){
  inspectTimer=setTimeout(()=>{
   if(inspectId!==id||s.t||s.fx||s.drag||s.watch)return
   s.inspect=id;s.inspectX=x-canvas.getBoundingClientRect().left;holding=touch;dirty=true
- },touch?p.pressMs:p.hoverMs)
+ },touch?wheelDelay.touch:wheelDelay.mouse)
 }
 function clearEffect(){
  if(s.fx?.type==='roll'){
@@ -515,7 +525,7 @@ canvas.onpointerdown=e=>{
  if(pointers.size>1){closeCard();s.target=s.chosen=-1;drag=null;s.drag=s.pressed=null;pinch=gap();return}
  const id=hit(x,y)
  if(e.pointerType!=='mouse')prepareCard(id,x,true)
- drag={x,y,id,orbit:[...s.orbit]};s.pressed=id;dirty=true
+ drag={x,y,id,started:e.timeStamp,orbit:[...s.orbit]};s.pressed=id;dirty=true
 }
 canvas.onpointermove=e=>{
  if(s.watch)return
@@ -524,6 +534,15 @@ canvas.onpointermove=e=>{
  if(pointers.size>=2){zoom(s.orbit[2]*pinch/gap());pinch=gap();return}
  if(drag&&pointers.has(e.pointerId)){
   const dx=x-drag.x,dy=y-drag.y
+  if(!s.drag&&e.pointerType!=='mouse'&&drag.id?.startsWith('h')&&
+   (drag.browsing||Math.abs(dx)>Math.max(6,Math.abs(dy)*1.4))){
+   const next=hit(x,y)
+   if(next?.startsWith('h')||drag.browsing){
+    if(next!==drag.id)drag.browsing=true
+    prepareCard(next?.startsWith('h')?next:null,x,true)
+    return
+   }
+  }
   if(Math.hypot(dx,dy)>6){drag.moved=true;closeCard()}
   if(!drag.moved)return
   if(drag.id?.[0]==='h'){
@@ -544,7 +563,8 @@ function release(e){
  if(holding||e.pointerType!=='mouse')closeCard()
  if(!holding&&drag&&e.type==='pointerup'){
   const pos=pointer(e.clientX,e.clientY)
-  if(!drag.moved)activate(drag.id,pos)
+  const held=e.pointerType!=='mouse'&&drag.id?.startsWith('h')&&e.timeStamp-drag.started>=330
+  if(!drag.moved&&!drag.browsing&&!held)activate(drag.id,pos)
   else if(s.drag)buy(s.chosen,pos,true)
  }
  if(e.type==='pointercancel')s.chosen=-1

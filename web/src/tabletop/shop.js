@@ -7,7 +7,7 @@ import {cardsFor,cardPages,closestOpen,corners,pointer} from './model.js'
 import {camera} from '../../atelier/table/plan.js'
 import {frameSize,boardZ,held,resting} from '../../atelier/table/board.js'
 import {flat} from '../../atelier/table/geometry.js'
-import {updateFan} from '../../atelier/table/fan.js'
+import {focusHand,updateFan,wheelDelay} from '../../atelier/table/fan.js'
 import {REFRESH_COST} from '../data.ts'
 import {formatStat} from '../health.ts'
 import {spinCost,frozenShopSlots} from '../shop/rules.ts'
@@ -89,7 +89,11 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
   live.exits=exits
   for(const [i,slide] of s.slides)if(s.slots[i]?.id!==slide.id)s.slides.delete(i)
   live.revision++
-  faces=all('#shop-hand .hand-card')
+  const nextFaces=all('#shop-hand .hand-card')
+  if(nextFaces.length!==faces.length||nextFaces.some((face,i)=>face!==faces[i])){
+   focusHand(s,null);s.handPulses?.clear();s.raised=[]
+  }
+  faces=nextFaces
   tiles=[]
   for(const el of all('[data-wheel-slot]'))tiles[+el.dataset.wheelSlot]=el
   changed=false
@@ -128,7 +132,7 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
    const id=target[0],i=Number(id.slice(1))
    const area=corners(lens,rect,target)
    if(id[0]==='h'){
-    if(!dragging||s.chosen!==i)position(faces[i],area,s.raised[i]>0?38:8+i)
+    if(!dragging||s.chosen!==i)position(faces[i],area,8+i)
    }else if(id[0]==='s')position(tiles[i],area,3)
    else if(id[0]==='b')for(const el of inputs[i])position(el,area,5)
   }
@@ -144,13 +148,19 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
  }
  let timer,hold,block
  function hide(){
-  clearTimeout(timer);s.inspect=null
+  clearTimeout(timer);s.inspect=null;focusHand(s,null)
  }
  function inspect(node){
   const id=identify(node)
   if(!id||spinning||s.chosen>=0||root.hasAttribute('data-hand-aiming'))return false
-  const card=(id[0]==='s'?s.slots:s.handCards)[+id.slice(1)]
-  if(!card||!node.isConnected)return false
+  if(!node.isConnected)return false
+  if(id[0]==='h'){
+   if(shop.hasAttribute('data-hand-collapsed')||!s.handCards[+id.slice(1)])return false
+   clearTimeout(timer);s.inspect=null
+   focusHand(s,id)
+   return true
+  }
+  if(id[0]!=='s'||!s.slots[+id.slice(1)])return false
   const r=node.getBoundingClientRect()
   s.inspectX=r.left+r.width/2-rect.left
   s.inspect=id
@@ -161,7 +171,7 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
   s.hover=identify(e.target)
   const slot=e.target.closest('[data-wheel-slot]')
   if(slot&&!slot.contains(e.relatedTarget)){
-   hide();timer=setTimeout(()=>inspect(slot),p.hoverMs)
+   hide();timer=setTimeout(()=>inspect(slot),wheelDelay.mouse)
   }
  },{signal})
  root.addEventListener('pointerout',e=>{
@@ -173,7 +183,7 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
   const slot=e.target.closest('[data-wheel-slot]')
   if(!slot||e.pointerType==='mouse'||!e.isPrimary)return
   hold={x:e.clientX,y:e.clientY}
-  timer=setTimeout(()=>{if(hold&&inspect(slot))block=slot},p.pressMs)
+  timer=setTimeout(()=>{if(hold&&inspect(slot))block=slot},wheelDelay.touch)
  },{signal})
  root.addEventListener('click',e=>{
   if(block&&block.contains(e.target)&&e.detail!==0){

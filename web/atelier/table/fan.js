@@ -2,6 +2,22 @@ import {rotate} from './board.js'
 import {add,clamp,ease,mix,rad} from './plan.js'
 import {spin,tilt} from './geometry.js'
 
+// Do not share a tween between cards. Pointer events may cross several
+// exposed strips between frames, particularly on a crowded touch screen.
+export function focusHand(s,id){
+ if(s.handFocus===id)return
+ const prev=s.handFocus
+ s.handFocus=id
+ if(!id||s.live?.reduced)return
+ const to=Number(id.slice(1)),from=prev?Number(prev.slice(1)):to
+ const pulses=s.handPulses??=new Set()
+ for(let i=Math.min(from,to)+1;i<Math.max(from,to);i++)pulses.add(i)
+ pulses.add(to)
+}
+
+// Wheel details still use a separate print and must not intercept a quick tap.
+export const wheelDelay={mouse:230,touch:330}
+
 // Shop and hand share a lens. Only the cards move as the player aims or spins.
 export function updateFan(s,p,step){
  const down=s.collapsed||s.chosen>=0||s.spinAt>=0||s.slides.size>0
@@ -9,12 +25,17 @@ export function updateFan(s,p,step){
  let changed=next!==s.fold
  s.fold=next
  s.raised.length=s.handCards.length
+ if(s.collapsed||s.chosen>=0||s.spinAt>=0||s.t){s.handPulses?.clear();s.handFocus=null}
  for(let i=0;i<s.handCards.length;i++){
-  const hovered=!down&&!s.t&&(s.pressed==='h'+i||s.hover==='h'+i)
-  const old=s.raised[i]||0
-  s.raised[i]=clamp(old+(hovered?1:-1)*step/.12)
-  if(s.raised[i]!==old)changed=true
+  const active=s.handFocus==='h'+i,old=s.raised[i]||0
+  const up=active||s.handPulses?.has(i)
+  const value=clamp(old+step*(up?1/.09:-1/.13))
+  // Even visits shorter than one frame get a visible crest, then recede.
+  if(value>=.72)s.handPulses?.delete(i)
+  s.raised[i]=value
+  if(value!==old)changed=true
  }
+ s.fanMoving=changed
  return changed
 }
 

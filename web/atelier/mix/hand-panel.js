@@ -5,7 +5,7 @@ import {engraving,random} from '../table/surfaces.js'
 
 const $=id=>document.getElementById(id)
 const active=(el,on)=>el.setAttribute('aria-pressed',String(on))
-const tableKeys=['handY','tilt','front','lift','enlarge','foldMs','edge','hoverMs','pressMs','magnify']
+const tableKeys=['handY','tilt','front','lift','enlarge','foldMs','edge','hoverMs','pressMs']
 const legacyKeys=['spread','fan']
 const choices=fields.fan.find(row=>row[0]==='mark')[2]
 // Crop the actual print, using the same paper, ink and glyphs as the 3D hand.
@@ -132,13 +132,14 @@ export function handPanel({scheme,group,controls,tableFields,desk,save,change,zo
     basic('冻结表现','ice frozen')
    }
   }else{
+   note('手牌在原位放大。两项延迟设为 0 时，鼠标扫过或手指横滑就能逐张查看。')
    controls(group(host,'立体手牌与查看'),tableKeys.map(k=>tableFields[k]),scheme.desk.table,refresh)
   }
  }
  return {build,reset,unfold,get folded(){return folded}}
 }
 
-export function handInteraction(el,model,enabled,base){
+export function handInteraction(el,model,enabled){
  let target,timer,pointer
  function clear(){
   clearTimeout(timer);target=null;pointer=null;model()?.inspect()
@@ -149,11 +150,13 @@ export function handInteraction(el,model,enabled,base){
   if(touch&&pointer!==e.pointerId)return
   const id=model().pick(e.clientX,e.clientY)
   if(id===target)return
-  clearTimeout(timer);target=id;model().inspect()
-  const x=e.clientX-el.getBoundingClientRect().left
-  if(id)timer=setTimeout(()=>{
-   if(enabled()&&id===target)model().inspect(id,x)
-  },touch?base().pressMs:base().hoverMs)
+  clearTimeout(timer);target=id
+  const plan=model().handPlan,delay=touch?plan.pressMs:plan.hoverMs
+  if(!id||!delay){model().inspect(id);return}
+  model().inspect()
+  timer=setTimeout(()=>{
+   if(enabled()&&id===target)model().inspect(id)
+  },delay)
  }
  el.addEventListener('pointerdown',e=>{
   if(!enabled()||!e.isPrimary)return

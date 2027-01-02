@@ -204,18 +204,32 @@ export function stage(atlas,art,heroes,price,viewport){
   }
   poses.length=0
   if(!s.watch&&!s.closeUp&&t<p.burnTime)s.handCards.forEach((k,i)=>{
-   const id='h'+i,pose=s.drag&&s.chosen===i?held(p,cam,s.drag):
-    (p.handStudy?.pose??fanPose)(p,cam,aspect,s.handCards.length,i,s.fold,s.raised[i]||0,0,s.chosen===i)
+   const id='h'+i,active=s.handFocus===id,raised=s.raised[i]||0
+   const layout=p.handStudy?.pose??fanPose
+   const at=level=>layout(p,cam,aspect,s.handCards.length,i,s.fold,level,0,s.chosen===i)
+   const pose=s.drag&&s.chosen===i?held(p,cam,s.drag):at(raised)
+   // Move the current face in front of neighbours still returning to rest.
+   // Scaling around the eye keeps its projected size and location unchanged.
+   if(active&&raised){
+    const depth=.94-s.handCards.length*.008
+    pose.center=lerp(cam.eye,pose.center,depth)
+    pose.size*=depth
+   }
    poses[i]=pose
    const fade=s.live?.handFX?.(ctx,pose,i)??s.studio?.hand(ctx,p,s,pose,i)??(fx?.type==='refresh'?ease(u/p.burnTime):ease(t/p.burnTime))
    const entry=images.get(id)
    const incoming=k.tagId&&k.count&&!t&&s.chosen!==i&&s.live?.gifts?.filter(g=>g.tag===k.tagId)
    const highlight=s.live?.reduced&&incoming?.some(g=>shopTime>=g.start&&shopTime-g.start<p.giftHold)
-   if(!incoming?.length||k.count>incoming.length||s.live?.reduced)card(m,p,entry,pose,t||fx?null:id,fade,highlight||s.hover===id||i===s.chosen)
+   // Keep hit areas on the resting fan. A growing face must never steal
+   // pointer hits from either neighbour or move away from a stationary finger.
+   if(!t&&!fx&&fade<1){
+    const hit=raised&&!s.drag?at(0):pose
+    const front=add(hit.center,hit.axis[2],p.thick*hit.size/2+.003)
+    m.targets.push([id,front,p.width*hit.size,p.length*hit.size,hit.axis])
+   }
+   if(!incoming?.length||k.count>incoming.length||s.live?.reduced)card(m,p,entry,pose,null,fade,highlight||active||i===s.chosen)
    if(s.live?.reduced)return
    if(incoming?.length){
-    // Leave the underlying hand target available immediately.
-    if(k.count<=incoming.length)m.targets.push([id,pose.center,p.width*pose.size,p.length*pose.size,pose.axis])
     for(const g of incoming){
      const age=shopTime-g.start
      if(age<0||age>=giftDuration(p))continue
