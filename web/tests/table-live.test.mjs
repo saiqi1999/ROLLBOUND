@@ -28,7 +28,7 @@ test('live table uses the complete approved workshop preset',()=>{
  assert.equal(Object.keys(p).length,Object.values(groups).flat().length)
  assert.deepEqual([p.foldMs,p.edge,p.slide,p.center,p.fire,p.key,p.stain,p.paper],[155,5,190,.5,.9,'#dba670','#c39169','#eeb670'])
  assert.deepEqual([p.purseStyle,p.purseX,p.purseZ,p.purseScale,p.purseTurn],[1,4.16,-.03,.91,1])
- assert.deepEqual([p.giftHold,p.giftFlight,p.giftSize,p.giftBeat],[.2,.18,.46,.35])
+ assert.deepEqual([p.giftHold,p.giftFlight,p.giftSize,p.giftBeat],[.2,.18,.31,.32])
  assert.deepEqual([p.purseStacks,p.purseLight,p.growth,p.rim],[1.4,1.61,1.14,.04])
  const {kit}=JSON.parse(source)
  assert.deepEqual([kit.pet,kit.rival,kit.roll,kit.fight,kit.deck,kit.ice],[1,0,2,2,1,1])

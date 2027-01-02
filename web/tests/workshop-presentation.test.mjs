@@ -244,10 +244,10 @@ test('published presentation keeps native UI and the selected card, draw and lan
  assert.deepEqual([sample.stack,sample.attackSize,sample.attackX,sample.healthSize,sample.band],[1,59,-2,58,46])
  assert.equal(statStudy(sample,.1).stacked({price:1}),false)
  close(statScale(sample,.18),1.99)
- assert.deepEqual([draw.exit,draw.battle,draw.x,draw.y],[0,1,92,96])
- close(duration('draw',p,{draw},4),.522)
- assert.equal(deploy.mode,2)
- close(duration('deploy',p,{deploy}),.75)
+ assert.deepEqual([draw.exit,draw.battle,draw.x,draw.y,draw.turn,draw.beat],[0,1,55,68,-3,.072])
+ close(duration('draw',p,{draw},4),.456)
+ assert.deepEqual([deploy.mode,deploy.hold,deploy.power,deploy.flight,deploy.shock,deploy.settle],[1,0,.6,.32,.55,.64])
+ close(duration('deploy',p,{deploy}),1)
 })
 
 test('activation values follow unit identity before a disappearing piece leaves the wheel',()=>{
