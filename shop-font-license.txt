@@ -1,4 +1,4 @@
-Rollbound UI Pixel
+Rollbound UI Pixel and Rollbound Report Pixel
 Bitmap outline adaptation of Noto Sans CJK SC Regular.
 https://github.com/notofonts/noto-cjk
 © 2014-2021 Adobe (http://www.adobe.com/).
