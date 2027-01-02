@@ -1,5 +1,5 @@
 import published from '../../src/tabletop/mix.json' with {type:'json'}
-import {presentation,fields,styles,duration} from './presentation.js'
+import {presentation,fields,styles,duration,giltFields,giltSettings} from './presentation.js'
 import {nearest} from '../table/board.js'
 import {WHEEL_SIZE} from '../../src/shop/wheel.ts'
 
@@ -13,7 +13,7 @@ const isShop=id=>id==='search'||id==='tags'
 export const startsInSearch=isShop(initialScreen)
 export function actionPanel({scheme,controls,group,getView,seek,pause,change,save,backdrop,redrawHud}){
  let demo,slot=6,source=-1,last='draw',pane,hud=false
- const preview={screen:initialScreen,result:'win',page:0,metric:1,choice:-1,act}
+ const preview={screen:initialScreen,result:'win',page:0,metric:0,choice:-1,act}
  function open(screen){
   // Keep the current camera and lighting still while reading the ledger.
   // Pausing also stops looping card effects without discarding the cursor.
@@ -46,6 +46,36 @@ export function actionPanel({scheme,controls,group,getView,seek,pause,change,sav
   $('windowScreens').append(b)
  }
  const settings=()=>scheme.mix.presentation
+ const giltGroups=new Map()
+ function buildGilt(){
+  giltGroups.clear()
+  const host=$('giltFields'),cfg=settings().hud.gilt
+  host.replaceChildren()
+  if(!cfg)return
+  for(const [title,rows] of Object.entries(giltFields)){
+   const section=group(host,title)
+   giltGroups.set(title,section)
+   controls(section,rows,cfg,()=>{
+    hud=true
+    if($('compare').getAttribute('aria-pressed')==='true')change(true)
+    else redrawHud()
+    highlight()
+   })
+  }
+ }
+ $('giltReset').onclick=()=>{
+  settings().hud.gilt=giltSettings()
+  hud=true;buildGilt();highlight();change(true);save()
+ }
+ // Direct links open the requested look in memory. The existing local
+ // draft stays untouched until the user actually edits the workshop.
+ if(location.hash==='#hud'&&new URLSearchParams(location.search).get('look')==='gilt'){
+  const url=new URL(location.href)
+  url.searchParams.delete('look')
+  history.replaceState(history.state,'',url)
+  settings().hud.source='gilt'
+  settings().hud.gilt??=giltSettings()
+ }
  function sampleButtons(){
   const roll=demo?.kind==='roll'
   pressed($('demoStill'),!roll)
@@ -56,15 +86,29 @@ export function actionPanel({scheme,controls,group,getView,seek,pause,change,sav
  for(const button of $('hudSource').children){
   button.onclick=()=>{
    settings().hud.source=button.value
+   if(button.value==='gilt'&&!settings().hud.gilt){
+    settings().hud.gilt=giltSettings();buildGilt()
+   }
    hud=true
    highlight();change(true);save()
   }
  }
  function highlight(){
-  const source=settings().hud.source,live=source==='live'
+  const source=settings().hud.source
   for(const b of $('hudSource').children)pressed(b,b.value===source)
-  $('hudLooks').hidden=$('hudFields').hidden=live
-  $('hudNote').textContent=live?'复制或导出方案会沿用线上界面，其他章节保留当前设置。切回卷轴可继续调参。':'复制或导出方案会使用当前卷轴。切换版本会保留卷轴参数。「对比线上」只临时预览。'
+  $('hudLooks').hidden=$('hudFields').hidden=source!=='parchment'
+  $('giltPanel').hidden=source!=='gilt'
+  if(source==='gilt'){
+   const screen=preview.screen,stage=['win','loss','draw'].includes(screen)
+   const visible={'场景与烛光':true,'阶段胜负':stage,'底板与描金':!stage,
+    '战斗统计':screen==='stats','整局结算':screen==='final'||screen==='defeat'}
+   for(const [name,section] of giltGroups)section.hidden=!visible[name]
+  }
+  $('hudNote').textContent={
+   live:'复制或导出方案会沿用线上界面。切换版本会保留之前调好的参数。',
+   parchment:'复制或导出方案会使用当前卷轴。「对比线上」只临时预览。',
+   gilt:'复制或导出方案会使用暗金战报。点标题下的「战斗统计」展开四页明细。「对比线上」只临时预览。'
+  }[source]
   sampleButtons()
   for(const id of Object.keys(styles)){
    const values=settings()[id]
@@ -131,6 +175,7 @@ export function actionPanel({scheme,controls,group,getView,seek,pause,change,sav
   change(true)
  }
  function build(){
+  buildGilt()
   for(const [id,groups] of Object.entries(fields)){
    const cfg=settings()[id],host=$(id+'Fields')
    host.replaceChildren()

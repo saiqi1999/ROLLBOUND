@@ -1,8 +1,10 @@
 // The existing flat preview frame isolates game CSS without starting a game,
 // creating another WebGL context or reading any playtest state.
 import '../src/tabletop/table.css'
+import './gilt.css'
 import {newRun} from '../src/engine.ts'
 import {paintBattleSettlement} from '../src/view/battle-settlement.ts'
+import {renderExpeditionProgress} from '../src/view/expedition-progress.ts'
 import {renderFinale} from '../src/view/finale.ts'
 import {searchPicker} from '../src/view/shop.ts'
 
@@ -52,12 +54,14 @@ function settlement(root,run,teams,state){
 }
 
 export function liveWindows(root){
- document.body.dataset.game=''
  let lastClip,key,sync
- return (state,clip,choices)=>{
+ return (state,clip,choices,gilt=false)=>{
   const {screen}=state
   const view=screen==='stats'?state.result:screen
-  if(lastClip!==clip||view!==key){
+  if(lastClip!==clip||view!==key||gilt!==root.hasAttribute('data-gilt')){
+   document.body.toggleAttribute('data-game',!gilt)
+   root.toggleAttribute('data-gilt',gilt)
+   root.dataset.outcome=state.result
    root.replaceChildren()
    const run=example(clip,state)
    const end=view==='final'||view==='defeat'
@@ -68,6 +72,10 @@ export function liveWindows(root){
     run.stage=8
     run.results=['胜利','落败','胜利','胜利','落败','胜利','胜利','胜利',view==='final'?'胜利':'落败']
     renderFinale(root,run)
+    if(gilt){
+     root.dataset.outcome=view==='final'?'win':'loss'
+     root.querySelector('.finale header').insertAdjacentHTML('beforeend',renderExpeditionProgress(run.results))
+    }
     root.querySelector('[data-act="reset"]').onclick=()=>state.act('shop')
    }else if(choices){
     const dialog=searchPicker(run,{race:view==='tags'?'tag':'human',choices})
@@ -77,8 +85,32 @@ export function liveWindows(root){
     dialog.showModal()
     sync=()=>cards.forEach((b,i)=>b.setAttribute('aria-pressed',String(state.choice===i)))
    }else sync=settlement(root,run,clip.teams,state)
+   if(gilt)decorate(root)
    lastClip=clip;key=view
   }
   sync?.()
  }
+}
+
+// Original engraved rules. The title stays selectable, with the game's
+// semantic heading and accessible names preserved in every language.
+function decorate(root){
+ const title=root.querySelector('.battle-settlement-title,.finale h1,.search-picker h2')
+ if(!title)return
+ const rule=`<svg aria-hidden="true" viewBox="0 0 164 36" fill="currentColor">
+  <path d="M0 18 101 16 120 18 101 20Z M38 13 90 11 113 14 89 13Z M45 23 95 22 77 25Z"/>
+  <path fill="none" stroke="currentColor" d="M99 18 130 8 143 18 130 28Z M120 18 130 12 139 18 130 24Z"/>
+  <path d="m130 3 2 12 9 3-9 3-2 12-2-12-9-3 9-3Z m21 11 8 4-8 4-6-4Z M88 5l4 2-4 2-5-2Z"/>
+ </svg>`
+ const text=document.createElement('span')
+ text.textContent=title.textContent
+ title.replaceChildren(text)
+ title.classList.add('gilt-title')
+ title.insertAdjacentHTML('afterbegin',rule)
+ title.insertAdjacentHTML('beforeend',rule)
+ const report=root.querySelector('.battle-result-card')
+ if(!report)return
+ report.insertAdjacentHTML('afterbegin','<div class="gilt-round">第 四 战</div>')
+ const stats=root.querySelector('.battle-statistics')
+ stats.insertAdjacentHTML('afterbegin','<div class="gilt-heading">战斗统计</div>')
 }

@@ -484,7 +484,7 @@ function showConfig(){
 }
 $('file').onclick=showConfig
 $('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText(JSON.stringify(scheme));message(cfg.presentation.hud.source==='live'?'已复制完整方案 · 界面沿用线上版':'已复制完整方案 · 界面使用羊皮纸卷轴')}catch{showConfig()}
+ try{await navigator.clipboard.writeText(JSON.stringify(scheme));message('已复制完整方案 · '+{live:'界面沿用线上版',parchment:'界面使用羊皮纸卷轴',gilt:'界面使用暗金战报'}[cfg.presentation.hud.source])}catch{showConfig()}
 }
 $('download').onclick=()=>{
  const link=document.createElement('a')

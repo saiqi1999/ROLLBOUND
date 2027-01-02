@@ -49,6 +49,29 @@ export const fields={
    ['candle','烛火反射',1.25,0,3,.05],['shadow','卷轴投影',.84,0,1,.01],
    ['dim','背景压暗',.56,0,.95,.01]]}
 }
+// A separate optional block keeps existing live and parchment exports intact.
+export const giltFields={
+ '场景与烛光':[
+  ['blur','背景虚化',3,0,12,.25,' px'],['dim','场景压暗',.24,0,.9,.01],
+  ['shade','边缘暗角',.54,0,1,.01],['light','金边受光',.8,0,1,.01],
+  ['gold','金属原色','#e7b667'],['text','正文颜色','#f6e6c9'],['accent','主按钮底色','#782a22']],
+ '阶段胜负':[
+  ['title','标题大小',1,.65,1.35,.01,'×'],['spacing','标题字距',.18,0,.6,.01,' em'],
+  ['offset','整体上下',0,-8,8,1,'%'],['halo','标题辉光',.56,0,1,.01],
+  ['rule','两侧纹饰',.9,0,1,.01],['win','胜利字色','#ffcf73'],['loss','落败字色','#e96b50'],
+  ['draw','平局字色','#b9cbd6'],['progress','进度大小',1,.7,1.25,.01,'×'],
+  ['reward','奖励文字',1,.8,1.3,.01,'×'],['button','继续大小',1,.8,1.2,.01,'×']],
+ '底板与描金':[
+  ['panel','面板底色','#191617'],['frame','描金强度',.8,0,1,.01]],
+ '战斗统计':[
+  ['width','统计宽度',78,58,98,1,'%'],['height','统计高度',84,58,96,1,'%'],
+  ['font','统计字号',1,.85,1.35,.01,'×'],['row','条目间距',1,.8,1.35,.01,'×'],
+  ['ally','我方色','#74c6be'],['enemy','敌方色','#e18c68'],['track','数值条高度',5,2,10,1,' px']],
+ '整局结算':[
+  ['finalWidth','结算宽度',72,55,96,1,'%'],['photo','合影占高',.4,.22,.56,.01],
+  ['columns','阵容列数',4,2,6,1,' 列']]
+}
+export const giltSettings=data=>readSection(Object.values(giltFields).flat(),data)
 export const styles={
  sample:{'原位缩放':{mode:0},'墨印炸开':{mode:1},'直接换字':{mode:2}},
  deploy:{
@@ -105,8 +128,9 @@ export function presentation(raw){
   // The persisted source is independent of the paper preset and temporary comparison.
   if(key==='hud'){
    const source=raw?.hud?.source
-   if(source!==undefined&&source!=='live'&&source!=='parchment')throw Error('请检查界面受光版本')
+   if(source!==undefined&&source!=='live'&&source!=='parchment'&&source!=='gilt')throw Error('请检查界面受光版本')
    result.hud.source=source??'parchment'
+   if(source==='gilt'||raw?.hud?.gilt!==undefined)result.hud.gilt=giltSettings(raw.hud.gilt)
   }
  }
  return result

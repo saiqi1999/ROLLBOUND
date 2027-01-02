@@ -3,7 +3,7 @@ import {magicTags} from '../../src/magic-tags.ts'
 import {formatStat,scaledHealth} from '../../src/health.ts'
 import {currentAttack,maxHealth} from '../../src/battle/unit-state.ts'
 import {expeditionProgress} from '../../src/expedition.ts'
-import {height,parchment,line,polygon,ellipse,illuminate} from './parchment.js'
+import {height,parchment,line,polygon,ellipse,illuminate,paperLight} from './parchment.js'
 import {star,mark,crest,margins,wilderness} from './engraving.js'
 
 const outcomes={win:'胜利',loss:'失败',draw:'平局'}
@@ -211,13 +211,24 @@ export function paperActions(){
 // handles all eight screens, including later comparisons and resizes.
 function publishedPreview(layer){
  const frame=document.getElementById('liveWindows'),status=document.getElementById('liveStatus')
- let current,paint,previous
+ let current,paint,previous,applied={}
+ // Changing the finish never remounts the tabs, clears a scroll position
+ // or advances the underlying battle. Only the frame's CSS variables change.
+ function finish(gilt){
+  const style=frame.contentDocument.documentElement.style
+  for(const [key,value] of Object.entries(gilt)){
+   if(applied[key]===value)continue
+   style.setProperty('--g-'+key,value)
+   applied[key]=value
+  }
+ }
  const draw=()=>{
   if(!paint||!current)return
-  const {state,clip}=current
-  const key=[state.screen,state.result,state.metric,state.choice].join('/')
+  const {state,clip,gilt}=current
+  if(gilt)finish(gilt)
+  const key=[state.screen,state.result,state.metric,state.choice,!!gilt].join('/')
   if(previous?.clip===clip&&previous.key===key)return
-  paint(state,clip,searchChoices[state.screen])
+  paint(state,clip,searchChoices[state.screen],!!gilt)
   previous={key,clip}
  }
  frame.onload=()=>{
@@ -225,26 +236,26 @@ function publishedPreview(layer){
   paint=frame.contentWindow.preview?.windows
   status.hidden=!current||!!paint
   if(!paint)status.textContent='线上界面未载入，请刷新重试。已选版本仍可复制。'
-  previous=null
+  previous=null;applied={}
   draw()
   frame.style.visibility=paint?'visible':'hidden'
  }
- return (state,clip)=>{
+ return (state,clip,gilt)=>{
   if(!state&&!current)return
   frame.hidden=!state
   status.hidden=!state||!!paint
   if(!state){current=null;return}
   const w=layer.clientWidth,h=layer.clientHeight
   if(!w||!h)return
-  const scale=Math.min(1,w/620,h/350)
+  const scale=gilt?Math.min(1,w/430,h/282):Math.min(1,w/620,h/350)
   frame.style.width=Math.round(w/scale)+'px'
   frame.style.height=Math.round(h/scale)+'px'
   frame.style.transform='scale('+scale+')'
-  current={state,clip}
+  current={state,clip,gilt}
   if(!frame.hasAttribute('src')){
    status.textContent='正在载入线上界面…'
    frame.style.visibility='hidden'
-   frame.src='./sample.html?hud=1'
+   frame.src='./sample.html?hud=1&theme=gilt1'
   }
   draw()
  }
@@ -255,7 +266,7 @@ export function interfaceStudy(art){
  const canvas=paper.querySelector('canvas'),buttons=document.getElementById('windowActions')
  // Keep the print buffer CPU-backed. Rendering a tiny portrait should not
  // upload another copy of the entire 2960 × 2880 combat sheet to the GPU.
- const dispatch=paperActions(),published=publishedPreview(layer)
+ const dispatch=paperActions(),published=publishedPreview(layer),optics=document.getElementById('optics')
  const page=document.createElement('canvas'),ctx=canvas.getContext('2d')
  const c=page.getContext('2d',{willReadFrequently:true})
  let material,previousPrint,previousClip,previousLight,sheet
@@ -274,11 +285,20 @@ export function interfaceStudy(art){
  }
  return (state,q,clip,colors,compare=false)=>{
   layer.hidden=!state
-  const live=compare||q.source==='live'
-  paper.hidden=live
-  published(live&&state,clip)
-  if(!state)return
-  if(live){layer.style.background='transparent';return}
+  const native=compare||q.source!=='parchment'
+  const gilt=state&&!compare&&q.source==='gilt'?q.gilt:null
+  paper.hidden=native
+  layer.toggleAttribute('data-gilt',!!gilt)
+  optics.style.filter=gilt?.blur?'blur('+gilt.blur+'px)':''
+  let finish
+  if(gilt){
+   layer.style.setProperty('--dim-bg',gilt.dim)
+   layer.style.setProperty('--shade',gilt.shade)
+   const edge=x=>'rgb('+paperLight({light:gilt.light,candle:1.2,fill:.34},colors,x,0).join(' ')+')'
+   finish={...gilt,left:edge(-1),right:edge(1)}
+  }
+  published(native&&state,clip,finish)
+  if(!state||native){layer.style.background='';return}
   const width=outcomes[state.screen]?1140:1240
   const scale=Math.min(layer.clientWidth/width,layer.clientHeight/height)*q.size/1.08
   const [x,y,z]=colors.source,d=Math.hypot(x,y,z)||1

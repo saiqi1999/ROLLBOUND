@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {initial,decode} from '../atelier/mix/settings.js'
-import {presentation,duration,styles} from '../atelier/mix/presentation.js'
+import {presentation,duration,styles,giltSettings} from '../atelier/mix/presentation.js'
 import {drawn,journey,flightFX} from '../atelier/mix/flight.js'
 import {resting} from '../atelier/table/board.js'
 import {fanPose} from '../atelier/table/fan.js'
@@ -260,4 +260,26 @@ test('activation values follow unit identity before a disappearing piece leaves 
   {i:0,attack:1,health:0,oldAttack:'3',oldHealth:'15'},
   {i:3,attack:0,health:12,oldAttack:'2',oldHealth:'3'}])
  assert.deepEqual(statChanges(previous,after).map(e=>e.i),[1,2])
+})
+
+test('gilt controls round-trip even while the chosen window style is live or parchment',()=>{
+ const draft=initial(),hud=draft.presentation.hud
+ assert.equal(hud.gilt,undefined)
+ hud.source='gilt'
+ const read=()=>decode(JSON.stringify(draft))
+ assert.deepEqual(read().presentation.hud.gilt,giltSettings())
+ hud.gilt={...giltSettings(),blur:6.25,offset:-5,win:'#abcdef',row:1.2,columns:3}
+ for(const source of ['live','parchment','gilt']){
+  hud.source=source
+  assert.deepEqual(read(),draft)
+ }
+})
+test('malformed gilt settings are rejected even for a hidden draft',()=>{
+ const draft=initial()
+ draft.presentation.hud.source='live'
+ for(const bad of [null,{}, {...giltSettings(),blur:13},{...giltSettings(),panel:'transparent'},
+                    {...giltSettings(),height:-1},{...giltSettings(),columns:3.5}]){
+  draft.presentation.hud.gilt=bad
+  assert.throws(()=>decode(JSON.stringify(draft)),/请检查/)
+ }
 })

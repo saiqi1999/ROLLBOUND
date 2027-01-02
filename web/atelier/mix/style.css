@@ -263,3 +263,7 @@ body:has(#tab-hand[aria-selected=true]) #optics{touch-action:none;-webkit-touch-
 #pane-sample .control:has(select){grid-template-columns:94px minmax(0,1fr)}
 #pane-sample .control:has([type=color]){grid-template-columns:80px 1fr 67px}
 @media(min-width:1100px){.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#scene:has(#windowLayer[data-gilt]){overflow:hidden}
+#windowLayer[data-gilt]{background:radial-gradient(ellipse at center,transparent 28%,rgb(9 4 6 / var(--shade)) 89%),rgb(10 5 6 / var(--dim-bg))}
+#giltPanel .control{grid-template-columns:82px 1fr 69px}
+#giltReset{width:100%;margin-top:8px}
