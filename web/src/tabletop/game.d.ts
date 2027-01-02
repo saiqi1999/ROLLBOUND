@@ -8,7 +8,7 @@ export type TableHand={
   fold():Promise<void>
   play(result:ShopSpinResult,stop:AbortSignal,onEvent:(event:ShopEvent)=>void):Promise<void>
   refresh():void
-  inspect(node:HTMLElement):boolean
+  inspect(node:HTMLElement,finger?:[number,number]):boolean
   hide():void
   readonly hoverMs:number
   readonly pressMs:number

@@ -1,8 +1,8 @@
 import {giftDuration,giftPose} from './rewards.js'
 import {add,mul,axes,rad,mix,ease,clamp} from './plan.js?visitor'
 import {rgb} from './light.js?visitor'
-import {slidePose,resting,held} from './board.js?visitor'
-import {fanPose} from './fan.js?visitor'
+import {slidePose,resting} from './board.js?visitor'
+import {fanPose,readingPose} from './fan.js?visitor'
 import {prefab,rect,stamp} from './prefab.js'
 import {links,orbit,rollTiming,rotateIndex} from './lab.js'
 const flat=axes(0,90),up=[0,1,0],white=[1,1,1]
@@ -207,10 +207,12 @@ export function stage(atlas,art,heroes,price,viewport){
    const id='h'+i,active=s.handFocus===id,raised=s.raised[i]||0
    const layout=p.handStudy?.pose??fanPose
    const at=level=>layout(p,cam,aspect,s.handCards.length,i,s.fold,level,0,s.chosen===i)
-   const pose=s.drag&&s.chosen===i?held(p,cam,s.drag):at(raised)
+   const drag=s.chosen===i&&s.drag
+   const reading=s.readings?.[i]
+   const pose=readingPose(p,cam,aspect,at(raised),reading,drag,s.dragTouch)
    // Move the current face in front of neighbours still returning to rest.
    // Scaling around the eye keeps its projected size and location unchanged.
-   if(active&&raised){
+   if((active&&raised)||drag){
     const depth=.94-s.handCards.length*.008
     pose.center=lerp(cam.eye,pose.center,depth)
     pose.size*=depth
@@ -223,7 +225,7 @@ export function stage(atlas,art,heroes,price,viewport){
    // Keep hit areas on the resting fan. A growing face must never steal
    // pointer hits from either neighbour or move away from a stationary finger.
    if(!t&&!fx&&fade<1){
-    const hit=raised&&!s.drag?at(0):pose
+    const hit=raised||reading?.level||drag?at(0):pose
     const front=add(hit.center,hit.axis[2],p.thick*hit.size/2+.003)
     m.targets.push([id,front,p.width*hit.size,p.length*hit.size,hit.axis])
    }

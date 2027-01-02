@@ -55,7 +55,7 @@ body:not([data-game]) .hand-card[data-composition] .hand-name small {display:inl
 #shop-hand .hand-card[data-composition="2"] .hand-portrait {grid-row:2}
 #shop-hand .hand-card[data-composition="2"] .hand-heading {grid-row:1}
 #shop-hand .hand-card[data-composition="2"] .hand-name {padding-inline:16cqw 3cqw;font-size:clamp(9px,7.5cqw,15px)}
-.card-motif,.hand-ghost .card-scene {display:none}
+.card-motif {display:none}
 #shop-hand:is([data-overlap=half],[data-overlap=dense]) .hand-card[data-composition="1"]:not(:hover,:focus-within,:last-child,.lifted) .hand-name {
   text-align:left;padding-left:5cqw;
 }

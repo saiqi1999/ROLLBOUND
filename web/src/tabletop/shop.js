@@ -5,7 +5,7 @@ import published from './mix.json' with {type:'json'}
 import {tagIds} from '../magic-tags.ts'
 import {cardsFor,cardPages,closestOpen,corners,pointer} from './model.js'
 import {camera} from '../../atelier/table/plan.js'
-import {frameSize,boardZ,held,resting} from '../../atelier/table/board.js'
+import {frameSize,boardZ,resting} from '../../atelier/table/board.js'
 import {flat} from '../../atelier/table/geometry.js'
 import {focusHand,updateFan,wheelDelay} from '../../atelier/table/fan.js'
 import {REFRESH_COST} from '../data.ts'
@@ -91,7 +91,7 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
   live.revision++
   const nextFaces=all('#shop-hand .hand-card')
   if(nextFaces.length!==faces.length||nextFaces.some((face,i)=>face!==faces[i])){
-   focusHand(s,null);s.handPulses?.clear();s.raised=[]
+   focusHand(s,null);s.handPulses?.clear();s.raised=[];s.readings=[]
   }
   faces=nextFaces
   tiles=[]
@@ -150,14 +150,14 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
  function hide(){
   clearTimeout(timer);s.inspect=null;focusHand(s,null)
  }
- function inspect(node){
+ function inspect(node,finger){
   const id=identify(node)
   if(!id||spinning||s.chosen>=0||root.hasAttribute('data-hand-aiming'))return false
   if(!node.isConnected)return false
   if(id[0]==='h'){
    if(shop.hasAttribute('data-hand-collapsed')||!s.handCards[+id.slice(1)])return false
    clearTimeout(timer);s.inspect=null
-   focusHand(s,id)
+   focusHand(s,id,finger&&rect?pointer(rect,...finger):undefined)
    return true
   }
   if(id[0]!=='s'||!s.slots[+id.slice(1)])return false
@@ -197,7 +197,9 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
   hold=null
  },{signal})
  document.addEventListener('pointermove',e=>{
+  if(!e.isPrimary)return
   point=[e.clientX,e.clientY]
+  s.dragTouch=e.pointerType!=='mouse'
   if(hold&&Math.hypot(hold.x-e.clientX,hold.y-e.clientY)>8){hide();hold=null}
  },{signal})
  function leave(card,pose){
@@ -262,7 +264,8 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
    if(!rect)return
    const target=tag?undefined:closestOpen(p,cam,rect,run,x,y)
    const index=faces.findIndex(el=>el.querySelector('[aria-pressed="true"]'))
-   const pose=root.classList.contains('hand-dragging')?held(p,cam,pointer(rect,x,y)):view.handPose(index)
+   // Fly from the visible card. Only the destination follows the raw pointer.
+   const pose=view.handPose(index)
    const existing=new Set(run.shop.board.map(slot=>slot?.id))
    return {slot:target>=0?target:undefined,play(){
     drawStart=undefined
@@ -270,7 +273,7 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
      const used=s.handCards[index]
      // A copied tag can be consumed and regained in the same operation.
      if(used?.count&&stock[used.tagId])stock[used.tagId]--
-     leave(s.handCards[index],held(p,cam,pointer(rect,x,y)))
+     leave(s.handCards[index],pose)
      s.slots.forEach((k,i)=>{
       const next=run.shop.board[i]
       if(k?.id&&(next?.id!==k.id||next?.kind!==k.kind))leave(k,resting(p,i))

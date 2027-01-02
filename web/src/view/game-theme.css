@@ -1,5 +1,5 @@
 /* Only loaded by the game. Leave the wheel and its animation nodes alone. */
-body[data-game] :is(#app,#detail,.hand-ghost) :not(.shop,.shop-floor,#wheel-panel,#wheel-panel *,#arena,#arena *):not(:where(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale) *)) {
+body[data-game] :is(#app,#detail) :not(.shop,.shop-floor,#wheel-panel,#wheel-panel *,#arena,#arena *):not(:where(#app[data-gilt] :is(.battle-result-card,.battle-statistics,.finale) *)) {
   font-family:"Rollbound UI Pixel","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
   font-weight:800;
   letter-spacing:0;
@@ -26,7 +26,6 @@ body[data-game] #shop-hand .hand-effect-text strong {color:#000;font-weight:900}
   background:#271c25;color:#ffdf80;padding:1px 4px;border-radius:3px;font-size:12px;
 }
 .hand-card .card-ice {left:auto;right:7%;top:37%;font-size:16cqw;color:#bcfaff;background:#154268}
-.hand-ghost :is(.card-grade,.card-ice){display:none}
 body[data-game] .hand-card[data-frozen]::before {filter:none}
 body[data-game] .hand-card[data-frozen]::after {
   content:'';pointer-events:none;position:absolute;inset:0;clip-path:var(--hand-outline);

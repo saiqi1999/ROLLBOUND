@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {handFrame,handMotion} from '../src/tabletop/hand-frame.ts'
 import {defaults,parse} from '../atelier/options.js'
 import {samples} from '../atelier/mix/fan.js'
 import {fanLayout,tableHand} from '../src/tabletop/hand.js'
 import {handPrint} from '../atelier/mix/hand-print.js'
 import {imprint} from '../atelier/mix/marks.js'
 import {parse as readTable} from '../atelier/table/arrival.js'
-import {fanPose,focusHand,updateFan,wheelDelay} from '../atelier/table/fan.js'
+import {fanPose,focusHand,readingPose,updateFan,wheelDelay} from '../atelier/table/fan.js'
 import {camera} from '../atelier/table/plan.js'
 import plan from '../src/tabletop/plan.json' with {type:'json'}
 import {corners,project} from '../src/tabletop/model.js'
@@ -204,4 +205,60 @@ test('a sub-frame visit shows a pulse but folding clears all pending hand motion
  assert.ok(s.raised.every(level=>level===0))
  assert.equal(s.handPulses.size,0)
  assert.equal(s.handFocus,null)
+})
+
+test('old workshop drafts acquire screen area and finger clearance controls and validate each input',()=>{
+ const {handArea,dragArea,fingerGap,...old}=plan.table
+ const read=table=>readTable(JSON.stringify({...plan,table}))
+ assert.deepEqual([handArea,dragArea,fingerGap],[25,25,8])
+ assert.deepEqual(read(old),plan.table)
+ for(const [key,min,max] of [['handArea',8,36],['dragArea',5,36],['fingerGap',2,16]]){
+  for(const n of [min,max])assert.equal(read({...old,[key]:n})[key],n)
+  for(const n of [min-1,max+1,null,'12'])assert.throws(()=>read({...old,[key]:n}))
+ }
+})
+
+test('the same mesh reads at a quarter of the viewport and keeps the whole print clear of the fingertip',()=>{
+ const {hand,fan}=defaults(),p=plan.table
+ for(const aspect of [390/844,4/3,16/9,844/358]){
+  const lens=camera(p,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
+  const layout=fanLayout(p,lens,aspect,12,hand,fan)
+  for(const i of [0,5,11]){
+   const base=layout.pose(p,lens,aspect,12,i,0,1,0)
+   assert.equal(readingPose(p,lens,aspect,base),base)
+   for(const kind of ['mouse','touch','drag']){
+    const finger=[(i/11-.5)*aspect*.84,-.6]
+    const read={level:1,finger:kind==='touch'?finger:undefined}
+    const pose=readingPose(p,lens,aspect,base,read,kind==='drag'?finger:null,true)
+    const {center,axis,size}=pose
+    const front=center.map((v,i)=>v+axis[2][i]*(p.thick*size/2+.003))
+    const rect={left:0,top:0,width:aspect,height:1}
+    const [[x,y],,[r,b]]=corners(lens,rect,[i,front,p.width*size,p.length*size,axis])
+    assert.ok(x>0&&y>0&&r<aspect&&b<1)
+    assert.ok(Math.abs((r-x)*(b-y)/aspect-.25)<1e-6)
+    if(kind!=='mouse'){
+     const px=(aspect+finger[0])/2,py=(1-finger[1])/2
+     assert.ok(Math.max(x-px,px-r,y-py,py-b)>=.08*Math.min(1,aspect)-1e-6)
+    }
+   }
+  }
+ }
+})
+
+test('drag retains a side across centre, fits edges and follows the current finger without changing hits',()=>{
+ const shape=plan.table.width/plan.table.length
+ const left=handFrame(2,shape,1,25,8,{x:.95,y:.6,touch:true})
+ const right=handFrame(2,shape,1,25,8,{x:1.05,y:.6,touch:true,side:left.side})
+ assert.equal(left.side,right.side)
+ assert.ok(Math.abs(right.x-left.x-.1)<.0001)
+ for(const aspect of [.46,1,1.4,1.92,2.5])for(const u of [.01,.32,.5,.92,.99])for(const y of [.02,.51,.97]){
+  const x=u*aspect,box=handFrame(aspect,shape,1,25,8,{x,y,touch:true,side:1})
+  assert.ok(box.x-box.w/2>0&&box.y-box.h/2>0&&box.x+box.w/2<aspect&&box.y+box.h/2<1)
+  assert.ok(Math.max(Math.abs(x-box.x)-box.w/2,Math.abs(y-box.y)-box.h/2)>=.08*Math.min(1,aspect)-1e-6)
+ }
+ assert.equal(handMotion(5,-5,true,false),'hold')
+ assert.equal(handMotion(40,2,true,false),'browse')
+ assert.equal(handMotion(40,2,false,false),'drag')
+ assert.equal(handMotion(35,-6,true,true),'browse')
+ assert.equal(handMotion(4,-20,true,true),'drag')
 })

@@ -797,23 +797,28 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
    intercept the pointer while the next card is already growing. */
 #app:not([data-table],.hand-dragging) #shop-hand .hand-card {pointer-events:auto;cursor:grab}
 #app:not([data-table]) #shop-hand .hand-face {pointer-events:none}
-#app:not([data-table]) #shop-hand .hand-card.hand-inspected {z-index:3}
-#app:not([data-table]) .hand-tray {
-  overflow:visible;
-  clip-path:inset(-100dvh -2vw 0);
+#app:not([data-table]) #shop-hand .hand-card:is(.hand-inspected,.hand-held) {
+  z-index:3;
+  --print-motion:var(--hand-print);
+  --price-motion:var(--hand-price);
 }
+#app:not([data-table]) .hand-tray {overflow:visible;clip-path:inset(-100dvh -100vw 0)}
 #app:not([data-table]) #shop-hand .hand-card::before,
 #app:not([data-table]) #shop-hand .hand-card::after,
-#app:not([data-table]) #shop-hand .hand-face {
-  transform-origin:50% 100%;
-  scale:var(--hand-zoom,1);
-  transition:scale 130ms ease-out;
-}
-#app:not([data-table]) #shop-hand .hand-inspected {--hand-zoom:1.4}
+#app:not([data-table]) #shop-hand .hand-face,
 #app:not([data-table]) #shop-hand .hand-card>.rb-cost {
-  transform:translateY(calc((1 - var(--hand-zoom,1)) * 132cqw));
-  transition:transform 130ms ease-out;
+  transform:var(--print-motion,none);
+  transition:transform 115ms ease-out;
 }
+#app:not([data-table]) #shop-hand .hand-card>.rb-cost {transform:var(--price-motion,none)}
+#app:not([data-table]) #shop-hand .hand-card.hand-held {
+  transition:none;
+  rotate:none;
+  translate:none;
+}
+#app:not([data-table]) #shop-hand .hand-held:is(.hand-card)::before,
+#app:not([data-table]) #shop-hand .hand-held:is(.hand-card)::after,
+#app:not([data-table]) #shop-hand .hand-card.hand-held>* {transition:none}
 
 .shop-details {
   width: 100%;
@@ -876,39 +881,6 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   background: #e0ebf5;
 }
 .hand-dragging { cursor: grabbing; user-select: none; }
-.hand-ghost, .hand-arrow { position: fixed; z-index: 20; pointer-events: none; }
-.hand-ghost {
-  width: 56px;
-  height: 64px;
-  padding: 4px;
-  translate: -50% -50%;
-  border: 2px solid var(--ink);
-  background: var(--panel);
-  opacity: .9;
-}
-.hand-ghost.on-target { border-color: var(--action); }
-.hand-arrow {
-  height: 0;
-  color: var(--action);
-  transform-origin: left center;
-  filter: drop-shadow(0 0 1px var(--panel));
-}
-.hand-arrow::before, .hand-arrow::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  translate: 0 -50%;
-  background: currentColor;
-}
-.hand-arrow::before { left: 0; right: 12px; height: 4px; }
-.hand-arrow::after {
-  right: 0;
-  width: 17px;
-  height: 18px;
-  clip-path: polygon(0 0, 100% 50%, 0 100%, 20% 50%);
-}
-.hand-arrow.on-target { color: var(--green); }
-
 @property --fight-progress {
   syntax: '<angle>';
   inherits: false;
@@ -963,8 +935,6 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   .hand-frost-in::after { content: none; }
 }
 
-.hand-ghost .hand-portrait { display: grid; width: 100%; height: 100%; place-items: center; }
-.hand-ghost .sprite { width: 100%; height: 100%; }
 
 @media (max-height: 340px) {
   .shop {

@@ -32,8 +32,7 @@ body:has(#app[data-table]) {background:#0f0e15}
 }
 #app[data-table] :is(.shop,.shop-floor,.shop-rail,.shop-actions,.spin-controls,.hand-tray,#shop-hand,#reels,.reel,#wheel-panel)::before,
 #app[data-table] :is(.shop,.shop-floor,.shop-rail,.shop-actions,.spin-controls,.hand-tray,#shop-hand,#reels,.reel,#wheel-panel)::after,
-#app[data-table] :is(.hand-outgoing,.hand-dock,.arena-wrap),
-body:has(#app[data-table]) :is(.hand-ghost,.hand-arrow) {display:none!important}
+#app[data-table] :is(.hand-outgoing,.hand-dock,.arena-wrap) {display:none!important}
 #app[data-table] :is(#wheel-panel,#reels .reel-slot,#shop-hand .hand-card,.shop-actions button,.shelf-actions button,.shop-purse){
  position:fixed!important;inset:var(--ty) auto auto var(--tx)!important;z-index:var(--tz)!important;
  width:var(--tw)!important;height:var(--th)!important;min-height:0!important;min-width:0!important;

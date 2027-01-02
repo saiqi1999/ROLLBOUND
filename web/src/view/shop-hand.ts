@@ -1,3 +1,5 @@
+import {handMotion} from '../tabletop/hand-frame.ts';
+import {flatHand} from './flat-hand.ts';
 import type {TableHand} from '../tabletop/game.js';
 import type {entryPlayer} from './entry.ts';
 import {neighborSlots} from '../shop/wheel.ts';
@@ -9,7 +11,6 @@ export type HandTarget={slot?:number;unitId?:string};
 
 // A hold should never buy a card on release, even with instant inspection.
 const tapLimit=330;
-const dragDistance=7;
 
 type Gesture={
   face:HTMLButtonElement;
@@ -17,6 +18,8 @@ type Gesture={
   pointerId:number;
   started:number;
   browsing:boolean;
+  touch:boolean;
+  side?:number;
   startX:number;
   startY:number;
   x:number;
@@ -52,12 +55,22 @@ export function bindShopHand(
   const coarsePointer=window.matchMedia('(pointer: coarse)');
   let gesture:Gesture|undefined;
   let selected:HTMLButtonElement|undefined;
-  let overlay:HTMLElement|undefined;
+  let dragging=false;
   let hovered:HTMLElement|undefined;
   let frame=0;
   let suppressClick=false;
   let previewTimer=0;
   let previewFace:HTMLButtonElement|undefined;
+  function showCard(face:HTMLButtonElement,finger?:[number,number]){
+    const hand=table?.();
+    if(hand&&!hand.inspect(face,finger))return;
+    const tile=handTile(face)!;
+    tile.classList.add('hand-inspected');
+    if(!hand){
+      const side=flatHand(tile,false,!!finger,finger?.[0]??0,finger?.[1]??0,gesture?.side);
+      if(gesture)gesture.side=side;
+    }
+  }
   function hidePreview(){
     window.clearTimeout(previewTimer);
     table?.()?.hide();
@@ -65,8 +78,11 @@ export function bindShopHand(
     previewFace=undefined;
   }
 
-  function inspect(face:HTMLButtonElement,delay=0){
-    if(face===previewFace)return;
+  function inspect(face:HTMLButtonElement,delay=0,finger?:[number,number]){
+    if(face===previewFace){
+      if(finger&&handTile(face)?.classList.contains('hand-inspected'))showCard(face,finger);
+      return;
+    }
     window.clearTimeout(previewTimer);
     if(delay>0)hidePreview();
     else previewFace?.closest('.hand-card')?.classList.remove('hand-inspected');
@@ -74,9 +90,7 @@ export function bindShopHand(
     const show=()=>{
       if(!face.isConnected||face!==previewFace||face.closest('.shop[data-hand-collapsed]')||
          root.hasAttribute('data-hand-aiming')||root.querySelector('#reels[aria-busy=true]'))return;
-      const hand=table?.();
-      if(hand&&!hand.inspect(face))return;
-      face.closest('.hand-card')?.classList.add('hand-inspected');
+      showCard(face,finger);
     };
     if(delay>0)previewTimer=window.setTimeout(show,delay);
     else show();
@@ -102,8 +116,8 @@ export function bindShopHand(
     if(pointer?.face.hasPointerCapture(pointer.pointerId))pointer.face.releasePointerCapture(pointer.pointerId);
     cancelAnimationFrame(frame);
     frame=0;
-    overlay?.remove();
-    overlay=undefined;
+    dragging=false;
+    handTile(pointer?.face??null)?.classList.remove('hand-held');
     hovered?.classList.remove('hand-target');
     hovered=undefined;
     selected?.setAttribute('aria-pressed','false');
@@ -139,7 +153,7 @@ export function bindShopHand(
 
   function drawDrag(){
     frame=0;
-    if(!gesture||!overlay)return;
+    if(!gesture||!dragging)return;
     const {card,face,x,y}=gesture;
     const target=dropZone(card,document.elementFromPoint(x,y));
     if(hovered!==target){
@@ -148,20 +162,7 @@ export function bindShopHand(
       hovered?.classList.add('hand-target');
       if(card.type==='tag'&&card.tag==='midasBomb')previewBlast(hovered);
     }
-    overlay.classList.toggle('on-target',!!target);
-    if(card.type==='offer'){
-      overlay.style.left=x+'px';
-      overlay.style.top=y+'px';
-    }else{
-      const source=face.getBoundingClientRect();
-      const tray=face.closest('.hand-tray')!.getBoundingClientRect();
-      const startX=source.left+source.width/2,startY=(source.top+Math.min(source.bottom,tray.bottom))/2;
-      const dx=x-startX,dy=y-startY;
-      overlay.style.left=startX+'px';
-      overlay.style.top=startY+'px';
-      overlay.style.width=Math.hypot(dx,dy)+'px';
-      overlay.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
-    }
+    if(!table?.())gesture.side=flatHand(handTile(face)!,true,gesture.touch,x,y,gesture.side);
   }
 
   function queueDragFrame(){
@@ -189,7 +190,9 @@ export function bindShopHand(
   root.addEventListener('focusout',event=>{
     if(event.target===previewFace)hidePreview();
   },{signal});
-  document.addEventListener('pointerdown',hidePreview,{signal,capture:true});
+  document.addEventListener('pointerdown',event=>{
+    if(event.isPrimary&&!handTile(event.target))hidePreview();
+  },{signal,capture:true});
   root.addEventListener('pointerdown',event=>{
     suppressClick=false;
     if(!event.isPrimary||event.button!==0||gesture)return;
@@ -197,9 +200,10 @@ export function bindShopHand(
     const face=handTile(event.target)?.querySelector<HTMLButtonElement>('.hand-face');
     if(!face)return;
     const {clientX:x,clientY:y,pointerId}=event;
-    const pointer:Gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId,started:event.timeStamp,browsing:false};
+    const pointer:Gesture={face,card:handCard(face),x,y,startX:x,startY:y,pointerId,started:event.timeStamp,browsing:false,touch:event.pointerType!=='mouse'};
     gesture=pointer;
-    if(event.pointerType!=='mouse')inspect(face,table?.()?.pressMs);
+    if(pointer.touch)inspect(face,table?.()?.pressMs,[x,y]);
+    else inspect(face,table?.()?.hoverMs);
   },{signal});
 
   document.addEventListener('pointermove',event=>{
@@ -210,33 +214,36 @@ export function bindShopHand(
     if(!gesture||event.pointerId!==gesture.pointerId)return;
     const {card,face,startX,startY}=gesture;
     const x=gesture.x=event.clientX,y=gesture.y=event.clientY;
-    if(!overlay){
-      const dx=Math.abs(x-startX),dy=Math.abs(y-startY);
-      if(!gesture.browsing&&Math.max(dx,dy)<dragDistance)return;
-      // Touch has implicit pointer capture. Probe the resting cards under
-      // the finger, and keep a horizontal sweep out of the purchase path.
-      if(event.pointerType!=='mouse'&&(gesture.browsing||dx>dy*1.4)){
+    if(!dragging){
+      const motion=handMotion(x-startX,y-startY,gesture.touch,gesture.browsing);
+      if(motion==='hold')return;
+      if(motion==='browse'){
+        // Touch has implicit capture. Use the stationary fan for browsing,
+        // then drag the card under the finger when it turns upwards.
         const next=handTile(document.elementFromPoint(x,y))?.querySelector<HTMLButtonElement>('.hand-face');
-        if(next||gesture.browsing){
-          if(next!==face)gesture.browsing=true;
-          if(next)inspect(next,table?.()?.pressMs);
-          else hidePreview();
+        if(next){
+          if(next!==face){
+            gesture.face=next;gesture.card=handCard(next);gesture.browsing=true;
+            gesture.startX=x;gesture.startY=y;
+          }
+          inspect(next,table?.()?.pressMs,[x,y]);
+          return;
+        }
+        // A fast diagonal drag can land directly on the far side of the board.
+        if(y>startY-10){
+          gesture.browsing=true;
+          hidePreview();
           return;
         }
       }
       hidePreview();
-      if(face.disabled){gesture=undefined;return;}
+      if(face.disabled){suppressClick=true;clear();return;}
       if(selected&&selected!==face)selected.setAttribute('aria-pressed','false');
       aim(face,card,'drag');
       root.classList.add('hand-dragging');
       face.setPointerCapture(event.pointerId);
-      overlay=document.createElement('div');
-      overlay.setAttribute('aria-hidden','true');
-      overlay.className=card.type==='tag'?'hand-arrow':'hand-ghost';
-      if(card.type==='offer')overlay.append(face.querySelector('.hand-portrait')!.cloneNode(true));
-      const styles=face.closest<HTMLElement>('.shop')!.style;
-      for(const k of ['--play-zone','--play-glow'])overlay.style.setProperty(k,styles.getPropertyValue(k));
-      document.body.append(overlay);
+      dragging=true;
+      handTile(face)?.classList.add('hand-held');
       playSound('pickup');
     }
     queueDragFrame();
@@ -246,7 +253,7 @@ export function bindShopHand(
   document.addEventListener('pointerup',event=>{
     if(!gesture||event.pointerId!==gesture.pointerId)return;
     const {card,browsing,started}=gesture;
-    if(!overlay){
+    if(!dragging){
       gesture=undefined;
       suppressClick=browsing||(event.pointerType!=='mouse'&&event.timeStamp-started>=tapLimit);
       hidePreview();
@@ -272,10 +279,10 @@ export function bindShopHand(
   root.addEventListener('contextmenu',event=>{
     if(handTile(event.target)&&(gesture||(event as PointerEvent).pointerType==='touch'))event.preventDefault();
   },{signal});
-  window.addEventListener('resize',hidePreview,{signal});
+  window.addEventListener('resize',()=>{hidePreview();if(dragging)queueDragFrame();},{signal});
   window.addEventListener('scroll',()=>{
     hidePreview();
-    if(overlay)queueDragFrame();
+    if(dragging)queueDragFrame();
   },{signal,passive:true});
   window.addEventListener('blur',clear,{signal});
   document.addEventListener('keydown',event=>{

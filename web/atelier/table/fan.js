@@ -1,10 +1,15 @@
-import {rotate} from './board.js'
-import {add,clamp,ease,mix,rad} from './plan.js'
+import {handFrame} from '../../src/tabletop/hand-frame.ts'
+import {rotate,slidePose} from './board.js'
+import {add,clamp,dot,ease,mix,rad} from './plan.js'
 import {spin,tilt} from './geometry.js'
 
 // Do not share a tween between cards. Pointer events may cross several
 // exposed strips between frames, particularly on a crowded touch screen.
-export function focusHand(s,id){
+export function focusHand(s,id,finger){
+ if(id){
+  const reading=(s.readings??=[])[Number(id.slice(1))]??={level:0}
+  reading.finger=finger;reading.drag=null
+ }
  if(s.handFocus===id)return
  const prev=s.handFocus
  s.handFocus=id
@@ -25,9 +30,24 @@ export function updateFan(s,p,step){
  let changed=next!==s.fold
  s.fold=next
  s.raised.length=s.handCards.length
+ if(s.readings)s.readings.length=s.handCards.length
  if(s.collapsed||s.chosen>=0||s.spinAt>=0||s.t){s.handPulses?.clear();s.handFocus=null}
  for(let i=0;i<s.handCards.length;i++){
   const active=s.handFocus==='h'+i,old=s.raised[i]||0
+  // A card crossed between frames only lifts. Only the one being read
+  // opens to full size, independently of the previous card's return.
+  if(s.drag&&i===s.chosen){
+   const item=(s.readings??=[])[i]??={}
+   // A cancelled drag returns from its last visible position.
+   item.level=1;item.drag=s.drag;item.touch=s.dragTouch
+  }
+  const reading=s.readings?.[i]
+  if(reading&&!(s.drag&&i===s.chosen)){
+   const level=clamp(reading.level+step*(active?1/.105:-1/.12))
+   if(level!==reading.level)changed=true
+   reading.level=level
+   if(!level&&!active)s.readings[i]=null
+  }
   const up=active||s.handPulses?.has(i)
   const value=clamp(old+step*(up?1/.09:-1/.13))
   // Even visits shorter than one frame get a visible crest, then recede.
@@ -37,6 +57,27 @@ export function updateFan(s,p,step){
  }
  s.fanMoving=changed
  return changed
+}
+
+// Lift the same mesh into a camera-facing pose. Size the front of the
+// print, compensating for the thickness of the card behind it.
+export function readingPose(p,cam,aspect,base,reading,drag,touch){
+ if(!drag&&!reading?.level)return base
+ const [right,up,back]=cam.basis
+ const ray=add(base.center,cam.eye,-1)
+ const anchor=(aspect-cam.f*dot(right,ray)/dot(back,ray))/2
+ const held=drag||reading?.drag
+ const pt=held||reading.finger
+ const point=pt&&{x:(aspect+pt[0])/2,y:(1-pt[1])/2,touch:drag?touch:!held||reading.touch,side:reading?.side}
+ const box=handFrame(aspect,p.width/p.length,anchor,held?p.dragArea:p.handArea,p.fingerGap,point)
+ if(reading)reading.side=box.side
+ const depth=Math.min(cam.d*.48,5)
+ const size=2*box.h*depth/(p.length*cam.f)
+ const origin=add(cam.eye,back,-depth-p.thick*size/2-.003)
+ const center=add(add(origin,right,(2*box.x-aspect)*depth/cam.f),up,(1-2*box.y)*depth/cam.f)
+ const face={center,axis:cam.basis,size}
+ if(drag||reading.level===1)return face
+ return slidePose(base,face,1-Math.cbrt(1-ease(reading.level)))
 }
 
 export function fanPose(p,cam,aspect,count,i,fold,raised,time,chosen=false){

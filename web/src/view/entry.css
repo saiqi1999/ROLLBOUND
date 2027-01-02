@@ -40,13 +40,6 @@
   border-color:#fffbdc;box-shadow:0 0 calc(var(--play-glow) * 2) var(--play-zone),inset 0 0 calc(var(--play-glow) * 2) var(--play-zone)
 }
 #app[data-hand-aiming="tag"] .shop[data-edge] .wheel-board .unit{outline-color:var(--play-zone)}
-body:has(.shop[data-edge]) .hand-ghost {
-  border:none;background:transparent;filter:drop-shadow(0 3px 1px #261831bf);opacity:1;
-}
-body:has(.shop[data-edge]) .hand-ghost.on-target {
-  filter:drop-shadow(0 2px 0 #341425) drop-shadow(0 0 var(--play-glow,4px) var(--play-zone,#fff4ac));
-}
-
 #app[data-hand-aiming] .shop[data-edge="0"] .reel-panel::after{display:none}
 #app:is([data-hand-aiming="unit"],[data-hand-aiming="spell"]) .shop[data-edge="2"] .reel-panel::after {
   mask:linear-gradient(black 0 0) left top,linear-gradient(black 0 0) right top,linear-gradient(black 0 0) left bottom,linear-gradient(black 0 0) right bottom;

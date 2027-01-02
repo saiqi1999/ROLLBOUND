@@ -97,14 +97,23 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   const key=[h.count,h.frozen,h.hero,h.deck,fan.owned].join()
   if(key===sampleKey)return
   sampleKey=key
+  s.readings=[]
   plain=samples(run,art.icons,h,fan)
   gifted=samples(run,art.icons,h,fan,true)
   refill=samples(run,art.icons,{...h,frozen:0},fan,false,true)
   units=h.deck===2?samples(run,art.icons,{...h,deck:1},fan):plain
   inspect()
  }
- function inspect(id){
-  focusHand(s,id)
+ function inspect(id,finger){
+  s.drag=null;s.chosen=-1
+  focusHand(s,id,finger&&pointer(canvas.getBoundingClientRect(),...finger))
+  invalidate()
+ }
+ function dragHand(id,x,y,touch){
+  focusHand(s,null)
+  s.chosen=Number(id.slice(1))
+  s.dragTouch=touch
+  s.drag=pointer(canvas.getBoundingClientRect(),x,y)
   invalidate()
  }
  function pick(x,y){
@@ -236,5 +245,5 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   }
   return shots.fight
  }
- return {prepare,render,renderHud,configure,point,contact,inspect,pick,get handPlan(){return base},fanStep,offers,drawCount,sampleOptions,rollInfo}
+ return {prepare,render,renderHud,configure,point,contact,inspect,dragHand,pick,get handPlan(){return base},fanStep,offers,drawCount,sampleOptions,rollInfo}
 }

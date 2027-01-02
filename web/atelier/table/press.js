@@ -1,3 +1,4 @@
+import {handMotion} from '../../src/tabletop/hand-frame.ts'
 import {battlePass} from '../mix/battle-pass.js'
 import {battleView} from '../../src/tabletop/staging.js'
 import {workshopFrame,failed} from '../mix/portable.js'
@@ -46,16 +47,19 @@ let inspectTimer,inspectId,holding=false
 function closeCard(){
  clearTimeout(inspectTimer);inspectId=null;s.inspect=null;focusHand(s,null);dirty=true
 }
-function prepareCard(id,x,touch){
+function prepareCard(id,x,touch,y){
  if(s.inspect==='sample'&&!touch)return
- if(inspectId===id)return
+ if(inspectId===id){
+  if(touch&&id&&s.handFocus===id)focusHand(s,id,pointer(x,y))
+  return
+ }
  if(id?.startsWith('h')&&!s.fx&&!s.t&&s.chosen<0){
   const delay=touch?p.pressMs:p.hoverMs
   clearTimeout(inspectTimer);s.inspect=null;inspectId=id;dirty=true
-  if(!delay)focusHand(s,id)
+  if(!delay)focusHand(s,id,touch?pointer(x,y):undefined)
   else{
    focusHand(s,null)
-   inspectTimer=setTimeout(()=>{if(inspectId===id)focusHand(s,id)},delay)
+   inspectTimer=setTimeout(()=>{if(inspectId===id)focusHand(s,id,touch?pointer(x,y):undefined)},delay)
   }
   return
  }
@@ -459,7 +463,7 @@ function rememberView(){
 function resetView(){if(s.watch||s.closeUp)$('seat').click();s.orbit=[published.orbitYaw,published.orbitPitch,published.orbitZoom];rememberView();dirty=true}
 $('resetview').onclick=resetView
 $('restart').onclick=()=>{seek(0,true,true);Object.assign(s,initialShop());message('演示阵容已还原')}
-function buy(i,pointer,dragged){
+function buy(i,pointer){
  const kind=s.handCards[i]
  if(!kind||s.play&&!s.entry||s.t)return
  const {target,pose}=view.dropInfo(p,s,pointer)
@@ -470,8 +474,8 @@ function buy(i,pointer,dragged){
  }
  if(s.money<price(kind)){s.chosen=-1;message('金币不足');return}
  // Reserve immediately, so the next card cannot pick the same destination.
- const from=dragged?pose:view.handPose(i)
- s.money-=price(kind);s.slots[target]=kind;s.handCards.splice(i,1)
+ const from=view.handPose(i)??pose
+ s.money-=price(kind);s.slots[target]=kind;s.handCards.splice(i,1);s.readings=[]
  if(from)s.slides.set(target,{pose:from,start:clock})
  s.chosen=-1;message('棋子已放到桌上')
 }
@@ -491,10 +495,10 @@ function activate(id,pointer){
    startEffect('refresh',true)
   }
  }else if(id?.[0]==='h'){
-  const index=+id[1]
+  const index=Number(id.slice(1))
   s.chosen=s.chosen===index?-1:index
   s.hover=null;infoUntil=0
- }else if(s.chosen>=0)buy(s.chosen,pointer,false)
+ }else if(s.chosen>=0)buy(s.chosen,pointer)
  else if(id?.[0]==='s'&&s.slots[+id.slice(1)]){
   apply({source:+id.slice(1)+1});startEffect('link')
  }else s.chosen=-1
@@ -524,7 +528,8 @@ canvas.onpointerdown=e=>{
  pointers.set(e.pointerId,{x,y})
  if(pointers.size>1){closeCard();s.target=s.chosen=-1;drag=null;s.drag=s.pressed=null;pinch=gap();return}
  const id=hit(x,y)
- if(e.pointerType!=='mouse')prepareCard(id,x,true)
+ s.dragTouch=e.pointerType!=='mouse'
+ if(s.dragTouch||id?.startsWith('h'))prepareCard(id,x,s.dragTouch,y)
  drag={x,y,id,started:e.timeStamp,orbit:[...s.orbit]};s.pressed=id;dirty=true
 }
 canvas.onpointermove=e=>{
@@ -534,19 +539,23 @@ canvas.onpointermove=e=>{
  if(pointers.size>=2){zoom(s.orbit[2]*pinch/gap());pinch=gap();return}
  if(drag&&pointers.has(e.pointerId)){
   const dx=x-drag.x,dy=y-drag.y
-  if(!s.drag&&e.pointerType!=='mouse'&&drag.id?.startsWith('h')&&
-   (drag.browsing||Math.abs(dx)>Math.max(6,Math.abs(dy)*1.4))){
-   const next=hit(x,y)
-   if(next?.startsWith('h')||drag.browsing){
-    if(next!==drag.id)drag.browsing=true
-    prepareCard(next?.startsWith('h')?next:null,x,true)
-    return
+  if(!s.drag&&drag.id?.startsWith('h')){
+   const motion=handMotion(dx,dy,s.dragTouch,drag.browsing)
+   if(motion==='hold')return
+   if(motion==='browse'){
+    const next=hit(x,y)
+    if(next?.startsWith('h')){
+     if(next!==drag.id){drag.browsing=true;drag.id=next;drag.x=x;drag.y=y}
+     prepareCard(next,x,true,y)
+     return
+    }
+    if(dy>-10){drag.browsing=true;closeCard();return}
    }
   }
   if(Math.hypot(dx,dy)>6){drag.moved=true;closeCard()}
   if(!drag.moved)return
   if(drag.id?.[0]==='h'){
-   s.chosen=+drag.id[1];infoUntil=0
+   s.chosen=Number(drag.id.slice(1));infoUntil=0
    s.drag=pointer(x,y);dirty=true
   }else{
    s.orbit[0]=Math.round(((drag.orbit[0]-dx*.27)%360+540)%360-180)
@@ -560,12 +569,12 @@ canvas.onpointermove=e=>{
 }
 function release(e){
  pointers.delete(e.pointerId)
- if(holding||e.pointerType!=='mouse')closeCard()
+ if(holding||e.pointerType!=='mouse'||drag?.id?.startsWith('h'))closeCard()
  if(!holding&&drag&&e.type==='pointerup'){
   const pos=pointer(e.clientX,e.clientY)
   const held=e.pointerType!=='mouse'&&drag.id?.startsWith('h')&&e.timeStamp-drag.started>=330
   if(!drag.moved&&!drag.browsing&&!held)activate(drag.id,pos)
-  else if(s.drag)buy(s.chosen,pos,true)
+  else if(s.drag)buy(s.chosen,pos)
  }
  if(e.type==='pointercancel')s.chosen=-1
  if(!pointers.size)rememberView()
