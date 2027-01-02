@@ -20,13 +20,19 @@ export function focusHand(s,id,finger){
  pulses.add(to)
 }
 
-// Wheel details still use a separate print and must not intercept a quick tap.
-export const wheelDelay={mouse:230,touch:330}
+// Only the occupied board slots use the delayed inspector.
+export function inspectDelay(p,id,touch){
+ if(id?.startsWith('s'))return touch?p.fieldPressMs:p.fieldHoverMs
+ return touch?p.pressMs:p.hoverMs
+}
 
 // Shop and hand share a lens. Only the cards move as the player aims or spins.
 export function updateFan(s,p,step){
  const down=s.collapsed||s.chosen>=0||s.spinAt>=0||s.slides.size>0
- const next=clamp(s.fold+(down?1:-1)*step*1000/p.foldMs)
+ // When dragging, leave a visible fan with a gap for the picked card.
+ const goal=s.drag ? .74 : down ? 1 : 0
+ const travel=step*1000/p.foldMs
+ const next=s.fold+Math.max(-travel,Math.min(travel,goal-s.fold))
  let changed=next!==s.fold
  s.fold=next
  s.raised.length=s.handCards.length
@@ -39,6 +45,8 @@ export function updateFan(s,p,step){
   if(s.drag&&i===s.chosen){
    const item=(s.readings??=[])[i]??={}
    // A cancelled drag returns from its last visible position.
+   if(!item.drag)item.pickup=(item.level||0)
+   item.pickup=Math.max(0,item.pickup-step/.085)
    item.level=1;item.drag=s.drag;item.touch=s.dragTouch
   }
   const reading=s.readings?.[i]
@@ -68,9 +76,9 @@ export function readingPose(p,cam,aspect,base,reading,drag,touch){
  const anchor=(aspect-cam.f*dot(right,ray)/dot(back,ray))/2
  const held=drag||reading?.drag
  const pt=held||reading.finger
- const point=pt&&{x:(aspect+pt[0])/2,y:(1-pt[1])/2,touch:drag?touch:!held||reading.touch,side:reading?.side}
- const box=handFrame(aspect,p.width/p.length,anchor,held?p.dragArea:p.handArea,p.fingerGap,point)
- if(reading)reading.side=box.side
+ const point=pt&&{x:(aspect+pt[0])/2,y:(1-pt[1])/2,touch:drag?touch:!held||reading.touch}
+ const height=held?mix(p.dragHeight,p.readHeight,ease(reading?.pickup||0)):p.readHeight
+ const box=handFrame(aspect,p.width/p.length,anchor,height,p.fingerGap,point,!!held)
  const depth=Math.min(cam.d*.48,5)
  const size=2*box.h*depth/(p.length*cam.f)
  const origin=add(cam.eye,back,-depth-p.thick*size/2-.003)

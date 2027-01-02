@@ -29,8 +29,10 @@ export const groups={
   ['front','桌面手牌前移',4.34,2.7,6,.02],
   ['foldMs','收放时间',155,60,450,5,'ms'],['edge','收起露边',5,0,10,1,'%'],
   ['lift','扫过抬高',.26,0,.75,.01],['enlarge','扫过放大',140,100,150,1,'%'],
-  ['handArea','看牌占屏',25,8,36,1,'%'],['dragArea','拖牌占屏',25,5,36,1,'%'],
-  ['fingerGap','指尖留白',8,2,16,1,'%'],
+  ['readHeight','看牌高度',48,35,90,1,'%'],['dragHeight','拖牌高度',20,12,55,1,'%'],
+  ['fingerGap','指尖上方留白',8,2,16,1,'%'],
+  ['fieldHeight','场上详情高度',40,24,80,1,'%'],['fieldGap','与原牌间距',3,1,12,1,'%'],
+  ['fieldHoverMs','场上悬停延迟',230,0,900,10,'ms'],['fieldPressMs','场上长按延迟',330,0,900,10,'ms'],
   ['slide','直线上盘',190,70,500,10,'ms']],
  '木桌与器物':[
   ['wood','木材',2,['胡桃木','红酸枝','烟熏橡木','蜜色松木']],['stain','木蜡油色','#c39169'],
@@ -63,6 +65,15 @@ export function parse(text){
  const obj=JSON.parse(text)
  if(obj?.version!=='RB3D-1'||!obj.table)throw Error('请导入 RB3D-1 方案')
  const plan={...initial}
+ // Drafts using screen area defaulted to 25 for both poses. Retain the
+ // relative size of deliberate adjustments, without treating area as height.
+ for(const [old,key,min,max] of [['handArea','readHeight',8,36],['dragArea','dragHeight',5,36]]){
+  const v=obj.table[old]
+  if(v===undefined||obj.table[key]!==undefined)continue
+  if(!Number.isFinite(v)||v<min||v>max)throw Error('手牌占屏超出范围')
+  const [,,,lo,hi]=fields.find(row=>row[0]===key)
+  plan[key]=Math.max(lo,Math.min(hi,Math.round(initial[key]*Math.sqrt(v/25))))
+ }
  for(const [k,label,v,a,b] of fields){
   const x=obj.table[k]
   if(x===undefined)continue

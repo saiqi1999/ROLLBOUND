@@ -7,7 +7,7 @@ import {cardsFor,cardPages,closestOpen,corners,pointer} from './model.js'
 import {camera} from '../../atelier/table/plan.js'
 import {frameSize,boardZ,resting} from '../../atelier/table/board.js'
 import {flat} from '../../atelier/table/geometry.js'
-import {focusHand,updateFan,wheelDelay} from '../../atelier/table/fan.js'
+import {focusHand,updateFan,inspectDelay} from '../../atelier/table/fan.js'
 import {REFRESH_COST} from '../data.ts'
 import {formatStat} from '../health.ts'
 import {spinCost,frozenShopSlots} from '../shop/rules.ts'
@@ -160,9 +160,8 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
    focusHand(s,id,finger&&rect?pointer(rect,...finger):undefined)
    return true
   }
-  if(id[0]!=='s'||!s.slots[+id.slice(1)])return false
-  const r=node.getBoundingClientRect()
-  s.inspectX=r.left+r.width/2-rect.left
+  if(id[0]!=='s'||!s.slots[+id.slice(1)]?.id||s.fx||s.spinAt>=0)return false
+  s.inspectTouch=!!finger
   s.inspect=id
   return true
  }
@@ -170,8 +169,8 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
   if(e.pointerType!=='mouse'||e.buttons)return
   s.hover=identify(e.target)
   const slot=e.target.closest('[data-wheel-slot]')
-  if(slot&&!slot.contains(e.relatedTarget)){
-   hide();timer=setTimeout(()=>inspect(slot),wheelDelay.mouse)
+  if(p&&slot&&!slot.contains(e.relatedTarget)){
+   hide();timer=setTimeout(()=>inspect(slot),inspectDelay(p,s.hover,false))
   }
  },{signal})
  root.addEventListener('pointerout',e=>{
@@ -179,17 +178,21 @@ export function bindTable(root,run,s,icons,view,reduce,gifts=[]){
   if(e.pointerType==='mouse'&&e.target.closest('[data-wheel-slot]')&&s.hover!==identify(e.target))hide()
  },{signal})
  root.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary)return
   block=hold=null;s.pressed=identify(e.target)
   const slot=e.target.closest('[data-wheel-slot]')
-  if(!slot||e.pointerType==='mouse'||!e.isPrimary)return
+  if(!p||!slot||e.pointerType==='mouse')return
+  hide()
   hold={x:e.clientX,y:e.clientY}
-  timer=setTimeout(()=>{if(hold&&inspect(slot))block=slot},wheelDelay.touch)
+  timer=setTimeout(()=>{if(hold&&inspect(slot,[hold.x,hold.y]))block=slot},inspectDelay(p,s.pressed,true))
  },{signal})
- root.addEventListener('click',e=>{
+ // Intercept the synthetic tap before the shop's capture handler folds the hand.
+ document.addEventListener('click',e=>{
   if(block&&block.contains(e.target)&&e.detail!==0){
    block=null;e.preventDefault();e.stopImmediatePropagation()
   }
  },{signal,capture:true})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()},{signal})
  root.addEventListener('contextmenu',e=>{if(hold||block)e.preventDefault()},{signal})
  for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,()=>{
   s.pressed=null

@@ -1,3 +1,4 @@
+import {inspectDelay} from '../table/fan.js'
 import {handMotion} from '../../src/tabletop/hand-frame.ts'
 import {fields,defaults} from '../options.js'
 import {pigments} from './marks.js'
@@ -6,7 +7,8 @@ import {engraving,random} from '../table/surfaces.js'
 
 const $=id=>document.getElementById(id)
 const active=(el,on)=>el.setAttribute('aria-pressed',String(on))
-const tableKeys=['handY','tilt','front','handArea','dragArea','fingerGap','lift','enlarge','foldMs','edge','hoverMs','pressMs']
+const tableKeys=['handY','tilt','front','readHeight','dragHeight','fingerGap','lift','enlarge','foldMs','edge','hoverMs','pressMs']
+const fieldKeys=['fieldHeight','fieldGap','fieldHoverMs','fieldPressMs']
 const legacyKeys=['spread','fan']
 const choices=fields.fan.find(row=>row[0]==='mark')[2]
 // Crop the actual print, using the same paper, ink and glyphs as the 3D hand.
@@ -58,7 +60,7 @@ export function handPanel({scheme,group,controls,tableFields,desk,save,change,zo
   const preset=defaults()
   scheme.design.hand=preset.hand;scheme.design.fan=preset.fan
   const base=desk().table
-  for(const key of [...tableKeys,...legacyKeys])scheme.desk.table[key]=base[key]
+  for(const key of [...tableKeys,...fieldKeys,...legacyKeys])scheme.desk.table[key]=base[key]
   unfold()
  }
  function build(){
@@ -133,8 +135,10 @@ export function handPanel({scheme,group,controls,tableFields,desk,save,change,zo
     basic('冻结表现','ice frozen')
    }
   }else{
-   note('鼠标悬停或手指横滑看牌，按住向上拖牌，松开复位。占屏按画面面积计算，指尖留白按屏幕短边计算。')
+   note('悬停或横滑看牌，向上拖出时缩小，松开复位。高度按画面高度计算，触摸时牌底留出指尖空间。')
    controls(group(host,'立体手牌与查看'),tableKeys.map(k=>tableFields[k]),scheme.desk.table,refresh)
+   note('悬停或按住轮盘上的牌查看详情。原牌留在格内，详情在旁边展开。')
+   controls(group(host,'场上卡牌'),fieldKeys.map(k=>tableFields[k]),scheme.desk.table,refresh)
   }
  }
  return {build,reset,unfold,get folded(){return folded}}
@@ -150,7 +154,10 @@ export function handInteraction(el,model,enabled){
   if(!view||!enabled()||!e.isPrimary)return
   const touch=e.pointerType!=='mouse',x=e.clientX,y=e.clientY
   if(touch&&pointer?.id!==e.pointerId)return
-  if(pointer&&pointer.id===e.pointerId){
+  if(pointer?.card.startsWith('s')){
+   if(Math.hypot(x-pointer.x,y-pointer.y)>8){clear();return}
+   if(pointer.card===target)return
+  }else if(pointer&&pointer.id===e.pointerId){
    const motion=pointer.drag?'drag':handMotion(x-pointer.x,y-pointer.y,touch,pointer.browsing)
    if(motion==='drag'){
     clearTimeout(timer);pointer.drag=true
@@ -159,7 +166,8 @@ export function handInteraction(el,model,enabled){
    }
    if(motion==='hold'&&target===pointer.card)return
   }
-  const id=view.pick(x,y)
+  const hit=view.pick(x,y)
+  const id=pointer?.card.startsWith('h')&&hit?.startsWith('s')?undefined:hit
   if(pointer&&id&&id!==pointer.card){
    pointer.browsing=true;pointer.card=id;pointer.x=x;pointer.y=y
   }
@@ -169,7 +177,7 @@ export function handInteraction(el,model,enabled){
    return
   }
   clearTimeout(timer);timer=null;target=id
-  const plan=view.handPlan,delay=touch?plan.pressMs:plan.hoverMs
+  const delay=inspectDelay(view.handPlan,id,touch)
   if(!id||!delay){view.inspect(id,finger);return}
   view.inspect()
   timer=setTimeout(()=>{
@@ -180,7 +188,7 @@ export function handInteraction(el,model,enabled){
  el.addEventListener('pointerdown',e=>{
   if(!enabled()||!e.isPrimary||e.button!==0)return
   const x=e.clientX,y=e.clientY,card=model()?.pick(x,y)
-  if(!card)return
+  if(!card||card.startsWith('s')&&e.pointerType==='mouse')return
   pointer={id:e.pointerId,card,x,y}
   el.setPointerCapture(e.pointerId)
   move(e)

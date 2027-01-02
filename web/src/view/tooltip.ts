@@ -1,4 +1,6 @@
 import './tooltip.css';
+import {fieldFrame} from '../tabletop/hand-frame.ts';
+import plan from '../tabletop/plan.json';
 
 const selector='[data-tooltip]';
 const hoverDelay=220;
@@ -18,7 +20,7 @@ function tooltipTarget(target:EventTarget|null){
 
 type Hold={anchor:HTMLElement;id:number;x:number;y:number;shown:boolean};
 
-export function bindTooltips(){
+export function bindTooltips(boardCard:(id:string)=>HTMLElement|undefined){
   const tip=document.createElement('div');
   tip.id='game-tooltip';
   tip.className='game-tooltip';
@@ -27,6 +29,7 @@ export function bindTooltips(){
   document.body.append(tip);
 
   let active:HTMLElement|null=null;
+  let activeText='';
   let timer=0;
   let hold:Hold|undefined;
   let released:HTMLElement|null=null;
@@ -34,7 +37,7 @@ export function bindTooltips(){
   const observer=new MutationObserver(()=>{
     if(!active?.isConnected||!active.getClientRects().length||!active.dataset.tooltip){
       dismiss();
-    }else if(tip.textContent!==active.dataset.tooltip)show(active);
+    }else if(activeText!==active.dataset.tooltip)show(active);
   });
 
   function describedBy(anchor:HTMLElement,visible:boolean){
@@ -58,18 +61,33 @@ export function bindTooltips(){
     if(active!==anchor)dismiss();
     const host=anchor.closest('dialog[open]')??document.fullscreenElement??document.body;
     if(tip.parentElement!==host)host.append(tip);
-    tip.textContent=text;
-    tip.hidden=false;
+    activeText=text;
+    const symbol=anchor.dataset.symbol;
+    const card=symbol&&anchor.closest('#app:not([data-table],[data-hand-aiming]) #reels:not([aria-busy=true])')&&boardCard(symbol);
+    if(symbol&&!card)return false;
+    tip.classList.toggle('board-preview',!!card);
     const margin=8,gap=9;
     const bounds=anchor.getBoundingClientRect();
     const width=document.documentElement.clientWidth,height=window.innerHeight;
-    const {offsetWidth,offsetHeight}=tip;
-    const left=bounds.left+(bounds.width-offsetWidth)/2;
-    const above=bounds.top-offsetHeight-gap;
-    const below=bounds.bottom+gap;
-    const top=above>=margin||below+offsetHeight>height-margin?above:below;
-    tip.style.left=Math.max(margin,Math.min(left,width-offsetWidth-margin))+'px';
-    tip.style.top=Math.max(margin,Math.min(top,height-offsetHeight-margin))+'px';
+    tip.hidden=false;
+    if(card){
+      const {fieldHeight,fieldGap,fingerGap}=plan.table;
+      const box=fieldFrame(width,height,bounds,fieldHeight,hold?Math.max(fieldGap,fingerGap):fieldGap);
+      card.style.width=box.width+'px';
+      card.style.height=box.height+'px';
+      tip.replaceChildren(card);
+      tip.style.left=box.left+'px';
+      tip.style.top=box.top+'px';
+    }else{
+      tip.textContent=text;
+      const {offsetWidth,offsetHeight}=tip;
+      const left=bounds.left+(bounds.width-offsetWidth)/2;
+      const above=bounds.top-offsetHeight-gap;
+      const below=bounds.bottom+gap;
+      const top=above>=margin||below+offsetHeight>height-margin?above:below;
+      tip.style.left=Math.max(margin,Math.min(left,width-offsetWidth-margin))+'px';
+      tip.style.top=Math.max(margin,Math.min(top,height-offsetHeight-margin))+'px';
+    }
     active=anchor;
     describedBy(anchor,true);
     observer.observe(document.body,{subtree:true,childList:true,attributes:true,
@@ -82,7 +100,7 @@ export function bindTooltips(){
     const anchor=tooltipTarget(event.target);
     if(!anchor||anchor===tooltipTarget(event.relatedTarget))return;
     dismiss();
-    timer=window.setTimeout(()=>show(anchor),hoverDelay);
+    timer=window.setTimeout(()=>show(anchor),anchor.dataset.symbol?plan.table.fieldHoverMs:hoverDelay);
   });
   document.addEventListener('pointerout',event=>{
     if(event.pointerType!=='mouse')return;
@@ -117,7 +135,7 @@ export function bindTooltips(){
     hold=gesture;
     timer=window.setTimeout(()=>{
       if(hold===gesture)gesture.shown=show(anchor);
-    },holdDelay);
+    },anchor.dataset.symbol?plan.table.fieldPressMs:holdDelay);
   },{capture:true,passive:true});
   document.addEventListener('touchmove',event=>{
     const touch=Array.from(event.changedTouches).find(touch=>touch.identifier===hold?.id);
@@ -132,6 +150,7 @@ export function bindTooltips(){
     window.clearTimeout(timer);
     if(!shown)return;
     event.preventDefault();
+    if(anchor.dataset.symbol)dismiss();
     released=anchor;
     window.clearTimeout(hideReleased);
     hideReleased=window.setTimeout(()=>{released=null;},600);

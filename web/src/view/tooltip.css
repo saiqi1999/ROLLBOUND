@@ -22,3 +22,16 @@
   white-space: pre-line;
   pointer-events: none;
 }
+
+.game-tooltip.board-preview {
+  padding:0;border:0;max-width:none;background:none;box-shadow:none;
+  filter:drop-shadow(0 4px 10px #0009);
+  white-space:normal;
+}
+.board-preview .hand-face {
+  pointer-events:none;
+  font-family:"Rollbound UI Pixel",sans-serif;
+  --shop-ink:#fff3d8;
+  --piece-width:56cqw;--piece-height:48cqw;--spell-size:32cqw;
+}
+.board-preview .hand-effect-text {font-size:clamp(9px,6.4cqw,16px)}

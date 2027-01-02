@@ -109,7 +109,7 @@ function handEffectText(text:string,live:boolean){
     .replace(/\+\d+\/\+\d+/g,'<strong class="hand-gain">$&</strong>');
 }
 
-function handCard(title:string,kind:string,price:number,portrait:string,caption:string,action:string,
+function handCard(title:string,kind:string,price:number|null,portrait:string,caption:string,action:string,
   details:string,{grade,disabled=false,count=0,frozen=false,stats,effect,unitTitle}:HandCardState={}){
   const live=document.body.hasAttribute('data-game');
   const rank=live&&grade?'<b class="card-grade">'+['','I','II','III','IV'][grade]+'</b>':'';
@@ -121,16 +121,43 @@ function handCard(title:string,kind:string,price:number,portrait:string,caption:
     '</span><span>'+heart+stats.health+'</span></span>':'';
   const heading=unitTitle?
     '<span>'+unitTitle.kindName+'</span><small>'+unitTitle.personalName+'</small>':title;
-  return '<article class="hand-card" data-card-type="'+kind+'"'+(frozen?' data-frozen':'')+'>'+
-    '<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
-    '" aria-describedby="'+describedBy+'"'+(disabled?' disabled':'')+'>'+
-    '<span class="hand-heading"><strong class="hand-name">'+heading+'</strong><span class="hand-values">'+statsLine+
-    '<span class="hand-price">'+(count?'×'+count:coin+price)+'</span></span></span>'+
+  const card='<article class="hand-card" data-card-type="'+kind+'"'+(frozen?' data-frozen':'')+'>';
+  const cost=price===null?'':'<span class="hand-price">'+(count?'×'+count:coin+price)+'</span>';
+  const face='<span class="hand-heading"><strong class="hand-name">'+heading+'</strong><span class="hand-values">'+statsLine+cost+'</span></span>'+
     '<span class="hand-portrait">'+portrait+rank+ice+'</span>'+
-    (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text,live)+'</span></span>':'')+
+    (effect?'<span class="hand-effect"><span class="hand-effect-text" id="'+effect.id+'">'+handEffectText(effect.text,live)+'</span></span>':'');
+  if(price===null)return card+'<span class="hand-face">'+face+'</span></article>';
+  return card+'<button type="button" class="hand-face" '+action+' aria-pressed="false" aria-label="'+description+
+    '" aria-describedby="'+describedBy+'"'+(disabled?' disabled':'')+'>'+face+
     '</button><button type="button" class="hand-info" '+details+' aria-label="查看 '+title+' 详情"'+
     tooltip('打开 '+title+' 的详情。')+'>'+
     '<span aria-hidden="true">详情</span></button></article>';
+}
+
+// The flat shop can still show a full, non-interactive face without WebGL.
+export function flatBoardCard(run:Run,id:string){
+  const slot=run.shop.board.find(s=>s?.id===id);
+  if(!slot)return;
+  const host=document.createElement('div');
+  const effectId='board-effect';
+  if(slot.type==='unit'){
+    const unit=run.roster.find(u=>u.id===id);
+    if(!unit)return;
+    const {attack,health}=unitStats(unit),kind=unit.kind;
+    const text=unitEffectText(kind,{otherHumans:countHumans(run.roster,unit),spellCasts:run.spellCasts,
+      sacrifices:run.sacrifices,necromancerSacrifices:unit.necromancerSacrifices,
+      spellbladeActivations:unit.spellbladeActivations,fleshImpTagCopied:unit.fleshImpTagCopyStage===run.stage});
+    host.innerHTML=handCard(units[kind].name,'unit',null,art(kind),'','','',{
+      grade:unitGrade(kind),stats:{attack,health:scaledHealth(health)},effect:{id:effectId,text:text||'无额外效果'}});
+  }else{
+    const spell=spells[slot.kind];
+    const title=spell.name+(slot.kind==='demonPact'?' ×'+slot.strength:'');
+    host.innerHTML=handCard(title,'spell',null,spellArt(slot.kind),'','','',{
+      grade:spell.grade,effect:{id:effectId,text:spell.text}});
+  }
+  const card=host.firstElementChild as HTMLElement;
+  composeCard(card,liveFace);
+  return card;
 }
 
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');

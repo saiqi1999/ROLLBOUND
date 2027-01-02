@@ -1,3 +1,5 @@
+import {fieldFrame} from '../../src/tabletop/hand-frame.ts'
+import {corners} from '../../src/tabletop/model.js'
 import {giftDuration,giftPose} from './rewards.js'
 import {add,mul,axes,rad,mix,ease,clamp} from './plan.js?visitor'
 import {rgb} from './light.js?visitor'
@@ -72,6 +74,17 @@ function buttons(m,p,s,t){
   if(!t)m.targets.push([id,top,w,w,flat])
  }
 }
+function handRim(m,p,pose,drag,strength){
+ const {axis,center,size}=pose,w=p.width*size,h=p.length*size
+ const color=drag?[.2,.8,1]:[.32,.96,.39]
+ const plane=add(center,axis[2],p.thick*size*.5+.001)
+ for(const dir of [-1,1]){
+  const a=add(plane,axis[0],dir*w*.505),b=add(plane,axis[1],dir*h*.504)
+  m.glow(a,w*.23,h*1.7,axis,color,.83*strength)
+  m.glow(b,w*1.7,h*.18,axis,color,.83*strength)
+ }
+ m.panel(plane,w*1.038,h*1.031,axis,mul(color,strength*1.6),8)
+}
 function card(m,p,entry,pose,id,fade,lit){
  if(!entry||!pose||fade>=1||pose.size<.005)return
  const {axis,center,size}=pose,z=axis[2]
@@ -120,19 +133,33 @@ export function stage(atlas,art,heroes,price,viewport){
  const cards=prefab(atlas,art,heroes,price)
  const poses=[],preview=viewport.querySelector('#inspect')
  let last,inspected
- function inspect(s,p,images){
-  const entry=images.get(s.inspect)
+ function inspect(s,p,images,cam,targets,firstFace){
+  const sample=s.inspect==='sample'
+  // Ignore floor targets with the same id. A pending hold becomes visible
+  // as soon as the actual card lands, even if its impact is still playing.
+  const target=s.inspect&&!sample&&targets.find((t,i)=>i>=firstFace&&t[0]===s.inspect)
+  const entry=(sample||target)&&images.get(s.inspect)
   preview.hidden=!entry
   if(!entry){inspected=null;return}
-  const r=viewport.getBoundingClientRect()
-  const pop=!s.live&&s.inspect!=='sample'&&r.height<362&&!document.querySelector('#player.big')
-  const parent=pop?document.body:viewport
-  if(preview.parentNode!==parent)parent.append(preview)
-  const w=pop?innerWidth:r.width,h=pop?innerHeight:r.height
-  const width=Math.min(Math.sqrt(w*h*p.magnify*.0075),h*.71,w*.78)
-  const right=s.inspect!=='sample'&&s.inspectX<r.width*.5
-  const left=s.inspect==='sample'||w<510?(w-width)*.5:right?w-width-12:10
-  preview.style.cssText='width:'+width+'px;left:'+left+'px;position:'+(pop?'fixed':'absolute')+';z-index:31'
+  const w=viewport.clientWidth,h=viewport.clientHeight
+  if(!w||!h)return
+  let box
+  if(sample){
+   const width=Math.min(Math.sqrt(w*h*p.magnify*.0075),h*.71,w*.78)
+   box={left:(w-width)/2,top:(h-width*4/3)/2,width}
+  }else{
+   // Project the very same face used for hits. Its centre is not necessarily
+   // the cursor, especially on a tilted board or with touch input.
+   const area=corners(cam,{left:0,top:0,width:w,height:h},target)
+   const xs=area.map(x=>x[0]),ys=area.map(x=>x[1])
+   const source={left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)}
+   box=fieldFrame(w,h,source,p.fieldHeight,s.inspectTouch?Math.max(p.fieldGap,p.fingerGap):p.fieldGap)
+  }
+  const css='width:'+box.width+'px;left:'+box.left+'px;top:'+box.top+'px'
+  if(preview.dataset.box!==css){
+   preview.dataset.box=css
+   preview.style.cssText=css
+  }
   if(entry!==inspected){
    inspected=entry;const print=entry.print(3)
    preview.replaceChildren(print);preview.setAttribute('aria-label',print.title)
@@ -146,7 +173,6 @@ export function stage(atlas,art,heroes,price,viewport){
    viewport.style.setProperty('--corner','radial-gradient(ellipse at center,transparent '+p.shadeStop+'%,'+p.shadeTint+' 110%)')
    viewport.style.setProperty('--density',p.shade);last=shade
   }
-  inspect(s,p,images)
   atmosphere(ctx,p,t||time)
   buttons(m,p,s,t)
   const fx=s.fx,u=fx?.elapsed||0,roll=fx?.type==='roll',idx=s.slots.flatMap((k,i)=>k?[i]:[])
@@ -158,6 +184,7 @@ export function stage(atlas,art,heroes,price,viewport){
   const linkTime=roll?u-rt.landed:fx?.type==='link'?u:-1
   const vanish=ease((t-p.move*.6)/p.burnTime)
   const shopTime=s.live?.shopTime??time
+  const firstFace=m.targets.length
   for(const i of idx){
    let pose=resting(p,i),fade=vanish
    if(fx?.type==='burn'&&i===chosen.anchor)fade=ease(u/p.burnTime)
@@ -194,8 +221,9 @@ export function stage(atlas,art,heroes,price,viewport){
    }
    const id='s'+i
    if(fade<1)m.contact([pose.center[0],.024,pose.center[2]],pose.size*2.31,pose.size*2.88,.83*(1-fade))
-   card(m,p,images.get(id),pose,t||fx?null:id,fade,light||s.hover===id||s.live?.lit.has(id))
+   card(m,p,images.get(id),pose,t||fx?null:id,fade,light||s.hover===id||s.inspect===id||s.live?.lit.has(id))
   }
+  inspect(s,p,images,cam,m.targets,firstFace)
   for(const [id,exit] of s.live?.exits??[]){
    const u=clamp((shopTime-exit.start)/p.burnTime)
    if(u>=1){s.live.exits.delete(id);continue}
@@ -228,6 +256,9 @@ export function stage(atlas,art,heroes,price,viewport){
     const hit=raised||reading?.level||drag?at(0):pose
     const front=add(hit.center,hit.axis[2],p.thick*hit.size/2+.003)
     m.targets.push([id,front,p.width*hit.size,p.length*hit.size,hit.axis])
+   }
+   if((active||drag)&&!entry?.disabled&&fade<=0&&!incoming?.length){
+    handRim(m,p,pose,!!drag,drag?1:.4+.6*raised)
    }
    if(!incoming?.length||k.count>incoming.length||s.live?.reduced)card(m,p,entry,pose,null,fade,highlight||active||i===s.chosen)
    if(s.live?.reduced)return

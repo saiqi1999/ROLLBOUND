@@ -16,7 +16,7 @@ import {walnut,pages,price,heroes} from './surfaces.js'
 import {effectDuration,rollTiming} from './lab.js'
 import {clamp} from './plan.js?visitor'
 import {marks} from './prefab.js'
-import {focusHand,updateFan,wheelDelay} from './fan.js'
+import {focusHand,updateFan,inspectDelay} from './fan.js'
 import {rotate} from './board.js'
 import {initialShop,scene} from './sequence.js'
 import {audience} from './audience.js'
@@ -54,7 +54,7 @@ function prepareCard(id,x,touch,y){
   return
  }
  if(id?.startsWith('h')&&!s.fx&&!s.t&&s.chosen<0){
-  const delay=touch?p.pressMs:p.hoverMs
+  const delay=inspectDelay(p,id,touch)
   clearTimeout(inspectTimer);s.inspect=null;inspectId=id;dirty=true
   if(!delay)focusHand(s,id,touch?pointer(x,y):undefined)
   else{
@@ -69,8 +69,8 @@ function prepareCard(id,x,touch,y){
  inspectId=id
  inspectTimer=setTimeout(()=>{
   if(inspectId!==id||s.t||s.fx||s.drag||s.watch)return
-  s.inspect=id;s.inspectX=x-canvas.getBoundingClientRect().left;holding=touch;dirty=true
- },touch?wheelDelay.touch:wheelDelay.mouse)
+  s.inspect=id;s.inspectTouch=touch;holding=touch;dirty=true
+ },inspectDelay(p,id,touch))
 }
 function clearEffect(){
  if(s.fx?.type==='roll'){

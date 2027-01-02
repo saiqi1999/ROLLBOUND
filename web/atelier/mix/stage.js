@@ -106,10 +106,13 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
  }
  function inspect(id,finger){
   s.drag=null;s.chosen=-1
-  focusHand(s,id,finger&&pointer(canvas.getBoundingClientRect(),...finger))
+  s.inspect=id?.startsWith('s')?id:null
+  s.inspectTouch=!!finger
+  focusHand(s,s.inspect?null:id,finger&&pointer(canvas.getBoundingClientRect(),...finger))
   invalidate()
  }
  function dragHand(id,x,y,touch){
+  s.inspect=null
   focusHand(s,null)
   s.chosen=Number(id.slice(1))
   s.dragTouch=touch
@@ -120,7 +123,7 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   const rect=canvas.getBoundingClientRect()
   // The picker applies aspect internally. Supply normalised screen axes.
   const id=view.pick(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height)
-  return id?.startsWith('h')?id:undefined
+  return id?.startsWith('h')||id?.startsWith('s')?id:undefined
  }
  function fanStep(dt,fold){
   s.collapsed=fold

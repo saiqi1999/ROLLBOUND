@@ -19,7 +19,6 @@ type Gesture={
   started:number;
   browsing:boolean;
   touch:boolean;
-  side?:number;
   startX:number;
   startY:number;
   x:number;
@@ -66,10 +65,7 @@ export function bindShopHand(
     if(hand&&!hand.inspect(face,finger))return;
     const tile=handTile(face)!;
     tile.classList.add('hand-inspected');
-    if(!hand){
-      const side=flatHand(tile,false,!!finger,finger?.[0]??0,finger?.[1]??0,gesture?.side);
-      if(gesture)gesture.side=side;
-    }
+    if(!hand)flatHand(tile,false,!!finger,finger?.[0]??0,finger?.[1]??0);
   }
   function hidePreview(){
     window.clearTimeout(previewTimer);
@@ -162,7 +158,7 @@ export function bindShopHand(
       hovered?.classList.add('hand-target');
       if(card.type==='tag'&&card.tag==='midasBomb')previewBlast(hovered);
     }
-    if(!table?.())gesture.side=flatHand(handTile(face)!,true,gesture.touch,x,y,gesture.side);
+    if(!table?.())flatHand(handTile(face)!,true,gesture.touch,x,y);
   }
 
   function queueDragFrame(){

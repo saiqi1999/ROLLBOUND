@@ -22,5 +22,10 @@
 .traits span{display:flex;gap:.32em;align-items:center}
 .traits b{color:#fff9e6;font:900 1.18em/1 Georgia,serif}
 .traits svg{fill:var(--seal);height:1.04em;width:1.04em;shape-rendering:crispEdges}
-#inspect{position:absolute;top:50%;transform:translateY(-50%);z-index:3;pointer-events:none;filter:drop-shadow(0 4px 14px #000c)}
+#inspect{position:absolute;z-index:31;pointer-events:none;filter:drop-shadow(0 4px 14px #000c)}
 #inspect canvas{display:block;width:100%;aspect-ratio:3/4;outline:1px solid #ffd185aa}
+
+@media(prefers-reduced-motion:no-preference){
+ #inspect canvas{animation:field-read 95ms ease-out}
+ @keyframes field-read{from{opacity:.3;transform:scale(.89)}}
+}
