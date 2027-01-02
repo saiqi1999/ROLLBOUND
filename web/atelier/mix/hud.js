@@ -257,7 +257,7 @@ function publishedPreview(layer){
   if(!frame.hasAttribute('src')){
    status.textContent='正在载入线上界面…'
    frame.style.visibility='hidden'
-   frame.src='./sample.html?hud=1&theme=gilt2'
+   frame.src='./sample.html?hud=1&theme=gilt3'
   }
   draw()
  }
