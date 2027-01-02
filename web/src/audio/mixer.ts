@@ -3,6 +3,7 @@ import published from '../tabletop/mix.json';
 import effects from './assets/effects.wav?url';
 import {effectSampleRate,effectSlices,type EffectSound} from './effect-slices.ts';
 import {createMusicPlayer} from './music.ts';
+import {isSong,type SongId,type MusicSlot} from './tracks.ts';
 
 export const volumeGroups={
   music:{label:'音乐',level:Math.round(published.audio.volume*100)},
@@ -75,6 +76,34 @@ function readVolumes(){
 }
 
 const volumes=readVolumes();
+const musicKey='rollbound.audio.tracks.v1';
+const choices:Partial<Record<MusicSlot,SongId>>={};
+try{
+  const stored=JSON.parse(localStorage.getItem(musicKey)??'{}');
+  for(const slot of ['shop','battle'] as const){
+    if(isSong(stored?.[slot]))choices[slot]=stored[slot];
+  }
+}catch{/* Use the published mix if storage is unavailable. */}
+
+export function musicChoice(slot:MusicSlot){return choices[slot]??'';}
+export function defaultSong(slot:MusicSlot){
+  const id=published.audio[slot];
+  return isSong(id)?id:'off';
+}
+function currentSong(){
+  const slot=battleMusic?'battle':'shop';
+  return choices[slot]??defaultSong(slot);
+}
+export function setMusicChoice(slot:MusicSlot,id:string){
+  if(id==='')delete choices[slot];
+  else if(isSong(id))choices[slot]=id;
+  else return;
+  try{localStorage.setItem(musicKey,JSON.stringify(choices));}catch{/* Keep this session's choices. */}
+  if(slot===(battleMusic?'battle':'shop')){
+    music?.select(currentSong(),.2);
+    if(volumes.music)music?.ensurePlaying();
+  }
+}
 let context:AudioContext|undefined,buses:Record<VolumeGroup,GainNode>|undefined;
 let music:ReturnType<typeof createMusicPlayer>|undefined;
 let battleMusic=false;
@@ -145,7 +174,7 @@ function unlock(sync:()=>void){
       })) as Record<VolumeGroup,GainNode>;
       context=audio;
       music=createMusicPlayer(audio,buses.music);
-      music.select(battleMusic);
+      music.select(currentSong(),published.audio.fade);
       attackBus=gestureBus(audio,buses.battle);
       audio.addEventListener('statechange',sync);
     }catch{return;}
@@ -159,7 +188,7 @@ export function isAudioReady(){return context?.state==='running';}
 
 export function setBattleMusic(inBattle:boolean){
   battleMusic=inBattle;
-  music?.select(inBattle);
+  music?.select(currentSong(),published.audio.fade);
   if(volumes.music)music?.ensurePlaying();
 }
 

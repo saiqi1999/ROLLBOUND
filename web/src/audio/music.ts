@@ -1,79 +1,70 @@
-import published from '../tabletop/mix.json';
+import {musicUrl,type SongId} from './tracks.ts';
 
-const {shop,battle,fade:fadeSeconds}=published.audio;
-const tracks=[...new Set([shop,battle])].map(id=>import.meta.env.BASE_URL+'soundbench/'+id+'.mp3');
-
-type Track={index:number;source:AudioBufferSourceNode;gain:GainNode;started:number;fade:number};
+type Playable=Exclude<SongId,'off'>;
+type Track={id:Playable;source:AudioBufferSourceNode;gain:GainNode;started:number;fade:number};
 
 export function createMusicPlayer(context:AudioContext,output:GainNode){
-  const buffers=new Map<number,Promise<AudioBuffer>>();
-  let active:Track|undefined;
-  let requestedIndex=0,transitioning=false,loading=false,retryAfter=0;
+  const buffers=new Map<Playable,Promise<AudioBuffer>>();
+  let active:Track|undefined,requested:SongId='off';
+  let fadeSeconds=.24,retryAfter=0,loading:Playable|undefined;
 
-  function start(index:number,buffer:AudioBuffer,when:number,fade:number):Track{
-    const source=context.createBufferSource();
-    const gain=context.createGain();
-    source.buffer=buffer;
-    source.loop=true;
-    gain.gain.setValueAtTime(0,when);
-    gain.gain.linearRampToValueAtTime(1,when+fade);
-    source.connect(gain).connect(output);
-    source.start(when);
-    return {index,source,gain,started:when,fade};
-  }
-
-  function load(index:number){
-    const saved=buffers.get(index);
+  function load(id:Playable){
+    const saved=buffers.get(id);
     if(saved)return saved;
-    const pending=fetch(tracks[index]).then(async response=>{
+    const pending=fetch(musicUrl(id)).then(async response=>{
       if(!response.ok)throw new Error('Music could not be loaded');
       return context.decodeAudioData(await response.arrayBuffer());
     }).catch(error=>{
-      buffers.delete(index);
+      buffers.delete(id);
       throw error;
     });
-    buffers.set(index,pending);
+    buffers.set(id,pending);
     return pending;
   }
 
-  function ensurePlaying(){
-    if(context.state!=='running'||loading||transitioning||active?.index===requestedIndex||
-      performance.now()<retryAfter)return;
-    loading=true;
-    const outgoing=active;
-    const index=requestedIndex;
-    void load(index).then(buffer=>{
-      if(index!==requestedIndex)return;
-      const when=context.currentTime;
-      active=start(index,buffer,when,outgoing?fadeSeconds:.24);
-      if(!outgoing)return;
+  function fadeOut(when:number,seconds:number){
+    if(!active)return;
+    const {source,gain,started,fade}=active;
+    const currentGain=Math.max(0,Math.min(1,(when-started)/fade));
+    gain.gain.cancelScheduledValues(when);
+    gain.gain.setValueAtTime(currentGain,when);
+    gain.gain.linearRampToValueAtTime(0,when+seconds);
+    source.onended=()=>{source.disconnect();gain.disconnect();};
+    source.stop(when+seconds);
+    active=undefined;
+  }
 
-      const end=when+fadeSeconds;
-      const currentGain=Math.max(0,Math.min(1,(when-outgoing.started)/outgoing.fade));
-      const gain=outgoing.gain.gain;
-      gain.cancelScheduledValues(when);
-      gain.setValueAtTime(currentGain,when);
-      gain.linearRampToValueAtTime(0,end);
-      transitioning=true;
-      outgoing.source.onended=()=>{
-        outgoing.source.disconnect();
-        outgoing.gain.disconnect();
-        transitioning=false;
-        ensurePlaying();
-      };
-      outgoing.source.stop(end);
+  function ensurePlaying(){
+    const id=requested;
+    if(id==='off'||context.state!=='running'||loading===id||active?.id===id||
+      performance.now()<retryAfter)return;
+    loading=id;
+    void load(id).then(buffer=>{
+      // A later choice or a phase change may have overtaken the download.
+      if(id!==requested||active?.id===id)return;
+      const when=context.currentTime,fade=active?fadeSeconds:.24;
+      const source=context.createBufferSource(),gain=context.createGain();
+      source.buffer=buffer;
+      source.loop=true;
+      gain.gain.setValueAtTime(0,when);
+      gain.gain.linearRampToValueAtTime(1,when+fade);
+      source.connect(gain).connect(output);
+      source.start(when);
+      fadeOut(when,fade);
+      active={id,source,gain,started:when,fade};
     }).catch(()=>{
-      // A failed download leaves the current track looping.
-      if(outgoing)requestedIndex=outgoing.index;
-      retryAfter=performance.now()+5000;
+      if(requested===id)retryAfter=performance.now()+5000;
     }).finally(()=>{
-      loading=false;
-      if(index!==requestedIndex)ensurePlaying();
+      if(loading===id)loading=undefined;
     });
   }
 
-  function select(inBattle:boolean){
-    requestedIndex=inBattle&&shop!==battle?1:0;
+  function select(id:SongId,fade:number){
+    if(id===requested)return;
+    requested=id;
+    fadeSeconds=fade;
+    retryAfter=0;
+    if(id==='off')fadeOut(context.currentTime,fade);
   }
 
   return {ensurePlaying,select};

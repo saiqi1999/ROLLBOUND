@@ -12,7 +12,7 @@ export function flatHand(tile:HTMLElement,drag:boolean,touch:boolean,x:number,y:
   const H=Math.min(innerHeight,tile.closest('.hand-tray')!.getBoundingClientRect().bottom);
   const price=tile.querySelector<HTMLElement>(':scope > .rb-cost');
   const scale=Number(price?.style.scale)||1;
-  const overhang=price?Math.max(0,price.offsetHeight*scale/2-price.offsetTop):0;
+  const overhang=price&&!drag?Math.max(0,price.offsetHeight*scale/2-price.offsetTop):0;
   const height=h+overhang;
   const point=touch||drag?{x:x/H,y:y/H,touch}:undefined;
   const {readHeight,dragHeight,fingerGap}=plan.table;

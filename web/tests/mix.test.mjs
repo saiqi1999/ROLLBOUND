@@ -8,6 +8,8 @@ import {direction,timeline} from '../atelier/table/arrival.js'
 import {newRun} from '../src/engine.ts'
 import {shopSpellKinds,spellOffer,tagOffer} from '../src/data.ts'
 import {cardsFor} from '../src/tabletop/model.js'
+import {musicUrl} from '../src/audio/tracks.ts'
+import {createMusicPlayer} from '../src/audio/music.ts'
 
 const read=file=>readFileSync(new URL(file,import.meta.url))
 test('shop scrolls and shop tags inherit paper while owned tags retain their count',()=>{
@@ -52,7 +54,7 @@ test('mix settings round-trip presets and silence and reject invalid controls or
  assert.equal(variation(['a','b'],'a',()=>0),'b')
  assert.equal(variation(['a'],'a',()=>0),'a')
 })
-test('every attack slice exists in the mono 24 kHz reel and all four music files ship',()=>{
+test('every attack slice exists in the mono 24 kHz reel and all six music files ship',()=>{
  const wav=read('../public/soundbench/gestures.wav'),cuts=JSON.parse(read('../atelier/mix/cuts.json'))
  assert.equal(wav.readUInt32LE(24),24000)
  assert.equal(wav.readUInt16LE(22),1)
@@ -60,7 +62,37 @@ test('every attack slice exists in the mono 24 kHz reel and all four music files
   const [start,count]=cuts[key]
   assert.ok(start>=0&&count>0&&44+2*(start+count)<=wav.length)
  }
- for(const id of Object.keys(songs))if(id!=='off')assert.ok(read('../public/soundbench/'+id+'.mp3').length>100000)
+ for(const id of ['ember','veil','march','duel'])assert.ok(read('../public/soundbench/'+id+'.mp3').length>100000)
+ for(const id of ['m2','m5'])assert.ok(readFileSync(new URL(musicUrl(id))).length>100000)
+ assert.equal(Object.keys(songs).length,7)
+ const cfg=initial()
+ for(const shop of Object.keys(songs))for(const battle of Object.keys(songs)){
+  Object.assign(cfg.audio,{shop,battle})
+  assert.deepEqual(decode(JSON.stringify(cfg)).audio,cfg.audio)
+ }
+ cfg.audio.shop='missing'
+ assert.throws(()=>decode(JSON.stringify(cfg)),/曲目未收录/)
+})
+
+test('music keeps the latest choice when files load out of order and off never fetches a file',async t=>{
+ const loads=new Map(),started=[],stopped=[]
+ t.mock.method(globalThis,'fetch',url=>new Promise(resolve=>{
+  loads.set(url.split('/').at(-1),()=>resolve({ok:true,arrayBuffer:async()=>url.split('/').at(-1)}))
+ }))
+ const wait=()=>new Promise(resolve=>setImmediate(resolve))
+ const player=createMusicPlayer({
+  state:'running',currentTime:1,decodeAudioData:async bytes=>bytes,
+  createBufferSource:()=>({connect:gain=>gain,start(){started.push(this.buffer)},stop(){stopped.push(this.buffer)}}),
+  createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}}})
+ },{})
+ const play=id=>{player.select(id,.2);player.ensurePlaying()}
+ const a='m2-curious-theme.mp3',b='m5-action-boss-battle.mp3'
+ play('m2');play('m5');loads.get(b)();await wait();loads.get(a)();await wait()
+ assert.deepEqual(started,[b])
+ play('m5');play('m2');await wait();play('off');await wait()
+ assert.deepEqual(started,[b,a])
+ assert.deepEqual(stopped,[b,a])
+ assert.equal(loads.size,2)
 })
 
 test('published lighting, camera and edited attack clips match a fresh workshop draft',async()=>{

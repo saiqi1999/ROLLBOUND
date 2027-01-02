@@ -1,8 +1,8 @@
 import {clips,slicePCM,processPCM} from './clip.js'
 import oldUrl from '../../src/audio/assets/effects.wav?url'
+import {musicUrl} from '../../src/audio/tracks.ts'
 import {lanes,variation} from './settings.js'
 
-const file=name=>import.meta.env.BASE_URL+'soundbench/'+name
 export function player(settings,message){
  let ctx,music,fx,delay,wet,nowPlaying,requested,epoch=0,enabled=false
  let lastTime=-1
@@ -11,7 +11,7 @@ export function player(settings,message){
  const rendered=new Map()
  function buffer(key){
   if(!buffers.has(key)){
-   const url=key==='native'?oldUrl:file(key==='hits'?'gestures.wav':key+'.mp3')
+   const url=key==='native'?oldUrl:key==='hits'?import.meta.env.BASE_URL+'soundbench/gestures.wav':musicUrl(key)
    const pending=fetch(url).then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
     .then(bytes=>{
      if(key==='hits'||key==='native'){

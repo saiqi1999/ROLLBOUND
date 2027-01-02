@@ -707,7 +707,7 @@ function playHandCard(card:HandCard,target:HandTarget){
   if(run.phase!=='shop'||spinController)return;
   cancelFightConfirmation();
   const focused=app.contains(document.activeElement);
-  const applied=card.type==='offer'?buyFromHand(card.index,table||card.kind==='spell'?target.slot:undefined):markFromHand(card,target.unitId);
+  const applied=card.type==='offer'?buyFromHand(card.index,target.slot):markFromHand(card,target.unitId);
   if(focused&&document.activeElement===document.body){
     const next=app.querySelector<HTMLElement>('.hand-face:enabled')??
       app.querySelector<HTMLElement>('[data-act="refresh"]:enabled')??app.querySelector<HTMLElement>('[data-act="roster"]');

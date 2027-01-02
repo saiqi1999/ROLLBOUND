@@ -75,15 +75,19 @@ function buttons(m,p,s,t){
  }
 }
 function handRim(m,p,pose,drag,strength){
+ if(drag&&!p.dragHalo)return
+ const spread=drag?p.dragHaloSpread:1,width=drag?p.dragHaloWidth:1
+ if(drag)strength*=p.dragHaloPower
+ if(!strength)return
  const {axis,center,size}=pose,w=p.width*size,h=p.length*size
- const color=drag?[.2,.8,1]:[.32,.96,.39]
+ const color=drag?rgb(p.dragHaloColor):[.32,.96,.39]
  const plane=add(center,axis[2],p.thick*size*.5+.001)
- for(const dir of [-1,1]){
+ if(spread)for(const dir of [-1,1]){
   const a=add(plane,axis[0],dir*w*.505),b=add(plane,axis[1],dir*h*.504)
-  m.glow(a,w*.23,h*1.7,axis,color,.83*strength)
-  m.glow(b,w*1.7,h*.18,axis,color,.83*strength)
+  m.glow(a,w*.23*spread,h*1.7,axis,color,.83*strength)
+  m.glow(b,w*1.7,h*.18*spread,axis,color,.83*strength)
  }
- m.panel(plane,w*1.038,h*1.031,axis,mul(color,strength*1.6),8)
+ if(width)m.panel(plane,w*(1+.038*width),h*(1+.031*width),axis,mul(color,strength*1.6),8)
 }
 function card(m,p,entry,pose,id,fade,lit){
  if(!entry||!pose||fade>=1||pose.size<.005)return
@@ -260,7 +264,7 @@ export function stage(atlas,art,heroes,price,viewport){
    if((active||drag)&&!entry?.disabled&&fade<=0&&!incoming?.length){
     handRim(m,p,pose,!!drag,drag?1:.4+.6*raised)
    }
-   if(!incoming?.length||k.count>incoming.length||s.live?.reduced)card(m,p,entry,pose,null,fade,highlight||active||i===s.chosen)
+   if(!incoming?.length||k.count>incoming.length||s.live?.reduced)card(m,p,entry,pose,null,fade,highlight||active||(!drag&&i===s.chosen))
    if(s.live?.reduced)return
    if(incoming?.length){
     for(const g of incoming){

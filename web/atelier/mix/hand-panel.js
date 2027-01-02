@@ -8,6 +8,7 @@ import {engraving,random} from '../table/surfaces.js'
 const $=id=>document.getElementById(id)
 const active=(el,on)=>el.setAttribute('aria-pressed',String(on))
 const tableKeys=['handY','tilt','front','readHeight','dragHeight','fingerGap','lift','enlarge','foldMs','edge','hoverMs','pressMs']
+const haloKeys=['dragHalo','dragHaloColor','dragHaloPower','dragHaloSpread','dragHaloWidth']
 const fieldKeys=['fieldHeight','fieldGap','fieldHoverMs','fieldPressMs']
 const legacyKeys=['spread','fan']
 const choices=fields.fan.find(row=>row[0]==='mark')[2]
@@ -31,7 +32,7 @@ function proof(p,h,fan,mark){
 }
 function button(host,label,fn){
  const b=document.createElement('button')
- b.textContent=label;b.onclick=fn;host.append(b)
+ b.textContent=label;b.onclick=fn;host?.append(b)
  return b
 }
 function rows(type,keys){
@@ -42,28 +43,43 @@ function rows(type,keys){
  })
 }
 export function handPanel({scheme,group,controls,tableFields,desk,save,change,zoom,fold}){
- let section=0,folded=false
+ let section=0,folded=false,pinned=false
  const host=$('handFields'),counts=$('handCounts'),tools=$('handTools')
+ const pin=button(null,'定格拖牌',()=>{
+  const next=!pinned
+  change()
+  if(folded)unfold()
+  pinDrag(next)
+ })
+ function pinDrag(on){
+  const refocus=pinned!==on&&$('handZoom').textContent==='全景'
+  pinned=on
+  if(refocus)zoom(true)
+  active(pin,on)
+  pin.textContent=on?'退出定格':'定格拖牌'
+ }
  function switchPage(i){
   section=i;build();$('panel').scrollTop=0
  }
  for(const [i,label] of ['展开','价签','卡面','文字与状态','收放'].entries())button(tools,label,()=>switchPage(i))
  function unfold(){
+  pinDrag(false)
   folded=false;active($('foldHand'),false);$('foldHand').textContent='收起手牌';fold()
  }
  $('foldHand').onclick=()=>{
   if(folded){unfold();return}
-  change();folded=true;active($('foldHand'),true);$('foldHand').textContent='展开手牌';fold()
+  change();pinDrag(false);folded=true;active($('foldHand'),true);$('foldHand').textContent='展开手牌';fold()
  }
  $('handZoom').onclick=()=>zoom($('handZoom').textContent==='近看')
  function reset(){
   const preset=defaults()
   scheme.design.hand=preset.hand;scheme.design.fan=preset.fan
   const base=desk().table
-  for(const key of [...tableKeys,...fieldKeys,...legacyKeys])scheme.desk.table[key]=base[key]
+  for(const key of [...tableKeys,...haloKeys,...fieldKeys,...legacyKeys])scheme.desk.table[key]=base[key]
   unfold()
  }
  function build(){
+  pinDrag(false)
   const {hand:h,fan}=scheme.design
   const mark=()=>[...counts.children].forEach(b=>active(b,Number(b.value)===h.count))
   function palette(){
@@ -135,13 +151,16 @@ export function handPanel({scheme,group,controls,tableFields,desk,save,change,zo
     basic('冻结表现','ice frozen')
    }
   }else{
-   note('悬停或横滑看牌，向上拖出时缩小，松开复位。高度按画面高度计算，触摸时牌底留出指尖空间。')
+   note('看牌时向上避让指尖。拖出后牌心对准指尖或鼠标，松开时以牌心所在位置放牌。')
+   const halo=group(host,'拖动光环')
+   halo.append(pin)
+   controls(halo,haloKeys.map(k=>tableFields[k]),scheme.desk.table,refresh)
    controls(group(host,'立体手牌与查看'),tableKeys.map(k=>tableFields[k]),scheme.desk.table,refresh)
    note('悬停或按住轮盘上的牌查看详情。原牌留在格内，详情在旁边展开。')
    controls(group(host,'场上卡牌'),fieldKeys.map(k=>tableFields[k]),scheme.desk.table,refresh)
   }
  }
- return {build,reset,unfold,get folded(){return folded}}
+ return {build,reset,unfold,get folded(){return folded},get pinned(){return pinned}}
 }
 
 export function handInteraction(el,model,enabled){

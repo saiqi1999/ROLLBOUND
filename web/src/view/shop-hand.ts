@@ -37,8 +37,8 @@ function handTile(target:EventTarget|null){
 }
 
 function dropZone(card:HandCard,element:Element|null){
-  const selector=card.type==='tag'?'#reels [data-unit-id]':card.kind==='unit'?
-    '#wheel-panel':'#wheel-panel [data-wheel-slot]:not([data-locked-slot]), #wheel-panel';
+  const selector=card.type==='tag'?'#reels [data-unit-id]':
+    '#wheel-panel [data-wheel-slot]:not([data-locked-slot]), #wheel-panel';
   return element?.closest<HTMLElement>(selector)??undefined;
 }
 

@@ -6,29 +6,22 @@ const bound=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 export function handFrame(aspect:number,shape:number,anchor:number,height:number,gap:number,point?:HandPoint,drag=false){
   const inset=.015*Math.min(1,aspect);
   let h=Math.min(height/100,1-2*inset,(aspect-2*inset)/shape);
-  let x=anchor,y=.96-h/2;
-  if(point){
-    if(drag){
-      x=point.x;
-      y=point.y;
-    }
-    if(point.touch){
-      const space=gap*.01*Math.min(1,aspect);
-      const above=point.y-space-inset;
-      // The shrinking pickup should stay on one side of the fingertip.
-      // Use the space below only when the top row leaves too little room.
-      const minAbove=drag?Math.min(.14,h*.72):h*.72;
-      if(above>=minAbove||point.y>=.5){
-        h=Math.min(h,above);
-        y=point.y-space-h/2;
-      }else{
-        h=Math.min(h,1-point.y-space-inset);
-        y=point.y+space+h/2;
-      }
+  // Aiming uses the exact drop point, even when the card crosses an edge.
+  if(drag&&point)return {x:point.x,y:point.y,w:h*shape,h};
+  let y=.96-h/2;
+  if(point?.touch){
+    const space=gap*.01*Math.min(1,aspect);
+    const above=point.y-space-inset;
+    if(above>=h*.72||point.y>=.5){
+      h=Math.min(h,above);
+      y=point.y-space-h/2;
+    }else{
+      h=Math.min(h,1-point.y-space-inset);
+      y=point.y+space+h/2;
     }
   }
   const w=h*shape;
-  return {x:bound(x,inset+w/2,aspect-inset-w/2),y:bound(y,inset+h/2,1-inset-h/2),w,h};
+  return {x:bound(anchor,inset+w/2,aspect-inset-w/2),y:bound(y,inset+h/2,1-inset-h/2),w,h};
 }
 
 // Work in pixels relative to the viewport, using the four projected corners

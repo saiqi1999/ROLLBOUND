@@ -125,7 +125,15 @@ export async function stage(canvas,hud,viewport,play,invalidate,scheme,getLight)
   const id=view.pick(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height)
   return id?.startsWith('h')||id?.startsWith('s')?id:undefined
  }
- function fanStep(dt,fold){
+ function fanStep(dt,fold,pinned){
+  // Hold a real hand card at the centre while the user operates the sliders.
+  if(pinned&&s.handCards?.length){
+   s.inspect=null
+   s.chosen=Math.floor(s.handCards.length/2)
+   s.dragTouch=false
+   s.drag=[0,0]
+  }else if(s.pinned)inspect()
+  s.pinned=pinned
   s.collapsed=fold
   return updateFan(s,base,dt)
  }

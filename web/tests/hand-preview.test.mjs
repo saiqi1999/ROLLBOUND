@@ -224,7 +224,19 @@ test('legacy area drafts switch to height controls and validate field precision'
  }
 })
 
-test('read at the foot of the screen, drag at the cursor, touch above the finger',()=>{
+test('drag halo defaults survive old drafts and its controls round trip independently',()=>{
+ const {dragHalo,dragHaloColor,dragHaloPower,dragHaloSpread,dragHaloWidth,...old}=plan.table
+ const read=table=>readTable(JSON.stringify({...plan,table}))
+ assert.deepEqual(read(old),plan.table)
+ assert.deepEqual([dragHalo,dragHaloColor,dragHaloPower,dragHaloSpread,dragHaloWidth],[1,'#33ccff',1,1,1])
+ const edited={...old,dragHalo:0,dragHaloColor:'#f8a042',dragHaloPower:2.35,dragHaloSpread:1.5,dragHaloWidth:0}
+ assert.deepEqual(read(edited),edited)
+ for(const [key,bad] of Object.entries({dragHalo:[2,.5,false],dragHaloColor:['gold','#444'],dragHaloPower:[-1,3.1],dragHaloSpread:[-1,3.1],dragHaloWidth:[-1,4.1]})){
+  for(const value of [...bad,null])assert.throws(()=>read({...edited,[key]:value}))
+ }
+})
+
+test('read above the finger, then centre the projected print on the pointer during drag',()=>{
  const {hand,fan}=defaults(),p=plan.table
  for(const aspect of [390/844,4/3,16/9,844/358]){
   const lens=camera(p,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
@@ -243,8 +255,8 @@ test('read at the foot of the screen, drag at the cursor, touch above the finger
     assert.ok(x>0&&y>0&&r<aspect&&b<1)
     assert.ok(Math.abs((b-y)-(drag?.20:.48))<1e-6)
     if(drag)assert.ok(Math.abs((x+r)/2-(aspect+finger[0])/2)<1e-6)
-    if(touch)assert.ok(Math.abs(.8-b-.08*Math.min(1,aspect))<1e-6)
-    else if(drag)assert.ok(Math.abs((y+b)/2-.8)<1e-6)
+    if(drag)assert.ok(Math.abs((y+b)/2-.8)<1e-6)
+    else if(touch)assert.ok(Math.abs(.8-b-.08*Math.min(1,aspect))<1e-6)
     else assert.ok(Math.abs(b-.96)<1e-6)
    }
   }
@@ -285,12 +297,14 @@ test('an interrupted pickup tucks into the hand and clears all transient state',
  assert.equal(s.fold,0)
 })
 
-test('drag fits the screen near every edge and keeps the full fingertip clearance',()=>{
+test('drag keeps an exact drop point near every edge regardless of reading clearance',()=>{
  const shape=plan.table.width/plan.table.length
  for(const aspect of [.46,1,1.4,1.92,2.5])for(const u of [.01,.32,.5,.92,.99])for(const y of [.02,.51,.97]){
-  const x=u*aspect,box=handFrame(aspect,shape,1,20,8,{x,y,touch:true},true)
-  assert.ok(box.x-box.w/2>0&&box.y-box.h/2>0&&box.x+box.w/2<aspect&&box.y+box.h/2<1)
-  assert.ok(Math.abs(y-box.y)-box.h/2>=.08*Math.min(1,aspect)-1e-6)
+  const x=u*aspect
+  for(const touch of [false,true])for(const gap of [2,8,16]){
+   const box=handFrame(aspect,shape,1,20,gap,{x,y,touch},true)
+   assert.deepEqual(box,{x,y,w:.2*shape,h:.2})
+  }
  }
  assert.equal(handMotion(5,-5,true,false),'hold')
  assert.equal(handMotion(40,2,true,false),'browse')
@@ -299,11 +313,12 @@ test('drag fits the screen near every edge and keeps the full fingertip clearanc
  assert.equal(handMotion(4,-20,true,true),'drag')
 })
 
-test('a shrinking pickup stays above the finger, including a tall flat hand',()=>{
+test('the first frame of a shrinking pickup clears the offset, while a tall flat hand still reads above touch',()=>{
  const finger={x:.8,y:.35,touch:true}
  for(const height of [48,42,30,20]){
   const box=handFrame(2,.8,.8,height,8,finger,true)
-  assert.ok(Math.abs(box.y+box.h/2-(finger.y-.08))<1e-6)
+  assert.equal(box.y,finger.y)
+  assert.equal(box.x,finger.x)
  }
  const flat=handFrame(2,.8,.8,84,8,{...finger,y:.62})
  assert.ok(flat.h>.5&&flat.y+flat.h/2<=.541)

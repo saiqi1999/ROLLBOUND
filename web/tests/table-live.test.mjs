@@ -22,7 +22,7 @@ const lens=camera(direction(p,0).view,0,[p.orbitYaw,p.orbitPitch,p.orbitZoom])
 const rect={width:926,height:398,left:0,top:32}
 test('live table uses the complete approved workshop preset',()=>{
  assert.deepEqual(JSON.parse(source).table,p)
- assert.equal(Object.keys(p).length,220)
+ assert.equal(Object.keys(p).length,225)
  assert.deepEqual([p.fiber,p.saturation,p.descRows,p.descH,p.descW,p.descSize],[.6,.31,4,84,218,17])
  assert.deepEqual([p.move,p.rise,p.circleTime,p.circleCount,p.burnTime],[.55,1.95,.81,2,1.39])
  assert.equal(Object.keys(p).length,Object.values(groups).flat().length)

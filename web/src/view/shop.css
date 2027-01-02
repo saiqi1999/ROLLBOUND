@@ -869,7 +869,7 @@ button.cell:hover:not(:disabled) { background-color: #f3dfbd28; }
   border-color: #ffe38e;
   box-shadow: 0 0 0 1px #fff4c4, 0 0 23px #ffd35fe0, inset 0 0 15px #ffd35f90;
 }
-[data-hand-aiming="spell"] .reel-slot.hand-target {
+:is([data-hand-aiming="spell"],[data-hand-aiming="unit"]) .reel-slot.hand-target:has(.cell.empty) {
   outline: 2px solid var(--action);
   outline-offset: -2px;
   background: #e0ebf5;

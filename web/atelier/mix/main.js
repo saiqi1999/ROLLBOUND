@@ -375,7 +375,7 @@ const hand=handPanel({scheme,group,controls,tableFields,desk,save,change(){
 },zoom(on){
  if(at||actions.demo)seek(0)
  focus(on?3:0)
- if(on)locate(.5,.89)
+ if(on)locate(.5,hand.pinned ? .5 : .89)
 }})
 // A folded hand has only a narrow visible lip, so extend its touch area upward.
 optics.addEventListener('click',event=>{
@@ -383,7 +383,7 @@ optics.addEventListener('click',event=>{
  const r=optics.getBoundingClientRect()
  if(r.bottom-event.clientY<=Math.max(44,r.height*scheme.desk.table.edge/100))hand.unfold()
 })
-const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!actions.demo&&!playing&&!hand.folded&&!optics.classList.contains('close'))
+const gestures=handInteraction(optics,()=>view,()=>pane==='hand'&&!at&&!actions.demo&&!playing&&!hand.folded&&!hand.pinned&&!optics.classList.contains('close'))
 function rebuild(){
  $('musicParams').replaceChildren();buildScore();buildEffects();buildVisual();buildDesk();hand.build();buildLighting();buildStaging();sound.levels();chooseOnline(false)
 }
@@ -525,7 +525,7 @@ function frame(ms){
   position()
  }
  actions.tick(dt*Number($('speed').value))
- if(view.fanStep(dt,hand.folded))dirty=true
+ if(view.fanStep(dt,hand.folded,hand.pinned))dirty=true
  if(sweep){phase+=dt*1.35;dirty=true}
  if(playing||dirty){
   dirty=false

@@ -1,6 +1,7 @@
 import {presentation} from './presentation.js'
 import {stageSettings} from "./staging.js"
 import {checkEdits} from './clip.js'
+import {songs,isSong} from '../../src/audio/tracks.ts'
 import published from '../../src/tabletop/mix.json' with {type:'json'}
 
 export const figures={
@@ -26,7 +27,7 @@ export const patches={
  attackCast:{chime:'冰晶',flare:'火星',spell:'聚能'}
 }
 export const names=Object.assign({},...Object.values(patches))
-export const songs={ember:['烛下闲谈','鲁特琴与木笛'],veil:['黑袍来客','低弦与钟琴'],march:['木偶行军','框鼓与跳弓'],duel:['烛火决斗','扬琴与手鼓'],off:['无配乐','只听音效']}
+export {songs}
 const defaults=rows=>Object.fromEntries(rows.map(([key,,v])=>[key,v]))
 export const clear=defaults(Object.values(figures).flat())
 export const live=published.figures
@@ -68,7 +69,7 @@ export function decode(text){
   }
  }
  for(const k of ['shop','battle']){
-  if(typeof v.audio[k]!=='string'||!Object.hasOwn(songs,v.audio[k]))throw Error('曲目未收录')
+  if(!isSong(v.audio[k]))throw Error('曲目未收录')
   result.audio[k]=v.audio[k]
  }
  for(const k of Object.keys(lanes)){
